@@ -2091,4 +2091,151 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'Android GUI Accessibility permission';
+
+  @override
+  String get backupTitle => 'Export & Import';
+
+  @override
+  String get backupSubtitle =>
+      'Back up or restore providers, tools and settings';
+
+  @override
+  String get backupExportSection => 'Export';
+
+  @override
+  String get backupImportSection => 'Import';
+
+  @override
+  String get backupEverything => 'Everything';
+
+  @override
+  String get backupCategoryProviders => 'Model providers';
+
+  @override
+  String get backupCategoryMcp => 'MCP servers';
+
+  @override
+  String get backupCategoryModels => 'Model settings';
+
+  @override
+  String get backupCategorySettings => 'App settings';
+
+  @override
+  String get backupCategoryVariables => 'Environment variables';
+
+  @override
+  String get backupIncludeSecrets => 'Include secrets';
+
+  @override
+  String get backupSecretsHint =>
+      'Without secrets, API keys, tokens and variable values are left out. With secrets, the file is encrypted with your password. A lost password cannot be recovered.';
+
+  @override
+  String get backupPassword => 'Password';
+
+  @override
+  String get backupPasswordRepeat => 'Repeat password';
+
+  @override
+  String get backupPasswordTitle => 'This backup is encrypted';
+
+  @override
+  String get backupPasswordTooShort =>
+      'The password needs at least 8 characters';
+
+  @override
+  String get backupPasswordMismatch => 'The passwords do not match';
+
+  @override
+  String get backupExportAction => 'Export to file';
+
+  @override
+  String get backupExported => 'Backup saved';
+
+  @override
+  String get backupChooseFile => 'Choose backup file';
+
+  @override
+  String get backupImportHint =>
+      'You see what changes before anything is imported.';
+
+  @override
+  String get backupPreviewTitle => 'Import this backup?';
+
+  @override
+  String get backupNoOverwrites => 'No existing entries are overwritten.';
+
+  @override
+  String get backupOverwrites => 'These entries are overwritten:';
+
+  @override
+  String get backupWarnings => 'Please note:';
+
+  @override
+  String get backupMcpWarning =>
+      'MCP servers change. Running agents are disconnected.';
+
+  @override
+  String get backupImportAction => 'Import';
+
+  @override
+  String get backupContinue => 'Continue';
+
+  @override
+  String get backupCancel => 'Cancel';
+
+  @override
+  String get backupOk => 'OK';
+
+  @override
+  String get backupImported => 'Backup imported';
+
+  @override
+  String get backupImportFailed => 'Import failed';
+
+  @override
+  String get backupRestartHint =>
+      'Restart the app so that every change takes effect.';
+
+  @override
+  String get backupWarningInvalid => 'invalid entry, skipped';
+
+  @override
+  String get backupWarningAccount => 'account provider, sign in again instead';
+
+  @override
+  String get backupWarningProviderMissing => 'its model provider is missing';
+
+  @override
+  String get backupWarningCredential => 'enter the key again';
+
+  @override
+  String get backupWarningVariable => 'enter the value again';
+
+  @override
+  String get backupWarningBuiltin => 'uses the built-in service instead';
+
+  @override
+  String get backupErrorNotABackup => 'This file is not an OmniBot backup';
+
+  @override
+  String get backupErrorVersion => 'This backup needs a newer app version';
+
+  @override
+  String get backupErrorCorrupt => 'The backup file is damaged';
+
+  @override
+  String get backupErrorWrongPassword =>
+      'Wrong password, or the file was changed';
+
+  @override
+  String get backupErrorWrite =>
+      'The import failed. Your old settings were restored.';
+
+  @override
+  String get backupErrorRestore =>
+      'The import failed and your old settings could not be restored completely. Check your settings.';
+
+  @override
+  String get backupErrorGeneric => 'The backup operation failed';
 }

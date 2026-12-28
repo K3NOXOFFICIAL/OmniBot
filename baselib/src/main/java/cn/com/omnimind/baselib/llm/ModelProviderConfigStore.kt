@@ -239,15 +239,24 @@ object ModelProviderConfigStore {
         return target
     }
 
+    /** False after any failed credential read: profiles then look as if they had no key. */
+    fun areCredentialsReadable(): Boolean = requireSecretStore().isAvailable()
+
+    /**
+     * [deletedOfficialIds] replaces the marks of deleted official providers, so that a
+     * restored one is kept; null leaves the marks as they are.
+     */
     @Synchronized
     fun replaceProfiles(
         profiles: List<ModelProviderProfile>,
-        editingProfileId: String? = null
+        editingProfileId: String? = null,
+        deletedOfficialIds: Set<String>? = null,
     ): List<ModelProviderProfile> {
         ModelProviderMigration.ensureMigrated()
         val mmkv = MMKV.defaultMMKV()
-        val deletedOfficialProfileIds = readDeletedOfficialProfileIds(mmkv)
-        readProfilesForUpdate(mmkv)
+        val previousDeletedIds = readDeletedOfficialProfileIds(mmkv)
+        val deletedOfficialProfileIds = deletedOfficialIds ?: previousDeletedIds
+        val previousProfiles = readProfilesForUpdate(mmkv).associateBy { it.id }
 
         val sanitized = buildList<ModelProviderProfile> {
             profiles
@@ -280,7 +289,9 @@ object ModelProviderConfigStore {
                                 baseUrl = profile.baseUrl
                             ),
                             protocolType = normalizeProtocolType(profile.protocolType),
-                            wireApi = normalizeWireApi(profile.wireApi)
+                            wireApi = normalizeWireApi(profile.wireApi),
+                            revision = (previousProfiles[normalizedId]
+                                ?.let { it.revision - it.credentialRevision } ?: 0L) + 1L,
                         )
                     )
                 }
@@ -291,7 +302,18 @@ object ModelProviderConfigStore {
             ?.takeIf { candidate -> sanitized.any { it.id == candidate } }
             ?: sanitized.first().id
 
-        writeProfiles(mmkv, sanitized)
+        if (deletedOfficialProfileIds != previousDeletedIds) {
+            writeDeletedOfficialProfileIds(mmkv, deletedOfficialProfileIds)
+        }
+        try {
+            writeProfiles(mmkv, sanitized)
+        } catch (failure: Exception) {
+            if (deletedOfficialProfileIds != previousDeletedIds) {
+                runCatching { writeDeletedOfficialProfileIds(mmkv, previousDeletedIds) }
+                    .onFailure(failure::addSuppressed)
+            }
+            throw failure
+        }
         mmkv.encode(KEY_EDITING_PROFILE_ID, resolvedEditingId)
         getProfile(resolvedEditingId)?.let { syncLegacyFlatConfig(mmkv, it) }
 

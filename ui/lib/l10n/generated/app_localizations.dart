@@ -3797,6 +3797,282 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'Android GUI 无障碍权限'**
   String get permissionAccessibilityAndroidGui;
+
+  /// No description provided for @backupTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出与导入'**
+  String get backupTitle;
+
+  /// No description provided for @backupSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份或恢复提供商、工具与设置'**
+  String get backupSubtitle;
+
+  /// No description provided for @backupExportSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出'**
+  String get backupExportSection;
+
+  /// No description provided for @backupImportSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入'**
+  String get backupImportSection;
+
+  /// No description provided for @backupEverything.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get backupEverything;
+
+  /// No description provided for @backupCategoryProviders.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型提供商'**
+  String get backupCategoryProviders;
+
+  /// No description provided for @backupCategoryMcp.
+  ///
+  /// In zh, this message translates to:
+  /// **'MCP 服务器'**
+  String get backupCategoryMcp;
+
+  /// No description provided for @backupCategoryModels.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型设置'**
+  String get backupCategoryModels;
+
+  /// No description provided for @backupCategorySettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用设置'**
+  String get backupCategorySettings;
+
+  /// No description provided for @backupCategoryVariables.
+  ///
+  /// In zh, this message translates to:
+  /// **'环境变量'**
+  String get backupCategoryVariables;
+
+  /// No description provided for @backupIncludeSecrets.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含密钥'**
+  String get backupIncludeSecrets;
+
+  /// No description provided for @backupSecretsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'不包含密钥时，API Key、令牌和变量值不会写入文件。包含密钥时，文件会用你的密码加密。密码丢失后无法找回。'**
+  String get backupSecretsHint;
+
+  /// No description provided for @backupPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'密码'**
+  String get backupPassword;
+
+  /// No description provided for @backupPasswordRepeat.
+  ///
+  /// In zh, this message translates to:
+  /// **'再次输入密码'**
+  String get backupPasswordRepeat;
+
+  /// No description provided for @backupPasswordTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'此备份已加密'**
+  String get backupPasswordTitle;
+
+  /// No description provided for @backupPasswordTooShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'密码至少需要 8 个字符'**
+  String get backupPasswordTooShort;
+
+  /// No description provided for @backupPasswordMismatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'两次输入的密码不一致'**
+  String get backupPasswordMismatch;
+
+  /// No description provided for @backupExportAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出到文件'**
+  String get backupExportAction;
+
+  /// No description provided for @backupExported.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份已保存'**
+  String get backupExported;
+
+  /// No description provided for @backupChooseFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择备份文件'**
+  String get backupChooseFile;
+
+  /// No description provided for @backupImportHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入前会先显示将要更改的内容。'**
+  String get backupImportHint;
+
+  /// No description provided for @backupPreviewTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入此备份？'**
+  String get backupPreviewTitle;
+
+  /// No description provided for @backupNoOverwrites.
+  ///
+  /// In zh, this message translates to:
+  /// **'不会覆盖现有条目。'**
+  String get backupNoOverwrites;
+
+  /// No description provided for @backupOverwrites.
+  ///
+  /// In zh, this message translates to:
+  /// **'以下条目将被覆盖：'**
+  String get backupOverwrites;
+
+  /// No description provided for @backupWarnings.
+  ///
+  /// In zh, this message translates to:
+  /// **'请注意：'**
+  String get backupWarnings;
+
+  /// No description provided for @backupMcpWarning.
+  ///
+  /// In zh, this message translates to:
+  /// **'MCP 服务器将发生更改，正在运行的 Agent 会断开连接。'**
+  String get backupMcpWarning;
+
+  /// No description provided for @backupImportAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入'**
+  String get backupImportAction;
+
+  /// No description provided for @backupContinue.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续'**
+  String get backupContinue;
+
+  /// No description provided for @backupCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get backupCancel;
+
+  /// No description provided for @backupOk.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定'**
+  String get backupOk;
+
+  /// No description provided for @backupImported.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份已导入'**
+  String get backupImported;
+
+  /// No description provided for @backupImportFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入失败'**
+  String get backupImportFailed;
+
+  /// No description provided for @backupRestartHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请重启应用，使所有更改生效。'**
+  String get backupRestartHint;
+
+  /// No description provided for @backupWarningInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'条目无效，已跳过'**
+  String get backupWarningInvalid;
+
+  /// No description provided for @backupWarningAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'账号类提供商，请重新登录'**
+  String get backupWarningAccount;
+
+  /// No description provided for @backupWarningProviderMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'缺少对应的模型提供商'**
+  String get backupWarningProviderMissing;
+
+  /// No description provided for @backupWarningCredential.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要重新填写密钥'**
+  String get backupWarningCredential;
+
+  /// No description provided for @backupWarningVariable.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要重新填写变量值'**
+  String get backupWarningVariable;
+
+  /// No description provided for @backupWarningBuiltin.
+  ///
+  /// In zh, this message translates to:
+  /// **'已改用内置服务'**
+  String get backupWarningBuiltin;
+
+  /// No description provided for @backupErrorNotABackup.
+  ///
+  /// In zh, this message translates to:
+  /// **'该文件不是 OmniBot 备份'**
+  String get backupErrorNotABackup;
+
+  /// No description provided for @backupErrorVersion.
+  ///
+  /// In zh, this message translates to:
+  /// **'此备份需要更新版本的应用'**
+  String get backupErrorVersion;
+
+  /// No description provided for @backupErrorCorrupt.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份文件已损坏'**
+  String get backupErrorCorrupt;
+
+  /// No description provided for @backupErrorWrongPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'密码错误，或文件已被修改'**
+  String get backupErrorWrongPassword;
+
+  /// No description provided for @backupErrorWrite.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入失败，已恢复原有设置。'**
+  String get backupErrorWrite;
+
+  /// No description provided for @backupErrorRestore.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入失败，且原有设置未能完全恢复，请检查设置。'**
+  String get backupErrorRestore;
+
+  /// No description provided for @backupErrorGeneric.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份操作失败'**
+  String get backupErrorGeneric;
 }
 
 class _AppLocalizationsDelegate

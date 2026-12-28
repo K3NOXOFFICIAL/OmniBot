@@ -96,8 +96,9 @@ class FileSaveChannel(
             return true
         }
 
-        private fun copyFileToUri(context: Context, source: File, targetUri: Uri) {
-            context.contentResolver.openOutputStream(targetUri, "w")?.use { output ->
+        internal fun copyFileToUri(context: Context, source: File, targetUri: Uri) {
+            // "w" alone can keep the tail of a longer file that the user chose to replace.
+            context.contentResolver.openOutputStream(targetUri, "wt")?.use { output ->
                 source.inputStream().use { input ->
                     input.copyTo(output)
                 }

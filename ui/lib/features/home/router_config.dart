@@ -24,6 +24,7 @@ import 'pages/settings/background_setting_page.dart';
 import 'pages/settings/experience_misc_setting_page.dart';
 import 'pages/settings/home_setting_page.dart';
 import 'pages/settings/open_with_omnibot_setting_page.dart';
+import 'pages/settings/backup_page.dart';
 import 'pages/settings/storage_usage_page.dart';
 import 'pages/settings/web_tools_setting_page.dart';
 import 'pages/omnibot_workspace/omnibot_artifact_preview_page.dart';
@@ -313,6 +314,12 @@ List<GoRoute> homeRoutes = [
     path: '/home/storage_usage',
     name: 'home/storage_usage',
     builder: (context, state) => const StorageUsagePage(),
+  ),
+
+  GoRoute(
+    path: '/home/backup',
+    name: 'home/backup',
+    builder: (context, state) => const BackupPage(),
   ),
 
   // 模型提供商配置页

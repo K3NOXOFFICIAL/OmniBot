@@ -2119,4 +2119,150 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'Permissão de acessibilidade GUI do Android';
+
+  @override
+  String get backupTitle => 'Exportar e importar';
+
+  @override
+  String get backupSubtitle =>
+      'Fazer backup ou restaurar provedores, ferramentas e configurações';
+
+  @override
+  String get backupExportSection => 'Exportar';
+
+  @override
+  String get backupImportSection => 'Importar';
+
+  @override
+  String get backupEverything => 'Tudo';
+
+  @override
+  String get backupCategoryProviders => 'Provedores de modelos';
+
+  @override
+  String get backupCategoryMcp => 'Servidores MCP';
+
+  @override
+  String get backupCategoryModels => 'Configurações de modelos';
+
+  @override
+  String get backupCategorySettings => 'Configurações do app';
+
+  @override
+  String get backupCategoryVariables => 'Variáveis de ambiente';
+
+  @override
+  String get backupIncludeSecrets => 'Incluir segredos';
+
+  @override
+  String get backupSecretsHint =>
+      'Sem segredos, chaves de API, tokens e valores de variáveis ficam de fora. Com segredos, o arquivo é criptografado com sua senha. Uma senha perdida não pode ser recuperada.';
+
+  @override
+  String get backupPassword => 'Senha';
+
+  @override
+  String get backupPasswordRepeat => 'Repetir senha';
+
+  @override
+  String get backupPasswordTitle => 'Este backup está criptografado';
+
+  @override
+  String get backupPasswordTooShort =>
+      'A senha precisa de pelo menos 8 caracteres';
+
+  @override
+  String get backupPasswordMismatch => 'As senhas não coincidem';
+
+  @override
+  String get backupExportAction => 'Exportar para arquivo';
+
+  @override
+  String get backupExported => 'Backup salvo';
+
+  @override
+  String get backupChooseFile => 'Escolher arquivo de backup';
+
+  @override
+  String get backupImportHint => 'Você vê o que muda antes de importar.';
+
+  @override
+  String get backupPreviewTitle => 'Importar este backup?';
+
+  @override
+  String get backupNoOverwrites => 'Nenhum item existente será substituído.';
+
+  @override
+  String get backupOverwrites => 'Estes itens serão substituídos:';
+
+  @override
+  String get backupWarnings => 'Atenção:';
+
+  @override
+  String get backupMcpWarning =>
+      'Os servidores MCP mudam. Agentes em execução serão desconectados.';
+
+  @override
+  String get backupImportAction => 'Importar';
+
+  @override
+  String get backupContinue => 'Continuar';
+
+  @override
+  String get backupCancel => 'Cancelar';
+
+  @override
+  String get backupOk => 'OK';
+
+  @override
+  String get backupImported => 'Backup importado';
+
+  @override
+  String get backupImportFailed => 'Falha na importação';
+
+  @override
+  String get backupRestartHint =>
+      'Reinicie o app para aplicar todas as alterações.';
+
+  @override
+  String get backupWarningInvalid => 'item inválido, ignorado';
+
+  @override
+  String get backupWarningAccount => 'provedor de conta, entre novamente';
+
+  @override
+  String get backupWarningProviderMissing => 'o provedor de modelo não existe';
+
+  @override
+  String get backupWarningCredential => 'informe a chave novamente';
+
+  @override
+  String get backupWarningVariable => 'informe o valor novamente';
+
+  @override
+  String get backupWarningBuiltin => 'usa o serviço integrado';
+
+  @override
+  String get backupErrorNotABackup => 'Este arquivo não é um backup do OmniBot';
+
+  @override
+  String get backupErrorVersion =>
+      'Este backup exige uma versão mais nova do app';
+
+  @override
+  String get backupErrorCorrupt => 'O arquivo de backup está danificado';
+
+  @override
+  String get backupErrorWrongPassword => 'Senha incorreta ou arquivo alterado';
+
+  @override
+  String get backupErrorWrite =>
+      'A importação falhou. Suas configurações antigas foram restauradas.';
+
+  @override
+  String get backupErrorRestore =>
+      'A importação falhou e suas configurações antigas não foram totalmente restauradas. Verifique-as.';
+
+  @override
+  String get backupErrorGeneric => 'A operação de backup falhou';
 }

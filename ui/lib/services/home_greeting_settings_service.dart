@@ -217,6 +217,11 @@ class HomeGreetingSettingsService {
 
   static bool _loaded = false;
 
+  static Future<void> reload() {
+    _loaded = false;
+    return load();
+  }
+
   static Future<void> load() async {
     if (_loaded) {
       return;

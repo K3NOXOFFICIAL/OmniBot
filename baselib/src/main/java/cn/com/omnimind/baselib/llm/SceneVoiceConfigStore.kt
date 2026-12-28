@@ -71,6 +71,15 @@ object SceneVoiceConfigStore {
         }
     }
 
+    /** Like [getConfig], but fails when the stored custom TTS command cannot be read. */
+    @Synchronized
+    fun getConfigOrThrow(): SceneVoiceConfig {
+        check(AppSecretStore.readWithStatus(SECRET_CUSTOM_CURL).succeeded) {
+            "Secure custom TTS storage is unavailable"
+        }
+        return getConfig()
+    }
+
     @Synchronized
     fun saveConfig(
         config: SceneVoiceConfig,

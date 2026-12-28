@@ -1974,4 +1974,143 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get permissionAccessibilityAndroidGui => 'Android GUI 无障碍权限';
+
+  @override
+  String get backupTitle => '导出与导入';
+
+  @override
+  String get backupSubtitle => '备份或恢复提供商、工具与设置';
+
+  @override
+  String get backupExportSection => '导出';
+
+  @override
+  String get backupImportSection => '导入';
+
+  @override
+  String get backupEverything => '全部';
+
+  @override
+  String get backupCategoryProviders => '模型提供商';
+
+  @override
+  String get backupCategoryMcp => 'MCP 服务器';
+
+  @override
+  String get backupCategoryModels => '模型设置';
+
+  @override
+  String get backupCategorySettings => '应用设置';
+
+  @override
+  String get backupCategoryVariables => '环境变量';
+
+  @override
+  String get backupIncludeSecrets => '包含密钥';
+
+  @override
+  String get backupSecretsHint =>
+      '不包含密钥时，API Key、令牌和变量值不会写入文件。包含密钥时，文件会用你的密码加密。密码丢失后无法找回。';
+
+  @override
+  String get backupPassword => '密码';
+
+  @override
+  String get backupPasswordRepeat => '再次输入密码';
+
+  @override
+  String get backupPasswordTitle => '此备份已加密';
+
+  @override
+  String get backupPasswordTooShort => '密码至少需要 8 个字符';
+
+  @override
+  String get backupPasswordMismatch => '两次输入的密码不一致';
+
+  @override
+  String get backupExportAction => '导出到文件';
+
+  @override
+  String get backupExported => '备份已保存';
+
+  @override
+  String get backupChooseFile => '选择备份文件';
+
+  @override
+  String get backupImportHint => '导入前会先显示将要更改的内容。';
+
+  @override
+  String get backupPreviewTitle => '导入此备份？';
+
+  @override
+  String get backupNoOverwrites => '不会覆盖现有条目。';
+
+  @override
+  String get backupOverwrites => '以下条目将被覆盖：';
+
+  @override
+  String get backupWarnings => '请注意：';
+
+  @override
+  String get backupMcpWarning => 'MCP 服务器将发生更改，正在运行的 Agent 会断开连接。';
+
+  @override
+  String get backupImportAction => '导入';
+
+  @override
+  String get backupContinue => '继续';
+
+  @override
+  String get backupCancel => '取消';
+
+  @override
+  String get backupOk => '确定';
+
+  @override
+  String get backupImported => '备份已导入';
+
+  @override
+  String get backupImportFailed => '导入失败';
+
+  @override
+  String get backupRestartHint => '请重启应用，使所有更改生效。';
+
+  @override
+  String get backupWarningInvalid => '条目无效，已跳过';
+
+  @override
+  String get backupWarningAccount => '账号类提供商，请重新登录';
+
+  @override
+  String get backupWarningProviderMissing => '缺少对应的模型提供商';
+
+  @override
+  String get backupWarningCredential => '需要重新填写密钥';
+
+  @override
+  String get backupWarningVariable => '需要重新填写变量值';
+
+  @override
+  String get backupWarningBuiltin => '已改用内置服务';
+
+  @override
+  String get backupErrorNotABackup => '该文件不是 OmniBot 备份';
+
+  @override
+  String get backupErrorVersion => '此备份需要更新版本的应用';
+
+  @override
+  String get backupErrorCorrupt => '备份文件已损坏';
+
+  @override
+  String get backupErrorWrongPassword => '密码错误，或文件已被修改';
+
+  @override
+  String get backupErrorWrite => '导入失败，已恢复原有设置。';
+
+  @override
+  String get backupErrorRestore => '导入失败，且原有设置未能完全恢复，请检查设置。';
+
+  @override
+  String get backupErrorGeneric => '备份操作失败';
 }

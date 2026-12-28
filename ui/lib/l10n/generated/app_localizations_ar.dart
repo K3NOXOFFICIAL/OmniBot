@@ -2071,4 +2071,147 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'إذن إمكانية الوصول لواجهة Android';
+
+  @override
+  String get backupTitle => 'التصدير والاستيراد';
+
+  @override
+  String get backupSubtitle =>
+      'نسخ المزودين والأدوات والإعدادات احتياطيًا أو استعادتها';
+
+  @override
+  String get backupExportSection => 'تصدير';
+
+  @override
+  String get backupImportSection => 'استيراد';
+
+  @override
+  String get backupEverything => 'الكل';
+
+  @override
+  String get backupCategoryProviders => 'مزودو النماذج';
+
+  @override
+  String get backupCategoryMcp => 'خوادم MCP';
+
+  @override
+  String get backupCategoryModels => 'إعدادات النماذج';
+
+  @override
+  String get backupCategorySettings => 'إعدادات التطبيق';
+
+  @override
+  String get backupCategoryVariables => 'متغيرات البيئة';
+
+  @override
+  String get backupIncludeSecrets => 'تضمين الأسرار';
+
+  @override
+  String get backupSecretsHint =>
+      'بدون الأسرار لا تُحفظ مفاتيح API والرموز وقيم المتغيرات. مع الأسرار يُشفَّر الملف بكلمة مرورك، ولا يمكن استعادتها إذا فُقدت.';
+
+  @override
+  String get backupPassword => 'كلمة المرور';
+
+  @override
+  String get backupPasswordRepeat => 'أعد إدخال كلمة المرور';
+
+  @override
+  String get backupPasswordTitle => 'هذه النسخة مشفرة';
+
+  @override
+  String get backupPasswordTooShort =>
+      'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل';
+
+  @override
+  String get backupPasswordMismatch => 'كلمتا المرور غير متطابقتين';
+
+  @override
+  String get backupExportAction => 'تصدير إلى ملف';
+
+  @override
+  String get backupExported => 'تم حفظ النسخة الاحتياطية';
+
+  @override
+  String get backupChooseFile => 'اختيار ملف النسخة الاحتياطية';
+
+  @override
+  String get backupImportHint => 'سترى التغييرات قبل استيراد أي شيء.';
+
+  @override
+  String get backupPreviewTitle => 'استيراد هذه النسخة؟';
+
+  @override
+  String get backupNoOverwrites => 'لن تُستبدل أي إدخالات حالية.';
+
+  @override
+  String get backupOverwrites => 'ستُستبدل هذه الإدخالات:';
+
+  @override
+  String get backupWarnings => 'يرجى الانتباه:';
+
+  @override
+  String get backupMcpWarning =>
+      'ستتغير خوادم MCP وسيُقطع اتصال الوكلاء قيد التشغيل.';
+
+  @override
+  String get backupImportAction => 'استيراد';
+
+  @override
+  String get backupContinue => 'متابعة';
+
+  @override
+  String get backupCancel => 'إلغاء';
+
+  @override
+  String get backupOk => 'موافق';
+
+  @override
+  String get backupImported => 'تم استيراد النسخة الاحتياطية';
+
+  @override
+  String get backupImportFailed => 'فشل الاستيراد';
+
+  @override
+  String get backupRestartHint => 'أعد تشغيل التطبيق لتطبيق كل التغييرات.';
+
+  @override
+  String get backupWarningInvalid => 'إدخال غير صالح، تم تخطيه';
+
+  @override
+  String get backupWarningAccount => 'مزود مرتبط بحساب، سجّل الدخول من جديد';
+
+  @override
+  String get backupWarningProviderMissing => 'مزود النموذج غير موجود';
+
+  @override
+  String get backupWarningCredential => 'أدخل المفتاح من جديد';
+
+  @override
+  String get backupWarningVariable => 'أدخل القيمة من جديد';
+
+  @override
+  String get backupWarningBuiltin => 'سيُستخدم الخيار المدمج بدلاً منه';
+
+  @override
+  String get backupErrorNotABackup => 'هذا الملف ليس نسخة احتياطية من OmniBot';
+
+  @override
+  String get backupErrorVersion => 'تتطلب هذه النسخة إصدارًا أحدث من التطبيق';
+
+  @override
+  String get backupErrorCorrupt => 'ملف النسخة الاحتياطية تالف';
+
+  @override
+  String get backupErrorWrongPassword => 'كلمة مرور خاطئة أو تم تعديل الملف';
+
+  @override
+  String get backupErrorWrite => 'فشل الاستيراد وتمت استعادة إعداداتك السابقة.';
+
+  @override
+  String get backupErrorRestore =>
+      'فشل الاستيراد وتعذرت استعادة إعداداتك السابقة بالكامل. تحقق من إعداداتك.';
+
+  @override
+  String get backupErrorGeneric => 'فشلت عملية النسخ الاحتياطي';
 }
