@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:ui/features/home/pages/chat/services/chat_conversation_runtime_coordinator.dart';
 import 'package:ui/models/chat_message_model.dart';
+import 'package:ui/models/conversation_model.dart';
 import 'package:ui/services/storage_service.dart';
 import 'package:ui/services/conversation_service.dart';
 
@@ -205,6 +206,70 @@ void main() {
       expect(reloaded.pendingPrompts, isEmpty);
     },
   );
+
+  test('a draft being edited is held at turn end and sent once with new text', () async {
+    final runtime = start(6120);
+    await enqueue(6120, 'old text');
+    bool beginEdit() => coordinator.beginQueuedPromptEdit(
+      conversationId: 6120,
+      mode: kChatRuntimeModeNormal,
+      promptId: 'old text',
+    );
+    expect(beginEdit(), isTrue);
+    expect(beginEdit(), isFalse);
+    finish(6120, 'end_turn');
+    await flush();
+    expect(calls, isEmpty);
+    await coordinator.endQueuedPromptEdit(
+      conversationId: 6120,
+      mode: kChatRuntimeModeNormal,
+      promptId: 'old text',
+      text: 'new text',
+    );
+    await flush();
+    expect(calls, hasLength(1));
+    expect((calls.single.arguments as Map)['text'], 'new text');
+    expect(runtime.pendingPrompts, isEmpty);
+    expect(beginEdit(), isFalse);
+  });
+
+  test('an edited draft keeps its attachments and survives a restart', () async {
+    start(6121);
+    await coordinator.enqueuePrompt(
+      conversationId: 6121,
+      mode: kChatRuntimeModeNormal,
+      prompt: ChatQueuedPrompt(
+        id: 'draft',
+        sessionId: 'session-6121',
+        agentId: 'xiaowan-acp',
+        text: 'before',
+        conversationMode: 'normal',
+        attachments: const [
+          {'name': 'notes.txt'},
+        ],
+      ),
+    );
+    coordinator.beginQueuedPromptEdit(
+      conversationId: 6121,
+      mode: kChatRuntimeModeNormal,
+      promptId: 'draft',
+    );
+    await coordinator.endQueuedPromptEdit(
+      conversationId: 6121,
+      mode: kChatRuntimeModeNormal,
+      promptId: 'draft',
+      text: 'after',
+    );
+    coordinator.resetForTest();
+    final restored = coordinator.ensureEphemeralRuntime(
+      conversationId: 6121,
+      mode: kChatRuntimeModeNormal,
+    );
+    expect(restored.pendingPrompts.single.text, 'after');
+    expect(restored.pendingPrompts.single.attachments, [
+      {'name': 'notes.txt'},
+    ]);
+  });
 
   test(
     'steering preserves the active turn and distinct user item exactly once',
@@ -651,6 +716,479 @@ void main() {
       );
     },
   );
+
+  group('stop and send now', () {
+    late Completer<Map<String, dynamic>> cancelReply;
+
+    setUp(() {
+      cancelReply = Completer<Map<String, dynamic>>();
+      messenger.setMockMethodCallHandler(agentChannel, (call) async {
+        calls.add(call);
+        if (call.method == 'session/cancel') return cancelReply.future;
+        final reply = Completer<Map<String, dynamic>>();
+        replies.add(reply);
+        return reply.future;
+      });
+    });
+
+    Future<void> admit(int id, String name) => coordinator.enqueuePrompt(
+      conversationId: id,
+      mode: kChatRuntimeModeNormal,
+      sendAfterStop: true,
+      prompt: ChatQueuedPrompt(
+        id: name,
+        sessionId: 'session-$id',
+        agentId: 'xiaowan-acp',
+        text: name,
+        conversationMode: 'normal',
+      ),
+    );
+    Future<bool> stop(int id, String name) => coordinator.stopForQueuedPrompt(
+      conversationId: id,
+      mode: kChatRuntimeModeNormal,
+      promptId: name,
+    );
+    List<Object?> sent() => calls
+        .where((call) => call.method == 'session/prompt')
+        .map((call) => (call.arguments as Map)['text'])
+        .toList();
+    int cancels() =>
+        calls.where((call) => call.method == 'session/cancel').length;
+
+    test('waits for the real end of the turn and sends once', () async {
+      final runtime = start(6301);
+      await enqueue(6301, 'earlier');
+      await admit(6301, 'urgent');
+      final stopped = stop(6301, 'urgent');
+      await flush();
+      expect(cancels(), 1);
+      expect((calls.single.arguments as Map)['sessionId'], 'session-6301');
+      expect((calls.single.arguments as Map)['promptId'], 'original-6301-ai');
+
+      cancelReply.complete({'ok': true});
+      expect(await stopped, isTrue);
+      await flush();
+      expect(sent(), isEmpty);
+
+      finish(6301, 'cancelled');
+      finish(6301, 'cancelled');
+      await flush();
+      expect(sent(), ['urgent']);
+      expect(runtime.pendingPrompts.single.text, 'earlier');
+
+      replies.single.complete({
+        'sessionId': 'session-6301',
+        'stopReason': 'end_turn',
+      });
+      await flush();
+      expect(sent(), ['urgent', 'earlier']);
+    });
+
+    test('a failed cancel leaves the message queued for the turn end', () async {
+      final runtime = start(6302);
+      await admit(6302, 'urgent');
+      final stopped = stop(6302, 'urgent');
+      cancelReply.completeError(PlatformException(code: 'CANCEL_FAILED'));
+      expect(await stopped, isFalse);
+      await flush();
+      expect(sent(), isEmpty);
+      expect(runtime.pendingPrompts.single.text, 'urgent');
+      expect(runtime.promptQueuePaused, isFalse);
+
+      finish(6302, 'end_turn');
+      await flush();
+      expect(sent(), ['urgent']);
+    });
+
+    test('a turn that ended first is not cancelled again', () async {
+      start(6303);
+      final admitted = admit(6303, 'urgent');
+      finish(6303, 'end_turn');
+      await admitted;
+      await flush();
+      expect(await stop(6303, 'urgent'), isTrue);
+      expect(cancels(), 0);
+      expect(sent(), ['urgent']);
+    });
+
+    test('leaves a paused queue paused behind the message', () async {
+      final runtime = start(6304);
+      await enqueue(6304, 'held');
+      coordinator.pausePromptQueue(
+        conversationId: 6304,
+        mode: kChatRuntimeModeNormal,
+      );
+      await admit(6304, 'urgent');
+      cancelReply.complete({'ok': true});
+      await stop(6304, 'urgent');
+      finish(6304, 'cancelled');
+      await flush();
+      expect(sent(), ['urgent']);
+      replies.single.complete({
+        'sessionId': 'session-6304',
+        'stopReason': 'end_turn',
+      });
+      await flush();
+      expect(sent(), ['urgent']);
+      expect(runtime.promptQueuePaused, isTrue);
+      expect(runtime.pendingPrompts.single.text, 'held');
+    });
+
+    test('a plain stop withdraws the send and keeps the message', () async {
+      final runtime = start(6305);
+      await admit(6305, 'urgent');
+      coordinator.pausePromptQueue(
+        conversationId: 6305,
+        mode: kChatRuntimeModeNormal,
+      );
+      finish(6305, 'cancelled');
+      await flush();
+      expect(sent(), isEmpty);
+      expect(runtime.promptQueuePaused, isTrue);
+      expect(runtime.pendingPrompts.single.text, 'urgent');
+    });
+
+    test('two requests stop one turn and keep their order', () async {
+      final runtime = start(6306);
+      await admit(6306, 'first');
+      await admit(6306, 'second');
+      cancelReply.complete({'ok': true});
+      await stop(6306, 'first');
+      await stop(6306, 'second');
+      expect(cancels(), 1);
+      finish(6306, 'cancelled');
+      await flush();
+      expect(sent(), ['first']);
+      expect(runtime.pendingPrompts.single.text, 'second');
+    });
+  });
+
+  group('steering for every agent', () {
+    const agentId = 'claude-code';
+
+    /// Returns the outcomes: one entry once the steer has settled.
+    List<Object> steer(int id) {
+      final outcomes = <Object>[];
+      coordinator
+          .steerActivePrompt(
+            conversationId: id,
+            mode: kChatRuntimeModeNormal,
+            agentId: agentId,
+            text: 'steered',
+            requestId: 'steer-$id',
+            fallback: ChatQueuedPrompt(
+              id: 'steer-$id',
+              sessionId: 'session-$id',
+              agentId: agentId,
+              text: 'steered',
+              conversationMode: 'normal',
+            ),
+          )
+          .then<void>(outcomes.add, onError: outcomes.add);
+      return outcomes;
+    }
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+    }
+
+    List<String> queued(ChatConversationRuntimeState runtime) =>
+        runtime.pendingPrompts.map((item) => item.id).toList();
+
+    String? receipt(int id) =>
+        StorageService.getString('chat.pending_prompts.v1.$id.normal.steering');
+
+    Iterable<MethodCall> prompts() =>
+        calls.where((call) => call.method == 'session/prompt');
+
+    Future<void> endTest(WidgetTester tester) async {
+      coordinator.resetForTest();
+      await tester.pump(const Duration(minutes: 1));
+    }
+
+    testWidgets('waits five minutes for the answer of a running turn', (
+      tester,
+    ) async {
+      final runtime = start(6300);
+      final outcomes = steer(6300);
+      await settle(tester);
+      expect((calls.single.arguments as Map)['agentId'], agentId);
+      await tester.pump(const Duration(minutes: 5));
+      expect(outcomes, isEmpty);
+      expect(runtime.isSteeringInputPending, isTrue);
+      expect(runtime.unconfirmedSteeringText, 'steered');
+
+      replies.single.complete({'outcome': 'injected'});
+      await tester.pump(const Duration(minutes: 1));
+      expect(outcomes, isEmpty, reason: 'the echo has not arrived');
+      echoSteering(6300, 'steer-6300', 'steered');
+      await settle(tester);
+      expect(outcomes, [true]);
+      expect(runtime.unconfirmedSteeringText, isNull);
+      expect(runtime.pendingPrompts, isEmpty);
+      expect(receipt(6300), isNull);
+      await endTest(tester);
+    });
+
+    final refusals = <String, void Function(Completer<Map<String, dynamic>>)>{
+      'promptRequired': (reply) =>
+          reply.complete({'outcome': 'promptRequired'}),
+      'a discarded message': (reply) => reply.completeError(
+        PlatformException(
+          code: 'runtime_error',
+          message:
+              'The turn ended before the next step; '
+              'the message was discarded',
+        ),
+      ),
+    };
+    for (final (index, refusal) in refusals.entries.indexed) {
+      testWidgets('${refusal.key} returns to the front of the queue once', (
+        tester,
+      ) async {
+        final id = 6310 + index;
+        final runtime = start(id);
+        final waiting = enqueue(id, 'earlier');
+        await settle(tester);
+        await waiting;
+        final outcomes = steer(id);
+        await settle(tester);
+        refusal.value(replies.single);
+        await settle(tester);
+        expect(outcomes, [false]);
+        expect(queued(runtime), ['steer-$id', 'earlier']);
+        expect(runtime.unconfirmedSteeringText, isNull);
+        expect(runtime.promptQueuePaused, isFalse);
+        expect(receipt(id), isNull);
+
+        finish(id, 'end_turn');
+        await settle(tester);
+        expect(prompts(), hasLength(1));
+        expect(queued(runtime), ['earlier']);
+        await endTest(tester);
+      });
+    }
+
+    testWidgets('a turn that ends without an answer holds the message', (
+      tester,
+    ) async {
+      final runtime = start(6320);
+      final waiting = enqueue(6320, 'earlier');
+      await settle(tester);
+      await waiting;
+      final outcomes = steer(6320);
+      await settle(tester);
+      finish(6320, 'end_turn');
+      await tester.pump(const Duration(seconds: 9));
+      expect(outcomes, isEmpty);
+      expect(prompts(), isEmpty, reason: 'nothing may overtake the steer');
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(outcomes, [false]);
+      expect(queued(runtime), ['steer-6320', 'earlier']);
+      expect(runtime.promptQueuePaused, isTrue);
+
+      // A late answer changes nothing.
+      replies.single.complete({'outcome': 'promptRequired'});
+      await settle(tester);
+      expect(queued(runtime), ['steer-6320', 'earlier']);
+      expect(prompts(), isEmpty);
+      await endTest(tester);
+    });
+
+    testWidgets('a stop during a steer keeps the discarded message', (
+      tester,
+    ) async {
+      final runtime = start(6321);
+      final outcomes = steer(6321);
+      await settle(tester);
+      coordinator.pausePromptQueue(
+        conversationId: 6321,
+        mode: kChatRuntimeModeNormal,
+      );
+      finish(6321, 'cancelled');
+      refusals['a discarded message']!(replies.single);
+      await settle(tester);
+      expect(outcomes, [false]);
+      expect(queued(runtime), ['steer-6321']);
+      expect(prompts(), isEmpty);
+      await endTest(tester);
+    });
+
+    testWidgets('an injected message without echo is shown at turn end', (
+      tester,
+    ) async {
+      final runtime = start(6322);
+      final outcomes = steer(6322);
+      await settle(tester);
+      replies.single.complete({'outcome': 'injected'});
+      await settle(tester);
+      finish(6322, 'end_turn');
+      await settle(tester);
+      expect(outcomes, [true]);
+      expect(runtime.pendingPrompts, isEmpty);
+      expect(prompts(), isEmpty);
+      // The echo that arrives after all must not add a second bubble.
+      echoSteering(6322, 'steer-6322', 'steered');
+      await settle(tester);
+      expect(
+        runtime.messages.where((message) => message.text == 'steered'),
+        hasLength(1),
+      );
+      await endTest(tester);
+    });
+
+    test('a crash between queue and receipt restores one message', () async {
+      final runtime = start(6323);
+      await enqueue(6323, 'returned');
+      await StorageService.setJson(
+        'chat.pending_prompts.v1.6323.normal.steering',
+        {
+          'id': 'returned',
+          'text': 'returned',
+          'sessionId': 'session-6323',
+          'turnId': 'original-6323-ai',
+        },
+      );
+      expect(queued(runtime), ['returned']);
+      coordinator.resetForTest();
+      final restored = coordinator.ensureEphemeralRuntime(
+        conversationId: 6323,
+        mode: kChatRuntimeModeNormal,
+      );
+      expect(queued(restored), ['returned']);
+      expect(restored.unconfirmedSteeringText, isNull);
+    });
+  });
+
+  group('queue for other agents', () {
+    const mode = kChatRuntimeModeAgent;
+
+    ChatConversationRuntimeState startAgent(int id, String agentId) {
+      final runtime = coordinator.ensureEphemeralRuntime(
+        conversationId: id,
+        mode: mode,
+      );
+      coordinator.beginAcpTurn(
+        taskId: 'original-$id-ai',
+        conversationId: id,
+        mode: mode,
+      );
+      coordinator.bindAcpSession(
+        taskId: 'original-$id-ai',
+        conversationId: id,
+        mode: mode,
+        sessionId: 'session-$id',
+        agentId: agentId,
+      );
+      return runtime;
+    }
+
+    Future<void> enqueueFor(int id, String agentId) =>
+        coordinator.enqueuePrompt(
+          conversationId: id,
+          mode: mode,
+          prompt: ChatQueuedPrompt(
+            id: 'draft-$id',
+            sessionId: 'session-$id',
+            agentId: agentId,
+            text: 'next',
+            conversationMode: 'agent',
+            collaborationMode: 'plan',
+          ),
+        );
+
+    void finishAgent(int id) => coordinator.applyAcpPromptResponse(
+      taskId: 'original-$id-ai',
+      conversationId: id,
+      mode: mode,
+      sessionId: 'session-$id',
+      stopReason: 'end_turn',
+    );
+
+    ConversationModel owned(int id, String agentId) => ConversationModel(
+      id: id,
+      title: 't',
+      status: 0,
+      messageCount: 0,
+      createdAt: 0,
+      updatedAt: 0,
+      agentId: agentId,
+    );
+
+    for (final (index, agentId) in [
+      'claude-code',
+      'codex-remote',
+      'na-cloud',
+    ].indexed) {
+      test('$agentId gets its own prompt at turn end', () async {
+        final id = 6200 + index;
+        startAgent(id, agentId);
+        await enqueueFor(id, agentId);
+        expect(calls, isEmpty);
+        finishAgent(id);
+        await flush();
+        expect(calls, hasLength(1));
+        final args = calls.single.arguments as Map;
+        expect(args['agentId'], agentId);
+        expect(args['sessionId'], 'session-$id');
+        expect(args['collaborationMode'], 'plan');
+        expect(
+          args['userMessageId'],
+          agentId == 'na-cloud' ? 'draft-$id-user' : isNull,
+        );
+      });
+    }
+
+    test('a restored queue reopens its session before the prompt', () async {
+      const id = 6210;
+      startAgent(id, 'claude-code');
+      await enqueueFor(id, 'claude-code');
+      coordinator.resetForTest();
+      final methods = <String>[];
+      messenger.setMockMethodCallHandler(agentChannel, (call) async {
+        final args = call.arguments as Map?;
+        if (args?['sessionId'] == 'session-$id') methods.add(call.method);
+        return <String, dynamic>{
+          'sessionId': 'session-$id',
+          'stopReason': 'end_turn',
+        };
+      });
+      final restored = coordinator.ensureEphemeralRuntime(
+        conversationId: id,
+        mode: mode,
+      );
+      expect(restored.pendingPrompts.single.agentId, 'claude-code');
+      expect(restored.pendingPrompts.single.collaborationMode, 'plan');
+      expect(restored.promptQueuePaused, isTrue);
+      coordinator.resumePromptQueue(conversationId: id, mode: mode);
+      await flush();
+      expect(methods, hasLength(2));
+      expect(methods.first, isNot('session/prompt'));
+      expect(methods.last, 'session/prompt');
+    });
+
+    test('a draft is held when the conversation moves to another agent', () async {
+      const id = 6211;
+      final runtime = startAgent(id, 'claude-code');
+      await enqueueFor(id, 'claude-code');
+      runtime.conversation = owned(id, 'codex');
+      finishAgent(id);
+      await flush();
+      expect(calls, isEmpty);
+      expect(runtime.pendingPrompts, hasLength(1));
+      expect(runtime.promptQueuePaused, isTrue);
+    });
+
+    test('a draft cannot join a session of another agent', () async {
+      const id = 6212;
+      final runtime = startAgent(id, 'claude-code');
+      await expectLater(enqueueFor(id, 'codex'), throwsStateError);
+      expect(runtime.pendingPrompts, isEmpty);
+    });
+  });
 }
 
 class _BlockingFirstQueueWrite extends InMemorySharedPreferencesStore {

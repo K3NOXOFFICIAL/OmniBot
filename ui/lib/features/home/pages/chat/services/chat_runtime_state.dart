@@ -71,6 +71,10 @@ class ChatConversationRuntimeState {
   final Set<String> _pendingPromptAdmissions = <String>{};
   Future<void>? _promptAdmissionTail;
   int _promptInputGeneration = 0;
+
+  /// The draft of a "stop and send now", with the run it stops. The end of that
+  /// run sends the draft even though a stop normally pauses the queue.
+  ({String promptId, String? runId})? _sendAfterStop;
   bool isSteeringInputPending = false;
   ({String id, String text, String sessionId, String turnId})?
   _unconfirmedSteeringInput;
@@ -148,6 +152,10 @@ class ChatConversationRuntimeState {
   /// lets the host route a background conversation's event without falling
   /// back to whichever conversation happens to be visible.
   final Set<String> knownAcpSessionIds = <String>{};
+
+  /// The Agent that prepared each session, so a queued prompt can never pair
+  /// one Agent with another Agent's session after a Harness switch.
+  final Map<String, String> acpSessionAgentIds = <String, String>{};
 
   /// Sessions explicitly invalidated by a cancel/reset. Keep their identity
   /// for routing so a late event can be rejected by the owning runtime instead
@@ -308,6 +316,7 @@ class ChatConversationRuntimeState {
     acpCompatibilityDiagnostics.clear();
     acpCompatibilityWarningShown = false;
     knownAcpSessionIds.clear();
+    acpSessionAgentIds.clear();
     retiredAcpSessionIds.clear();
     allowRetiredAcpSessionReactivation = false;
     acpTurnToRunIds.clear();

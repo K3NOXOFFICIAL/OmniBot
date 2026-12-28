@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui/widgets/settings_ui.dart';
 import 'package:ui/features/home/pages/settings/experience_misc_setting_page.dart';
 import 'package:ui/l10n/generated/app_localizations.dart';
+import 'package:ui/services/chat_send_behavior.dart';
 import 'package:ui/services/storage_service.dart';
 import 'package:ui/theme/app_theme.dart';
 
@@ -104,5 +105,80 @@ void main() {
       isTrue,
     );
     expect(tester.widget<OmniSettingsSwitch>(toggle).value, isTrue);
+  });
+
+  testWidgets('send behavior has a default and per-agent overrides', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 1600);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    const agentChannel = MethodChannel('cn.com.omnimind.bot/AgentRuntime');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      agentChannel,
+      (call) async => call.method == 'agent/list'
+          ? {
+              'agents': [
+                {'id': 'codex', 'name': 'Codex', 'command': 'codex'},
+              ],
+            }
+          : null,
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(agentChannel, null));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          locale: const Locale('en'),
+          theme: AppTheme.lightTheme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const ExperienceMiscSettingPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('While the agent is working'), findsOneWidget);
+    expect(find.text('Codex'), findsOneWidget);
+
+    Future<void> choose(String dropdown, String label) async {
+      await tester.tap(find.byKey(ValueKey(dropdown)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byKey(const ValueKey('busy-send-default')));
+    await tester.pumpAndSettle();
+    for (final explanation in [
+      'Sends your message after the current reply ends',
+      'Adds your message to the running task, or queues it if the agent cannot take it',
+      'Stops the current task, then sends your message',
+    ]) {
+      expect(find.text(explanation), findsWidgets);
+    }
+    await tester.tap(find.text('Add to current task').last);
+    await tester.pumpAndSettle();
+    expect(
+      ChatSendBehaviorSettings.defaultBehavior,
+      ChatBusySendBehavior.steer,
+    );
+    expect(ChatSendBehaviorSettings.overrideFor('codex'), isNull);
+
+    await choose('busy-send-agent-codex', 'Stop and send now');
+    expect(
+      ChatSendBehaviorSettings.overrideFor('codex'),
+      ChatBusySendBehavior.stopAndSend,
+    );
+    expect(
+      ChatSendBehaviorSettings.defaultBehavior,
+      ChatBusySendBehavior.steer,
+    );
+
+    await choose('busy-send-agent-codex', 'Use default');
+    expect(ChatSendBehaviorSettings.overrideFor('codex'), isNull);
   });
 }

@@ -69,8 +69,9 @@ extension _ChatInputCompactComposer on _ChatInputAreaComposerMixin {
                                 right: expanded
                                     ? 9
                                     : (widget.speechInputButton != null
-                                          ? 84
-                                          : 44),
+                                              ? 84
+                                              : 44) +
+                                          (_queuesOnSend ? 36 : 0),
                                 top: expanded ? 5 : 0,
                               ),
                               child: _buildCompactTextEditor(
@@ -135,6 +136,12 @@ extension _ChatInputCompactComposer on _ChatInputAreaComposerMixin {
                                 padding: const EdgeInsets.only(right: 4),
                                 child: widget.speechInputButton!,
                               ),
+                            if (_queuesOnSend)
+                              SizedBox(
+                                width: 36,
+                                height: 36,
+                                child: _buildStopBesideSendButton(),
+                              ),
                             SizedBox(
                               width: 36,
                               height: 36,
@@ -171,7 +178,6 @@ extension _ChatInputCompactComposer on _ChatInputAreaComposerMixin {
   }
 
   Widget _buildActivePromptActions() {
-    final english = Localizations.localeOf(context).languageCode == 'en';
     final hasText = widget.controller.text.trim().isNotEmpty;
     final enabled = !widget.isSubmittingActiveInput;
     return Align(
@@ -186,7 +192,7 @@ extension _ChatInputCompactComposer on _ChatInputAreaComposerMixin {
                 ? widget.onQueueMessage
                 : null,
             icon: const Icon(LucideIcons.listPlus, size: 15),
-            label: Text(english ? 'Queue next' : '排队发送'),
+            label: Text(context.l10n.chatQueueNext),
           ),
           if (widget.onSteerMessage != null)
             TextButton.icon(
@@ -195,7 +201,7 @@ extension _ChatInputCompactComposer on _ChatInputAreaComposerMixin {
                   ? widget.onSteerMessage
                   : null,
               icon: const Icon(LucideIcons.cornerDownRight, size: 15),
-              label: Text(english ? 'Add to current task' : '补充当前任务'),
+              label: Text(context.l10n.chatQueueSteer),
             ),
         ],
       ),

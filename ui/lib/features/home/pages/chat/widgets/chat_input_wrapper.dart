@@ -11,6 +11,7 @@ class ChatInputWrapper extends StatelessWidget {
   final Future<void> Function({String? text}) onSendMessage;
   final VoidCallback onCancelTask;
   final VoidCallback? onQueueMessage;
+  final ChatBusySendControl? busySend;
   final VoidCallback? onSteerMessage;
   final bool isSubmittingActiveInput;
   final Widget? pendingPrompts;
@@ -60,6 +61,7 @@ class ChatInputWrapper extends StatelessWidget {
     required this.onSendMessage,
     required this.onCancelTask,
     this.onQueueMessage,
+    this.busySend,
     this.onSteerMessage,
     this.isSubmittingActiveInput = false,
     this.pendingPrompts,
@@ -126,6 +128,7 @@ class ChatInputWrapper extends StatelessWidget {
             onSendMessage: onSendMessage,
             onCancelTask: onCancelTask,
             onQueueMessage: onQueueMessage,
+            busySend: busySend,
             onSteerMessage: onSteerMessage,
             isSubmittingActiveInput: isSubmittingActiveInput,
             pendingPrompts: pendingPrompts,

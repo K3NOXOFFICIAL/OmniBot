@@ -669,7 +669,8 @@ void main() {
       expect(retryStart, greaterThanOrEqualTo(0));
       expect(retryEnd, greaterThan(retryStart));
       final retryBody = flowSource.substring(retryStart, retryEnd);
-      expect(retryBody, contains('if (_isAiResponding) return;'));
+      expect(retryBody, contains('if (_isAiResponding) {'));
+      expect(retryBody, contains('_queueBlockedUserMessage('));
       expect(retryBody, isNot(contains('_onCancelTask()')));
     },
   );

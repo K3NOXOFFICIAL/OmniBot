@@ -1390,16 +1390,31 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
                         speechInputButton: _buildSpeechInputButton(),
                       onCancelTask: _onCancelTask,
                       onQueueMessage: _canAcceptActivePromptInput
-                          ? () => unawaited(_submitActivePromptInput())
+                          ? () => unawaited(
+                              _sendComposerWhileBusy(
+                                ChatBusySendBehavior.queue,
+                              ),
+                            )
+                          : null,
+                      busySend: _canAcceptActivePromptInput
+                          ? ChatBusySendControl(
+                              selected: _busySendBehavior,
+                              onSend: (behavior) => unawaited(
+                                _sendComposerWhileBusy(behavior),
+                              ),
+                              onSetDefault: (behavior) =>
+                                  unawaited(_saveBusySendDefault(behavior)),
+                            )
                           : null,
                       onSteerMessage:
-                          _canAcceptActivePromptInput &&
+                          _canSteerActivePrompt &&
                               _agentRuntimeStatus.acpCapabilities.steering
-                          ? () =>
-                                unawaited(_submitActivePromptInput(steer: true))
+                          ? () => unawaited(
+                              _sendComposerWhileBusy(
+                                ChatBusySendBehavior.steer,
+                              ),
+                            )
                           : null,
-                      isSubmittingActiveInput:
-                          _activeRuntime?.isSteeringInputPending ?? false,
                       pendingPrompts: _buildPendingPromptQueue(),
                       onPopupVisibilityChanged: _onPopupVisibilityChanged,
                       topBanner: _showNewConversationModeSelector

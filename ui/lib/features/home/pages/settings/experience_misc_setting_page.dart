@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:ui/widgets/omni_adaptive_layout.dart';
 import 'package:ui/core/router/go_router_manager.dart';
+import 'package:ui/features/home/pages/settings/busy_send_behavior_settings.dart';
 import 'package:ui/features/home/state/habitual_hand_controller.dart';
 import 'package:ui/l10n/l10n.dart';
 import 'package:ui/models/chat_startup_behavior.dart';
@@ -397,7 +398,15 @@ class _ExperienceMiscSettingPageState
               itemCount: sections.length,
               separatorBuilder: (_, __) => const SizedBox(height: 22),
               itemBuilder: (context, index) {
-                return _buildSettingsSection(sections[index]);
+                final section = _buildSettingsSection(sections[index]);
+                if (index != 0) return section;
+                return Column(
+                  children: [
+                    section,
+                    const SizedBox(height: 22),
+                    const BusySendBehaviorSettings(),
+                  ],
+                );
               },
             ),
           ),
