@@ -7,6 +7,7 @@ import cn.com.omnimind.baselib.util.OmniLog
 import cn.com.omnimind.baselib.util.CredentialEndpointSecurity
 import cn.com.omnimind.baselib.util.OssIdentity
 import com.google.gson.Gson
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
 import com.google.gson.reflect.TypeToken
@@ -122,6 +123,8 @@ object ModelProviderConfigStore {
         val wireApi: String? = null,
         @field:SerializedName("revision")
         val revision: Long? = null,
+        @field:SerializedName("requestOptions")
+        val requestOptions: ProviderRequestOptions? = null,
     )
 
     @Synchronized
@@ -280,7 +283,8 @@ object ModelProviderConfigStore {
                                 baseUrl = profile.baseUrl
                             ),
                             protocolType = normalizeProtocolType(profile.protocolType),
-                            wireApi = normalizeWireApi(profile.wireApi)
+                            wireApi = normalizeWireApi(profile.wireApi),
+                            requestOptions = profile.requestOptions.validated(),
                         )
                     )
                 }
@@ -298,6 +302,7 @@ object ModelProviderConfigStore {
         return sanitized.map(ChatGptOAuthProvider::normalize)
     }
 
+    /** A null [requestOptions] keeps the stored options; an empty value clears them. */
     @Synchronized
     fun saveProfile(
         id: String? = null,
@@ -308,6 +313,7 @@ object ModelProviderConfigStore {
         sourceType: String? = null,
         protocolType: String = "openai_compatible",
         wireApi: String = OpenAiWireApi.CHAT_COMPLETIONS,
+        requestOptions: ProviderRequestOptions? = null,
     ): ModelProviderProfile {
         ModelProviderMigration.ensureMigrated()
         require(!OmniOfficialProvider.isOfficialProfile(id)) {
@@ -320,6 +326,7 @@ object ModelProviderConfigStore {
             wireApi = wireApi
         )
         val normalizedCustomHeaders = ProviderCustomHeaderUtils.sanitizeCustomHeaders(customHeaders)
+        val validatedRequestOptions = requestOptions?.validated()
         val normalizedBaseUrl = normalizeBaseUrl(baseUrl).orEmpty()
         if (normalizedBaseUrl.isNotEmpty()) {
             ContentEndpointSecurity.requireSafe(
@@ -362,6 +369,9 @@ object ModelProviderConfigStore {
             protocolType = normalizedProtocolType,
             wireApi = normalizedWireApi,
             revision = nextRevision,
+            requestOptions = validatedRequestOptions
+                ?: existingProfile?.requestOptions
+                ?: ProviderRequestOptions(),
         ))
 
         if (currentIndex >= 0) {
@@ -469,7 +479,8 @@ object ModelProviderConfigStore {
             customHeaders = emptyMap(),
             sourceType = current.sourceType,
             protocolType = current.protocolType,
-            wireApi = current.wireApi
+            wireApi = current.wireApi,
+            requestOptions = current.requestOptions.copy(extraBody = null),
         )
     }
 
@@ -838,6 +849,8 @@ object ModelProviderConfigStore {
                     protocolType = normalizeProtocolType(profile.protocolType),
                     wireApi = normalizeWireApi(profile.wireApi),
                     revision = revision,
+                    requestOptions = profile.requestOptions?.sanitized()
+                        ?: ProviderRequestOptions(),
                 )
             }
     }
@@ -865,6 +878,7 @@ object ModelProviderConfigStore {
                 protocolType = normalizeProtocolType(profile.protocolType),
                 wireApi = normalizeWireApi(profile.wireApi),
                 revision = profile.revision - profile.credentialRevision,
+                requestOptions = profile.requestOptions.sanitized().takeUnless { it.isEmpty() },
             )
         }
         return gson.toJson(normalized)
@@ -874,7 +888,11 @@ object ModelProviderConfigStore {
     internal fun encodeProfilesMetadataJson(profiles: List<ModelProviderProfile>): String {
         return encodeProfilesJson(
             profiles.map { profile ->
-                profile.copy(apiKey = "", customHeaders = emptyMap())
+                profile.copy(
+                    apiKey = "",
+                    customHeaders = emptyMap(),
+                    requestOptions = profile.requestOptions.copy(extraBody = null),
+                )
             }
         )
     }
@@ -890,7 +908,8 @@ object ModelProviderConfigStore {
             apiKey = secrets.apiKey,
             customHeaders = ProviderCustomHeaderUtils.sanitizeCustomHeaders(
                 secrets.customHeaders
-            )
+            ),
+            requestOptions = profile.requestOptions.copy(extraBody = secrets.extraBody).sanitized(),
         )
         return enforceCredentialTransport(hydrated)
     }
@@ -937,7 +956,8 @@ object ModelProviderConfigStore {
         val safeProfiles = decodedProfiles.map { profile ->
             val legacySecrets = ModelProviderSecrets(
                 apiKey = profile.apiKey,
-                customHeaders = profile.customHeaders
+                customHeaders = profile.customHeaders,
+                extraBody = profile.requestOptions.extraBody,
             )
             val existingSecrets = store.readProfile(profile.id)
             val mergedSecrets = ModelProviderSecrets(
@@ -946,12 +966,14 @@ object ModelProviderConfigStore {
                     ?: legacySecrets.apiKey,
                 customHeaders = existingSecrets?.customHeaders
                     ?.takeIf { it.isNotEmpty() }
-                    ?: legacySecrets.customHeaders
+                    ?: legacySecrets.customHeaders,
+                extraBody = existingSecrets?.extraBody ?: legacySecrets.extraBody,
             )
             val safeProfile = enforceCredentialTransport(
                 profile.copy(
                     apiKey = mergedSecrets.apiKey,
                     customHeaders = mergedSecrets.customHeaders,
+                    requestOptions = profile.requestOptions.copy(extraBody = mergedSecrets.extraBody),
                 )
             )
             store.writeProfile(
@@ -959,6 +981,7 @@ object ModelProviderConfigStore {
                 ModelProviderSecrets(
                     apiKey = safeProfile.apiKey,
                     customHeaders = safeProfile.customHeaders,
+                    extraBody = safeProfile.requestOptions.extraBody,
                 ),
             )
             safeProfile
@@ -1018,14 +1041,15 @@ object ModelProviderConfigStore {
         }
     }
 
-    private fun rawProfilesHasSecretFields(raw: String?): Boolean {
+    internal fun rawProfilesHasSecretFields(raw: String?): Boolean {
         val normalized = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return false
         return try {
             val root = JsonParser.parseString(normalized)
             root.isJsonArray && root.asJsonArray.any { element ->
-                element.isJsonObject && listOf("apiKey", "d", "customHeaders", "e").any {
+                element.isJsonObject && (listOf("apiKey", "d", "customHeaders", "e").any {
                     fieldName -> element.asJsonObject.has(fieldName)
-                }
+                } || (element.asJsonObject.get("requestOptions") as? JsonObject)
+                    ?.has("extraBody") == true)
             }
         } catch (_: Exception) {
             false
@@ -1077,7 +1101,8 @@ object ModelProviderConfigStore {
                     safeProfile.id,
                     ModelProviderSecrets(
                         apiKey = safeProfile.apiKey,
-                        customHeaders = safeProfile.customHeaders
+                        customHeaders = safeProfile.customHeaders,
+                        extraBody = safeProfile.requestOptions.extraBody,
                     )
                 )
             }
@@ -1146,7 +1171,12 @@ object ModelProviderConfigStore {
             false
         }
         if (!safeMetadata) {
-            return profile.copy(baseUrl = "", apiKey = "", customHeaders = emptyMap())
+            return profile.copy(
+                baseUrl = "",
+                apiKey = "",
+                customHeaders = emptyMap(),
+                requestOptions = profile.requestOptions.copy(extraBody = null),
+            )
         }
         return profile
     }

@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:ui/l10n/generated/app_localizations.dart';
 import 'package:ui/services/agent_runtime_service.dart';
 import 'package:ui/services/builtin_official_provider_catalog.dart';
 import 'package:ui/services/chatgpt_oauth_service.dart';
@@ -267,6 +270,59 @@ const List<ProviderPresetOption> kProviderPresets = <ProviderPresetOption>[
     vendorKey: 'anthropic',
   ),
   ProviderPresetOption(
+    value: 'openrouter',
+    label: 'OpenRouter',
+    sourceType: 'custom',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    defaultName: 'OpenRouter',
+    protocolType: 'openai_compatible',
+    wireApi: 'chat_completions',
+    vendorKey: 'openrouter',
+    requiresCredentials: true,
+  ),
+  ProviderPresetOption(
+    value: 'groq',
+    label: 'Groq',
+    sourceType: 'custom',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    defaultName: 'Groq',
+    protocolType: 'openai_compatible',
+    wireApi: 'chat_completions',
+    requiresCredentials: true,
+  ),
+  ProviderPresetOption(
+    value: 'mistral',
+    label: 'Mistral',
+    sourceType: 'custom',
+    baseUrl: 'https://api.mistral.ai/v1',
+    defaultName: 'Mistral',
+    protocolType: 'openai_compatible',
+    wireApi: 'chat_completions',
+    vendorKey: 'mistral',
+    requiresCredentials: true,
+  ),
+  ProviderPresetOption(
+    value: 'xai',
+    label: 'xAI',
+    sourceType: 'custom',
+    baseUrl: 'https://api.x.ai/v1',
+    defaultName: 'xAI',
+    protocolType: 'openai_compatible',
+    wireApi: 'responses',
+    vendorKey: 'xai',
+    requiresCredentials: true,
+  ),
+  // localhost is the phone itself; users edit the host to reach another machine.
+  ProviderPresetOption(
+    value: 'ollama',
+    label: 'Ollama',
+    sourceType: 'custom',
+    baseUrl: 'http://localhost:11434/v1',
+    defaultName: 'Ollama',
+    protocolType: 'openai_compatible',
+    wireApi: 'chat_completions',
+  ),
+  ProviderPresetOption(
     value: 'custom',
     label: '自定义服务商',
     labelEn: 'Custom Provider',
@@ -316,6 +372,16 @@ ProviderPresetOption resolvePresetForValues({
   }
   if (protocolType == 'anthropic') {
     return kProviderPresets.firstWhere((item) => item.value == 'anthropic');
+  }
+  final byUrl = BuiltinOfficialProviderCatalog.findByUrl(baseUrl);
+  if (byUrl != null) {
+    final preset = kProviderPresets.firstWhere(
+      (item) => item.value == byUrl.key,
+    );
+    // Another wire API is a manual choice: keep its protocol selector visible.
+    if (preset.protocolType == protocolType && preset.wireApi == wireApi) {
+      return preset;
+    }
   }
   return kProviderPresets.firstWhere(
     (item) => item.value == 'openai_compatible',
@@ -371,6 +437,151 @@ class EditableHeaderEntry {
     valueController.dispose();
     nameFocusNode.dispose();
     valueFocusNode.dispose();
+  }
+}
+
+/// Editable request options of one provider. [changes] reports only what differs
+/// from the stored values, so an untouched or unreadable extra body is kept.
+class RequestOptionsDraft {
+  RequestOptionsDraft([
+    ModelProviderRequestOptions options = const ModelProviderRequestOptions(),
+  ]) : _savedExtraBody = options.extraBody,
+       _savedTimeoutSeconds = options.timeoutSeconds,
+       _savedMaxRetries = options.maxRetries,
+       _extraBodyUnreadable =
+           options.hasExtraBody && options.extraBody == null,
+       extraBodyController = TextEditingController(text: options.extraBody),
+       timeoutController = TextEditingController(
+         text: options.timeoutSeconds?.toString(),
+       ),
+       maxRetriesController = TextEditingController(
+         text: options.maxRetries?.toString(),
+       );
+
+  // Same rules as the native ProviderRequestOptions.
+  static const Set<String> _reservedKeys = <String>{
+    'model',
+    'messages',
+    'stream',
+    'tools',
+    'input',
+    'instructions',
+    'system',
+  };
+
+  final TextEditingController extraBodyController;
+  final TextEditingController timeoutController;
+  final TextEditingController maxRetriesController;
+  final FocusNode extraBodyFocusNode = FocusNode();
+  final FocusNode timeoutFocusNode = FocusNode();
+  final FocusNode maxRetriesFocusNode = FocusNode();
+
+  String? _savedExtraBody;
+  int? _savedTimeoutSeconds;
+  int? _savedMaxRetries;
+  bool _extraBodyUnreadable;
+
+  /// A body is stored, but its text did not reach this editor.
+  bool get extraBodyUnreadable => _extraBodyUnreadable;
+
+  List<FocusNode> get focusNodes => [
+    extraBodyFocusNode,
+    timeoutFocusNode,
+    maxRetriesFocusNode,
+  ];
+
+  /// Top-level keys of the extra body, or null when it is not a JSON object.
+  Set<String>? get _extraBodyKeys {
+    final text = extraBodyController.text.trim();
+    if (text.isEmpty) return const <String>{};
+    try {
+      final decoded = jsonDecode(text);
+      return decoded is Map<String, dynamic> ? decoded.keys.toSet() : null;
+    } on FormatException {
+      // The parser message quotes the input, which may contain credentials.
+      return null;
+    }
+  }
+
+  static bool _isWholeNumberIn(String raw, int min, int max) {
+    final text = raw.trim();
+    if (text.isEmpty) return true;
+    if (!RegExp(r'^[0-9]+$').hasMatch(text)) return false;
+    final value = int.tryParse(text);
+    return value != null && value >= min && value <= max;
+  }
+
+  String? extraBodyError(AppLocalizations l10n) {
+    final keys = _extraBodyKeys;
+    if (keys == null) return l10n.modelProviderExtraBodyInvalid;
+    final reserved = keys.intersection(_reservedKeys);
+    if (reserved.isEmpty) return null;
+    return l10n.modelProviderExtraBodyReserved(reserved.join(', '));
+  }
+
+  String? timeoutError(AppLocalizations l10n) =>
+      _isWholeNumberIn(timeoutController.text, 1, 3600)
+      ? null
+      : l10n.modelProviderTimeoutInvalid;
+
+  String? maxRetriesError(AppLocalizations l10n) =>
+      _isWholeNumberIn(maxRetriesController.text, 0, 5)
+      ? null
+      : l10n.modelProviderMaxRetriesInvalid;
+
+  String? firstError(AppLocalizations l10n) =>
+      extraBodyError(l10n) ?? timeoutError(l10n) ?? maxRetriesError(l10n);
+
+  bool get isValid {
+    final keys = _extraBodyKeys;
+    return keys != null &&
+        keys.intersection(_reservedKeys).isEmpty &&
+        _isWholeNumberIn(timeoutController.text, 1, 3600) &&
+        _isWholeNumberIn(maxRetriesController.text, 0, 5);
+  }
+
+  /// Options to send with a save; empty when nothing changed or while invalid.
+  Map<String, Object?> get changes {
+    if (!isValid) return const <String, Object?>{};
+    final extraBody = _extraBodyKeys!.isEmpty
+        ? null
+        : extraBodyController.text.trim();
+    final timeoutSeconds = int.tryParse(timeoutController.text.trim());
+    final maxRetries = int.tryParse(maxRetriesController.text.trim());
+    return <String, Object?>{
+      if (extraBody != _savedExtraBody) 'extraBody': extraBody,
+      if (timeoutSeconds != _savedTimeoutSeconds)
+        'timeoutSeconds': timeoutSeconds,
+      if (maxRetries != _savedMaxRetries) 'maxRetries': maxRetries,
+    };
+  }
+
+  void markSaved(Map<String, Object?> saved) {
+    if (saved.containsKey('extraBody')) {
+      _savedExtraBody = saved['extraBody'] as String?;
+      _extraBodyUnreadable = false;
+    }
+    if (saved.containsKey('timeoutSeconds')) {
+      _savedTimeoutSeconds = saved['timeoutSeconds'] as int?;
+    }
+    if (saved.containsKey('maxRetries')) {
+      _savedMaxRetries = saved['maxRetries'] as int?;
+    }
+  }
+
+  /// The native store drops the extra body when a provider moves to ChatGPT.
+  void discardExtraBody() {
+    extraBodyController.clear();
+    markSaved(const {'extraBody': null});
+  }
+
+  void dispose() {
+    extraBodyController.dispose();
+    timeoutController.dispose();
+    maxRetriesController.dispose();
+    for (final node in focusNodes) {
+      node.dispose();
+    }
   }
 }
 
@@ -584,13 +795,10 @@ String? describeMissingConfigItem({
     return customHeadersError;
   }
 
-  final requiresKey = const <String>{
-    'deepseek',
-    'mimo',
-    'moonshot',
-    'minimax',
-    'bailian',
-  }.contains(sourceType);
+  final requiresKey = BuiltinOfficialProviderCatalog.requiresCredentials(
+    sourceType: sourceType,
+    baseUrl: trimmedUrl,
+  );
   if (requiresKey && !hasApiKey && !hasCustomHeaders) {
     return t('缺少 API 密钥', 'Missing API Key');
   }

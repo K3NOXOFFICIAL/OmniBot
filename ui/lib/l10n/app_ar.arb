@@ -622,5 +622,18 @@
   "modelProviderListHelp": "يعرض ما يرسله المزوّد لهذا المفتاح.",
   "modelProviderEnableManyTitle": "تفعيل {count} نموذج؟",
   "modelProviderEnableManyMessage": "ستكون متاحة في المشاهد والدردشة.",
-  "modelProviderEnableManyConfirm": "تفعيل"
+  "modelProviderEnableManyConfirm": "تفعيل",
+  "modelProviderAdvancedSummary": "عنوان الطلب والترويسات المخصصة وخيارات الطلب",
+  "modelProviderRequestOptions": "خيارات الطلب",
+  "modelProviderRequestOptionDefault": "اتركه فارغاً لاستخدام القيمة الافتراضية",
+  "modelProviderRequestOptionsFixHint": "افتح الإعدادات المتقدمة وصحّح القيمة ثم احفظ.",
+  "modelProviderExtraBodyLabel": "حقول إضافية للطلب (JSON)",
+  "modelProviderExtraBodyHelper": "تُضاف إلى كل طلب يُرسل إلى هذا المزود، وتُخزَّن مشفّرة.",
+  "modelProviderExtraBodyUnreadable": "تعذّر تحميل الحقول المحفوظة. اتركه فارغاً للإبقاء عليها.",
+  "modelProviderExtraBodyInvalid": "يجب أن تكون الحقول الإضافية كائن JSON صالحاً",
+  "modelProviderExtraBodyReserved": "لا يمكن تعيين هذه الحقول هنا: {keys}",
+  "modelProviderTimeoutLabel": "المهلة (بالثواني)",
+  "modelProviderTimeoutInvalid": "يجب أن تكون المهلة عدداً صحيحاً من 1 إلى 3600",
+  "modelProviderMaxRetriesLabel": "الحد الأقصى لإعادة المحاولة",
+  "modelProviderMaxRetriesInvalid": "يجب أن يكون الحد الأقصى لإعادة المحاولة عدداً صحيحاً من 0 إلى 5"
 }

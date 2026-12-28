@@ -267,6 +267,7 @@ class OmniAgentExecutor(
                         explicitProtocolType = modelOverride?.protocolType,
                         explicitWireApi = modelOverride?.wireApi,
                         explicitProviderProfileId = modelOverride?.let { if (it.protocolType == "gemini_interactions") it.providerProfileId else it.oauthProfileId },
+                        optionsProfileId = modelOverride?.providerProfileId,
                     )
                 )
             }.getOrDefault(AgentToolImageContinuationPolicy.DEFAULT)

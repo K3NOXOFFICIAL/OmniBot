@@ -14,6 +14,7 @@ import cn.com.omnimind.baselib.llm.ChatCompletionTurn
 import cn.com.omnimind.baselib.llm.ChatCompletionUsage
 import cn.com.omnimind.baselib.llm.ChatGptOAuthProvider
 import cn.com.omnimind.baselib.llm.OpenAiWireApi
+import cn.com.omnimind.baselib.llm.ProviderRequestOptions
 import cn.com.omnimind.baselib.llm.OpenAiResponsesFunctionNameCodec
 import cn.com.omnimind.baselib.llm.OmniOfficialProvider
 import cn.com.omnimind.baselib.llm.PlatformAiProvisioner
@@ -112,6 +113,7 @@ class HttpAgentLlmClient(
             explicitProtocolType = explicitProtocolType,
             explicitWireApi = explicitWireApi,
             explicitProviderProfileId = modelOverride?.let { if (it.protocolType == "gemini_interactions") it.providerProfileId else it.oauthProfileId },
+            optionsProfileId = modelOverride?.providerProfileId,
         )
     },
     private val refreshPlatformSessionOp: suspend () -> Boolean = {
@@ -148,8 +150,10 @@ class HttpAgentLlmClient(
         explicitNulls = false
     },
 ) : AgentLlmClient {
-    private val effectiveMaxTransientStreamRetries: Int
-        get() = (maxTransientStreamRetries ?: 2).coerceIn(0, 2)
+    private fun effectiveMaxTransientStreamRetries(providerMaxRetries: Int?): Int =
+        maxTransientStreamRetries?.coerceIn(0, 2)
+            ?: providerMaxRetries?.coerceIn(0, ProviderRequestOptions.MAX_RETRIES_LIMIT)
+            ?: 2
     private val effectiveTransientStreamRetryDelayMs: Long
         get() = (transientStreamRetryDelayMs ?: 1_000L).coerceIn(0L, MAX_RETRY_WAIT_MS)
     private val effectiveStreamIdleTimeoutMs: Long?
@@ -280,6 +284,7 @@ class HttpAgentLlmClient(
             requestJson = json.encodeToJsonElement(wireRequest).jsonObject,
             explicitModel = effectiveExplicitModel,
             platformRoute = AiRequestTransportPolicy.isPlatformRoute(routeInfo.routeTag),
+            providerMaxRetries = routeInfo.maxRetries,
             allowTransportRetry = allowTransportRetry,
             onReasoningUpdate = onReasoningUpdate,
             onContentUpdate = onContentUpdate,
@@ -297,6 +302,7 @@ class HttpAgentLlmClient(
         requestJson: JsonObject,
         explicitModel: String?,
         platformRoute: Boolean,
+        providerMaxRetries: Int?,
         allowTransportRetry: Boolean,
         onReasoningUpdate: (suspend (String) -> Unit)?,
         onContentUpdate: (suspend (String) -> Unit)?,
@@ -304,7 +310,7 @@ class HttpAgentLlmClient(
     ): ChatCompletionTurn {
         // Transient errors, HTTP/2 recovery and official token refresh share
         // one bounded attempt budget. Never start a second logical prompt.
-        val retryCount = if (allowTransportRetry) effectiveMaxTransientStreamRetries else 0
+        val retryCount = if (allowTransportRetry) effectiveMaxTransientStreamRetries(providerMaxRetries) else 0
         var forceHttp1 = false
         var refreshedPlatformSession = false
         var retriedIncompleteToolCall = false
@@ -787,6 +793,7 @@ class HttpAgentLlmClient(
                 explicitWireApi = modelOverride?.wireApi,
                 forceHttp1 = forceHttp1,
                 explicitProviderProfileId = modelOverride?.let { if (it.protocolType == "gemini_interactions") it.providerProfileId else it.oauthProfileId },
+                optionsProfileId = modelOverride?.providerProfileId,
             )
             OmniLog.i(
                 tag,

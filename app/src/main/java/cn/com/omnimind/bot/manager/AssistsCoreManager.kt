@@ -26,6 +26,7 @@ import cn.com.omnimind.baselib.llm.DeepSeekProvider
 import cn.com.omnimind.baselib.llm.ChatGptOAuthProvider
 import cn.com.omnimind.baselib.llm.ModelProviderConfig
 import cn.com.omnimind.baselib.llm.ModelProviderProfile
+import cn.com.omnimind.baselib.llm.ProviderRequestOptions
 import cn.com.omnimind.baselib.llm.ReasoningEffort
 import cn.com.omnimind.baselib.llm.ModelProviderConfigStore
 import cn.com.omnimind.baselib.llm.ModelSceneRegistry
@@ -392,6 +393,9 @@ class AssistsCoreManager(private val context: Context) {
             "protocolType" to protocolType,
             "wireApi" to wireApi,
             "revision" to revision,
+            "requestOptions" to requestOptions.toMap(
+                includeExtraBody = includeEditableHeaders && !official && !readOnly
+            ),
         )
     }
 
@@ -1481,9 +1485,14 @@ class AssistsCoreManager(private val context: Context) {
         val sourceType = call.argument<String>("sourceType")?.trim()
         val protocolType = call.argument<String>("protocolType")?.trim() ?: "openai_compatible"
         val wireApi = call.argument<String>("wireApi")?.trim().orEmpty()
+        // An absent map or key keeps the stored value; a null key clears it.
+        val requestOptions = call.argument<Any>("requestOptions")
 
         workJob.launch {
             try {
+                require(requestOptions == null || requestOptions is Map<*, *>) {
+                    "requestOptions must be a map"
+                }
                 val existing = profileId?.let(ModelProviderConfigStore::getProfile)
                 val apiKey = when {
                     clearApiKey -> ""
@@ -1506,6 +1515,12 @@ class AssistsCoreManager(private val context: Context) {
                     sourceType = sourceType,
                     protocolType = protocolType,
                     wireApi = wireApi,
+                    requestOptions = (requestOptions as Map<*, *>?)
+                        ?.let {
+                            ProviderRequestOptions.fromMap(
+                                it, existing?.requestOptions ?: ProviderRequestOptions()
+                            )
+                        },
                 )
                 AgentRuntimeManager.getIfInitialized()
                     ?.invalidateSharedProviderRuntime(saved.id)

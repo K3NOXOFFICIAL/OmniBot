@@ -10,7 +10,9 @@ import com.google.gson.reflect.TypeToken
 
 internal data class ModelProviderSecrets(
     val apiKey: String = "",
-    val customHeaders: Map<String, String> = emptyMap()
+    val customHeaders: Map<String, String> = emptyMap(),
+    /** May carry credentials, so it never belongs in profile metadata. */
+    val extraBody: String? = null,
 )
 
 /**
@@ -26,6 +28,8 @@ internal fun writeProviderSecretValuesIfChanged(
     headersStorageKey: String,
     apiKey: String?,
     headersJson: String?,
+    extraBodyStorageKey: String? = null,
+    extraBody: String? = null,
 ): Boolean {
     fun matches(key: String, expected: String?): Boolean = if (expected == null) {
         !preferences.contains(key)
@@ -33,7 +37,9 @@ internal fun writeProviderSecretValuesIfChanged(
         preferences.getString(key, null) == expected
     }
 
-    if (matches(apiKeyStorageKey, apiKey) && matches(headersStorageKey, headersJson)) {
+    if (matches(apiKeyStorageKey, apiKey) && matches(headersStorageKey, headersJson) &&
+        (extraBodyStorageKey == null || matches(extraBodyStorageKey, extraBody))
+    ) {
         return false
     }
     val editor = preferences.edit()
@@ -46,6 +52,13 @@ internal fun writeProviderSecretValuesIfChanged(
         editor.remove(headersStorageKey)
     } else {
         editor.putString(headersStorageKey, headersJson)
+    }
+    if (extraBodyStorageKey != null) {
+        if (extraBody == null) {
+            editor.remove(extraBodyStorageKey)
+        } else {
+            editor.putString(extraBodyStorageKey, extraBody)
+        }
     }
     check(editor.commit()) { "failed to store encrypted model-provider credentials" }
     return true
@@ -106,12 +119,16 @@ internal class EncryptedModelProviderSecretStore(context: Context) : ModelProvid
         val encodedId = encodeKeyPart(profileId)
         val apiKeyStorageKey = "$PROFILE_API_KEY_PREFIX$encodedId"
         val headersStorageKey = "$PROFILE_HEADERS_PREFIX$encodedId"
-        if (!preferences.contains(apiKeyStorageKey) && !preferences.contains(headersStorageKey)) {
+        val extraBodyStorageKey = "$PROFILE_EXTRA_BODY_PREFIX$encodedId"
+        if (!preferences.contains(apiKeyStorageKey) && !preferences.contains(headersStorageKey) &&
+            !preferences.contains(extraBodyStorageKey)
+        ) {
             return null
         }
         val apiKey = preferences.getString(apiKeyStorageKey, null)?.trim().orEmpty()
         val headers = decodeHeaders(preferences.getString(headersStorageKey, null))
-        return ModelProviderSecrets(apiKey = apiKey, customHeaders = headers)
+        val extraBody = preferences.getString(extraBodyStorageKey, null)
+        return ModelProviderSecrets(apiKey = apiKey, customHeaders = headers, extraBody = extraBody)
     }
 
     @Synchronized
@@ -119,6 +136,7 @@ internal class EncryptedModelProviderSecretStore(context: Context) : ModelProvid
         val encodedId = encodeKeyPart(profileId)
         val apiKeyStorageKey = "$PROFILE_API_KEY_PREFIX$encodedId"
         val headersStorageKey = "$PROFILE_HEADERS_PREFIX$encodedId"
+        val extraBodyStorageKey = "$PROFILE_EXTRA_BODY_PREFIX$encodedId"
         val apiKey = secrets.apiKey.trim()
         val headers = ProviderCustomHeaderUtils.sanitizeCustomHeaders(secrets.customHeaders)
         if (!writeProviderSecretValuesIfChanged(
@@ -127,12 +145,16 @@ internal class EncryptedModelProviderSecretStore(context: Context) : ModelProvid
                 headersStorageKey = headersStorageKey,
                 apiKey = apiKey.takeIf(String::isNotEmpty),
                 headersJson = headers.takeIf { it.isNotEmpty() }?.let { gson.toJson(it) },
+                extraBodyStorageKey = extraBodyStorageKey,
+                extraBody = secrets.extraBody,
             )
         ) {
             return
         }
-        val expected = ModelProviderSecrets(apiKey, headers)
-            .takeUnless { it.apiKey.isEmpty() && it.customHeaders.isEmpty() }
+        val expected = ModelProviderSecrets(apiKey, headers, secrets.extraBody)
+            .takeUnless {
+                it.apiKey.isEmpty() && it.customHeaders.isEmpty() && it.extraBody == null
+            }
         check(readProfile(profileId) == expected) {
             "failed to verify encrypted model-provider credentials"
         }
@@ -145,6 +167,7 @@ internal class EncryptedModelProviderSecretStore(context: Context) : ModelProvid
             preferences.edit()
                 .remove("$PROFILE_API_KEY_PREFIX$encodedId")
                 .remove("$PROFILE_HEADERS_PREFIX$encodedId")
+                .remove("$PROFILE_EXTRA_BODY_PREFIX$encodedId")
                 .commit()
         ) { "failed to delete encrypted model-provider credentials" }
         check(readProfile(profileId) == null) {
@@ -161,6 +184,8 @@ internal class EncryptedModelProviderSecretStore(context: Context) : ModelProvid
                     key.removePrefix(PROFILE_API_KEY_PREFIX) !in retainedIds
                 key.startsWith(PROFILE_HEADERS_PREFIX) ->
                     key.removePrefix(PROFILE_HEADERS_PREFIX) !in retainedIds
+                key.startsWith(PROFILE_EXTRA_BODY_PREFIX) ->
+                    key.removePrefix(PROFILE_EXTRA_BODY_PREFIX) !in retainedIds
                 else -> false
             }
         }
@@ -234,6 +259,7 @@ internal class EncryptedModelProviderSecretStore(context: Context) : ModelProvid
 
         private const val PROFILE_API_KEY_PREFIX = "profile_api_key_"
         private const val PROFILE_HEADERS_PREFIX = "profile_headers_"
+        private const val PROFILE_EXTRA_BODY_PREFIX = "profile_extra_body_"
         private const val LEGACY_API_KEY_PREFIX = "legacy_api_key_"
     }
 }

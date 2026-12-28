@@ -22,6 +22,7 @@ object ChatGptOAuthProvider {
             baseUrl = BASE_URL,
             apiKey = "",
             customHeaders = emptyMap(),
+            requestOptions = profile.requestOptions.copy(extraBody = null),
             protocolType = "openai_compatible",
             wireApi = OpenAiWireApi.RESPONSES,
         )

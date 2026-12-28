@@ -38,6 +38,16 @@ class HttpAgentLlmClientRetryTest {
         assertEquals(3, transport.bodies.size)
     }
 
+    @Test fun `provider retry setting replaces the default budget`() = scenario { scope ->
+        for ((maxRetries, attempts) in listOf(0 to 1, 1 to 2, 5 to 6, null to 3)) {
+            val transport = Transport(listOf(failure(503)))
+            assertTrue(runCatching {
+                transport.client(scope, maxRetries = maxRetries).streamTurn(prompt)
+            }.isFailure)
+            assertEquals("maxRetries=$maxRetries", attempts, transport.bodies.size)
+        }
+    }
+
     @Test fun `pre-output transport reset and in-band 503 recover through the same retry owner`() = scenario { scope ->
         val reset: (EventSourceListener, EventSource) -> Unit = { listener, source ->
             listener.onOpen(source, response(200))
@@ -172,14 +182,14 @@ class HttpAgentLlmClientRetryTest {
         val bodies = mutableListOf<String>()
         val http1 = mutableListOf<Boolean>()
         fun client(scope: CoroutineScope, pause: suspend (Long) -> Unit = {}, platform: Boolean = false,
-                   refresh: suspend () -> Boolean = { false }) = HttpAgentLlmClient(
+                   refresh: suspend () -> Boolean = { false }, maxRetries: Int? = null) = HttpAgentLlmClient(
             scope = scope,
             modelOverride = AgentModelOverride(providerProfileId = "fixture", modelId = "fixture", apiBase = "https://example.com", apiKey = "dummy"),
             resolveRouteInfoOp = { _, _, _, _, _, _, _ ->
                 HttpController.ChatCompletionRouteInfo(requestedModel = "fixture", resolvedModel = "fixture",
                     apiBase = "https://example.com", providerProfileId = "fixture", providerProfileName = "fixture",
                     routeTag = if (platform) "platform_gateway" else "fixture", bindingApplied = false,
-                    bindingProfileMissing = false, overrideApplied = true)
+                    bindingProfileMissing = false, overrideApplied = true, maxRetries = maxRetries)
             },
             streamRequestOp = { _, body, listener, _, _, _, _, _, _, forceHttp1 ->
                 val step = steps[(bodies.size).coerceAtMost(steps.lastIndex)]

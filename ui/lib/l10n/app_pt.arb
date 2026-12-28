@@ -679,5 +679,23 @@
     }
   },
   "modelProviderEnableManyMessage": "Eles ficarão disponíveis em cenas e no chat.",
-  "modelProviderEnableManyConfirm": "Ativar"
+  "modelProviderEnableManyConfirm": "Ativar",
+  "modelProviderAdvancedSummary": "Endereço da requisição, cabeçalhos e opções de requisição",
+  "modelProviderRequestOptions": "Opções de requisição",
+  "modelProviderRequestOptionDefault": "Deixe em branco para usar o padrão",
+  "modelProviderRequestOptionsFixHint": "Abra as configurações avançadas, corrija o valor e salve.",
+  "modelProviderExtraBodyLabel": "Campos extras da requisição (JSON)",
+  "modelProviderExtraBodyHelper": "Adicionados a cada requisição a este provedor. Armazenados com criptografia.",
+  "modelProviderExtraBodyUnreadable": "Não foi possível carregar os campos salvos. Deixe em branco para mantê-los.",
+  "modelProviderExtraBodyInvalid": "Os campos extras devem ser um objeto JSON válido",
+  "modelProviderExtraBodyReserved": "Estes campos não podem ser definidos aqui: {keys}",
+  "@modelProviderExtraBodyReserved": {
+    "placeholders": {
+      "keys": {}
+    }
+  },
+  "modelProviderTimeoutLabel": "Tempo limite (segundos)",
+  "modelProviderTimeoutInvalid": "O tempo limite deve ser um número inteiro de 1 a 3600",
+  "modelProviderMaxRetriesLabel": "Máximo de tentativas adicionais",
+  "modelProviderMaxRetriesInvalid": "O máximo de tentativas adicionais deve ser um número inteiro de 0 a 5"
 }

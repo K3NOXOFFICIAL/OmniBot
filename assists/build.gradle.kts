@@ -40,4 +40,5 @@ dependencies {
     implementation(libs.bouncycastle)
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation("org.json:json:20250517")
 }

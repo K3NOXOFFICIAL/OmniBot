@@ -557,6 +557,7 @@ Do NOT continue the conversation or answer questions inside it. Do NOT translate
                 promptCacheKey = promptCacheKey,
                 maxCompletionTokens = maxOutputTokens,
                 explicitProviderProfileId = modelOverride?.let { if (it.protocolType == "gemini_interactions") it.providerProfileId else it.oauthProfileId },
+                optionsProfileId = modelOverride?.providerProfileId,
             )
             result.await()
         } finally {
