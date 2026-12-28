@@ -352,6 +352,12 @@ class _SettingsPageState extends State<SettingsPage> with FlClashPageLoadMixin {
             subtitle: context.l10n.settingsMcpToolsSubtitle,
             route: '/home/mcp_tools',
           ),
+          _SettingItem(
+            icon: LucideIcons.appWindow,
+            title: context.l10n.vscreenTitle,
+            subtitle: context.l10n.vscreenSubtitle,
+            route: '/home/virtual_screen',
+          ),
         ],
       ),
       _SettingSection(

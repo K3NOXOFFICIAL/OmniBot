@@ -843,5 +843,76 @@
       }
     }
   },
-  "serviceRestartLater": "稍后"
+  "serviceRestartLater": "稍后",
+  "vscreenTitle": "虚拟屏幕",
+  "vscreenSubtitle": "让 Agent 在私有屏幕上使用应用",
+  "vscreenSwitchDesc": "Agent 在私有屏幕上使用应用，不影响你的屏幕。",
+  "vscreenUnavailable": "虚拟屏幕需要 Shizuku 或 root 权限。",
+  "vscreenOpenPermissions": "打开权限设置",
+  "vscreenLoadFailed": "无法加载虚拟屏幕。",
+  "vscreenRetry": "重试",
+  "vscreenActionFailed": "操作失败，请重试。",
+  "vscreenNoApp": "未打开应用",
+  "vscreenOwner": "使用者：{name}",
+  "@vscreenOwner": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vscreenLastAction": "上次操作：{action}",
+  "@vscreenLastAction": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "vscreenYouControl": "你正在控制，Agent 正在等待。",
+  "vscreenTakeControl": "接管控制",
+  "vscreenHandBack": "交还控制",
+  "vscreenStop": "停止",
+  "vscreenPictureLabel": "虚拟屏幕实时画面：{app}",
+  "@vscreenPictureLabel": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "vscreenNoPicture": "没有画面",
+  "vscreenBlockedTitle": "此应用已被屏蔽",
+  "vscreenBlockedDesc": "不会显示其画面，Agent 也无法使用。",
+  "vscreenTextHint": "要输入的文字",
+  "vscreenSendText": "发送文字",
+  "vscreenKeyBack": "返回",
+  "vscreenKeyRecents": "最近任务",
+  "vscreenBlockedApps": "已屏蔽的应用",
+  "vscreenBlockedAppsDesc": "Agent 无法打开或查看这些应用。",
+  "vscreenBlockApp": "屏蔽应用",
+  "vscreenSearchApps": "搜索应用",
+  "vscreenNoApps": "未找到应用",
+  "vscreenAppsLoadFailed": "无法加载应用列表。",
+  "vscreenAlwaysBlocked": "始终屏蔽",
+  "vscreenUnblockApp": "取消屏蔽 {name}",
+  "@vscreenUnblockApp": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vscreenUnblockTitle": "取消屏蔽 {name}？",
+  "@vscreenUnblockTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vscreenUnblockDesc": "之后 Agent 可以打开此应用并查看其内容。",
+  "vscreenUnblock": "取消屏蔽",
+  "vscreenKeyDelete": "删除",
+  "vscreenKeyEnter": "回车"
 }

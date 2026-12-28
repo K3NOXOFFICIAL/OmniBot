@@ -25,6 +25,7 @@ class ChannelManager {
 
     private var mcpServerChannel: McpServerChannel = McpServerChannel()
     private var remoteMcpConfigChannel: RemoteMcpConfigChannel = RemoteMcpConfigChannel()
+    private var virtualScreenChannel: VirtualScreenChannel = VirtualScreenChannel()
     private var overlayChannel: OverlayChannel = OverlayChannel()
     private var browserSessionChannel: BrowserSessionChannel = BrowserSessionChannel()
     private var storageUsageChannel: StorageUsageChannel = StorageUsageChannel()
@@ -57,6 +58,7 @@ class ChannelManager {
         uiRouterChannel.setChannel(flutterEngine)
         mcpServerChannel.setChannel(flutterEngine)
         remoteMcpConfigChannel.setChannel(flutterEngine)
+        virtualScreenChannel.setChannel(flutterEngine)
         overlayChannel.setChannel(flutterEngine)
         browserSessionChannel.setChannel(flutterEngine)
         storageUsageChannel.setChannel(flutterEngine)
@@ -107,6 +109,7 @@ class ChannelManager {
         httpChannel.clear()
         mcpServerChannel.clear()
         remoteMcpConfigChannel.clear()
+        virtualScreenChannel.clear()
         overlayChannel.clear()
         browserSessionChannel.clear()
         storageUsageChannel.clear()

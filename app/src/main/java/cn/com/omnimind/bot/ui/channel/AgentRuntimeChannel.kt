@@ -4,6 +4,7 @@ import android.content.Context
 import cn.com.omnimind.baselib.util.OmniLog
 import cn.com.omnimind.bot.agent.AgentRuntimeErrorSupport
 import cn.com.omnimind.bot.agent.runtime.AgentRuntimeManager
+import cn.com.omnimind.bot.vscreen.VirtualScreens
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -71,6 +72,7 @@ class AgentRuntimeChannel {
 
         scope.launch {
             runCatching {
+                VirtualScreens.onAppChatCall(safeContext, call.method, arguments)
                 AgentRuntimeManager
                     .getInstance(safeContext)
                     .handleMethod(call.method, arguments)

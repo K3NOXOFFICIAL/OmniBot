@@ -5,8 +5,11 @@ import cn.com.omnimind.baselib.privileged.PrivilegedResult
 import cn.com.omnimind.baselib.privileged.PrivilegedProcessRunner
 import cn.com.omnimind.baselib.privileged.PrivilegedProvider
 import cn.com.omnimind.baselib.privileged.PrivilegedCommandExecutor
+import cn.com.omnimind.baselib.vscreen.VirtualScreenException
+import cn.com.omnimind.baselib.vscreen.VirtualScreenServer
 
 import android.content.Context
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.annotation.Keep
 import kotlinx.serialization.json.Json
@@ -20,6 +23,7 @@ class OmnibotPrivilegedUserService() : IOmnibotPrivilegedUserService.Stub() {
         else -> ShizukuBackend.NONE
     }
     private val executor = PrivilegedCommandExecutor(backend, PrivilegedProvider.SHIZUKU, PrivilegedProcessRunner())
+    private val virtualScreen = VirtualScreenServer(PrivilegedProcessRunner())
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -56,8 +60,17 @@ class OmnibotPrivilegedUserService() : IOmnibotPrivilegedUserService.Stub() {
         requestId?.let { executor.cancel(it) }
     }
 
+    override fun virtualScreen(requestJson: String?): String = virtualScreen.call(requestJson.orEmpty())
+
+    override fun captureVirtualScreen(maxSide: Int, quality: Int): ParcelFileDescriptor = try {
+        virtualScreen.capture(maxSide, quality)
+    } catch (error: VirtualScreenException) {
+        throw IllegalStateException("${error.code}|${error.message}", error)
+    }
+
     override fun destroy() {
         Log.i(TAG, "Privileged user service destroy requested")
+        runCatching { virtualScreen.close() }
         runCatching { executor.shutdown() }
         System.exit(0)
     }

@@ -9,6 +9,7 @@ import cn.com.omnimind.bot.agent.tool.AgentCapabilityModule
 import cn.com.omnimind.bot.agent.tool.AgentToolHandlerModule
 import cn.com.omnimind.bot.plugin.OmniPluginHost
 import cn.com.omnimind.bot.plugin.OmniPluginSession
+import cn.com.omnimind.bot.vscreen.VirtualScreens
 import com.rk.terminal.runtime.TerminalDistribution
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
@@ -243,12 +244,16 @@ class OmniAgentExecutor(
                 null
             }
             pluginSession = activePluginSession
+            val capabilityModules = sessionCapabilityModules + listOfNotNull(
+                if (AgentConversationModePolicy.isChatOnlyMode(conversationMode)) null
+                else VirtualScreens.capabilityModule(context, acpSessionId)
+            )
             val toolRegistry = AgentToolRegistry(
                 context = context,
                 conversationMode = conversationMode,
                 terminalDistribution = terminalDistribution,
                 pluginToolDefinitions = activePluginSession?.toolDefinitions.orEmpty(),
-                capabilityToolDefinitions = sessionCapabilityModules.flatMap {
+                capabilityToolDefinitions = capabilityModules.flatMap {
                     it.toolDefinitions
                 },
             )
@@ -314,7 +319,7 @@ class OmniAgentExecutor(
                 terminalDistribution = terminalDistribution,
                 requireToolApproval = requireToolApproval,
                 capabilityModules = buildList {
-                    addAll(sessionCapabilityModules)
+                    addAll(capabilityModules)
                     if (activePluginSession != null) {
                         add(AgentToolHandlerModule(activePluginSession.toolHandlers))
                     }

@@ -2,4 +2,21 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- OAuth tests bind/connect only to the process's loopback callback. -->
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <application>
+        <!-- Pages for VirtualScreenProbe, only in the test APK. -->
+        <activity
+            android:name="cn.com.omnimind.baselib.vscreen.ProtectedPageActivity"
+            android:exported="true"
+            android:label="Protected page test">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name="cn.com.omnimind.baselib.vscreen.DialogPageActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog" />
+    </application>
 </manifest>

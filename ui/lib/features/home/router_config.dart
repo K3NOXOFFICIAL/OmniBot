@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ui/core/router/go_router_manager.dart';
+import 'package:ui/features/home/pages/virtual_screen/virtual_screen_page.dart';
 import 'package:ui/core/router/conversation_route_target.dart';
 import 'package:ui/features/home/pages/main_navigation_page.dart';
 import 'package:ui/features/home/pages/alarm_setting/alarm_setting_page.dart';
@@ -284,6 +285,12 @@ List<GoRoute> homeRoutes = [
     path: '/home/background_setting',
     name: 'home/background_setting',
     builder: (context, state) => const BackgroundSettingPage(),
+  ),
+
+  GoRoute(
+    path: '/home/virtual_screen',
+    name: 'home/virtual_screen',
+    builder: (context, state) => const VirtualScreenPage(),
   ),
 
   GoRoute(

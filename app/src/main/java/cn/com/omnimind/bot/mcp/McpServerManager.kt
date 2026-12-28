@@ -11,6 +11,7 @@ import cn.com.omnimind.bot.webchat.BrowserMirrorService
 import cn.com.omnimind.bot.webchat.ConversationDomainService
 import cn.com.omnimind.bot.webchat.WebChatAvatarService
 import cn.com.omnimind.bot.webchat.WorkspaceFileService
+import cn.com.omnimind.bot.vscreen.VirtualScreens
 import com.google.gson.Gson
 import io.ktor.http.ContentDisposition
 import io.ktor.http.HttpHeaders
@@ -39,6 +40,7 @@ import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import io.ktor.util.AttributeKey
 import io.modelcontextprotocol.kotlin.sdk.server.mcpStreamableHttp
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import kotlinx.coroutines.CoroutineScope
@@ -424,6 +426,9 @@ object McpServerManager {
         // fail even though allowedHosts intentionally uses bare host values.
         val allowedMcpOrigins = allowedMcpHosts.map { host -> "http://$host" }
 
+        val virtualScreenOffer =
+            AttributeKey<Pair<String, List<AndroidDeviceMcpServer.DeviceTool>>>("VirtualScreenOffer")
+
         return embeddedServer(CIO, host = "0.0.0.0", port = port) {
             install(CallLogging)
             install(ContentNegotiation) {
@@ -466,6 +471,12 @@ object McpServerManager {
                             scope = serverScope,
                         )
                         finish()
+                        return@intercept
+                    }
+                    call.request.headers[VirtualScreens.MCP_SESSION_HEADER]?.let {
+                        call.attributes.put(virtualScreenOffer, it to AndroidDeviceMcpServer.virtualScreenTools(
+                            VirtualScreens.agentAccess(appContext), it,
+                        ))
                     }
                 }
             }
@@ -479,7 +490,8 @@ object McpServerManager {
                 // publishes only AndroidDeviceMcpServer tools.  OmniBot's
                 // general Agent catalog remains internal to the app, while a
                 // Harness discovers its own built-in tools from its protocol.
-                AndroidDeviceMcpServer.create(appContext, serverScope)
+                val offer = call.attributes.getOrNull(virtualScreenOffer)
+                AndroidDeviceMcpServer.create(appContext, serverScope, offer?.first, offer?.second.orEmpty())
             }
             routing {
                 get("/") {

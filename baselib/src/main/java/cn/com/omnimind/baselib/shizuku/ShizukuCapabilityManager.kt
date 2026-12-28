@@ -487,6 +487,9 @@ class ShizukuCapabilityManager private constructor(
         }
     }
 
+    /** The virtual screen keeps its own reference, because its display lives in this service process. */
+    internal suspend fun userService(): IOmnibotPrivilegedUserService? = ensureUserServiceBound()
+
     private suspend fun ensureUserServiceBound(): IOmnibotPrivilegedUserService? {
         remoteService?.let { return it }
         return bindMutex.withLock {
@@ -586,7 +589,7 @@ class ShizukuCapabilityManager private constructor(
         private const val TAG = "ShizukuCapabilityMgr"
         private const val SHIZUKU_PACKAGE_NAME = "moe.shizuku.privileged.api"
         private const val USER_SERVICE_TAG = "omnibot-privileged-agent"
-        private const val USER_SERVICE_VERSION = 5
+        private const val USER_SERVICE_VERSION = 6
 
         @Volatile
         private var instance: ShizukuCapabilityManager? = null
