@@ -1,11 +1,16 @@
 package cn.com.omnimind.bot.mcp
 
 import cn.com.omnimind.baselib.util.OmniLog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
 object RemoteMcpDiscoveryRegistry {
@@ -19,6 +24,11 @@ object RemoteMcpDiscoveryRegistry {
 
     private val cache = ConcurrentHashMap<String, CacheEntry>()
     private val serverLocks = ConcurrentHashMap<String, Mutex>()
+
+    /** Outlives a screen that stops waiting, so a slow server still fills the cache. */
+    private val refreshScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private const val FIRST_WAIT_MS = 30_000L
+    private const val REFRESH_WAIT_MS = 2_000L
 
     /**
      * Return descriptors already known by this process without touching the
@@ -49,6 +59,16 @@ object RemoteMcpDiscoveryRegistry {
         }
     }
 
+    /**
+     * Tools for a screen. A known list is shown soon, even when it is stale.
+     * Large gateways need more than ten seconds for the first one.
+     */
+    suspend fun discoverServerForDisplay(config: RemoteMcpServerConfig): RemoteMcpDiscoveredServer? {
+        val known = cache[config.id]?.server
+        val waitMs = if (known == null) FIRST_WAIT_MS else REFRESH_WAIT_MS
+        return awaitDetached(refreshScope, waitMs) { discoverServer(config) } ?: known
+    }
+
     suspend fun discoverServer(
         config: RemoteMcpServerConfig,
         forceRefresh: Boolean = false
@@ -77,6 +97,9 @@ object RemoteMcpDiscoveryRegistry {
                 val discovered = RemoteMcpDiscoveredServer(updatedConfig, tools)
                 cache[config.id] = CacheEntry(now, discovered)
                 discovered
+            } catch (cancelled: CancellationException) {
+                // The caller stopped waiting; that says nothing about the server.
+                throw cancelled
             } catch (t: Throwable) {
                 RemoteMcpConfigStore.updateDiscoveryStatus(
                     serverId = config.id,
@@ -100,4 +123,14 @@ object RemoteMcpDiscoveryRegistry {
         cache.remove(serverId)
         RemoteMcpClient.invalidateSession(serverId)
     }
+}
+
+/** Waits for [block] in [scope]. After [timeoutMs] only the wait ends, not the work. */
+internal suspend fun <T : Any> awaitDetached(
+    scope: CoroutineScope,
+    timeoutMs: Long,
+    block: suspend () -> T,
+): T? {
+    val work = scope.async { block() }
+    return withTimeoutOrNull(timeoutMs) { work.await() }
 }

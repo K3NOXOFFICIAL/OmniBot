@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:ui/widgets/omni_glass.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:ui/models/remote_mcp_preset.dart';
 import 'package:ui/models/remote_mcp_server.dart';
 import 'package:ui/services/remote_mcp_config_service.dart';
 import 'package:ui/theme/app_colors.dart';
@@ -206,8 +207,32 @@ class _RemoteMcpServersPageState extends State<RemoteMcpServersPage>
     );
 
     if (saved == null) return;
+    await _saveServer(saved);
+  }
+
+  Future<void> _addPreset(RemoteMcpPreset preset) async {
+    if (_busyIds.contains(preset.endpointUrl) || preset.isAddedTo(_servers)) {
+      return;
+    }
+    _setBusy(preset.endpointUrl, true);
     try {
-      final result = await RemoteMcpConfigService.upsertServer(saved);
+      await _saveServer(
+        preset.toServer(),
+        successMessage: Localizations.localeOf(context).languageCode == 'en'
+            ? 'Added. Turn it on to use it.'
+            : '已添加，开启后即可使用',
+      );
+    } finally {
+      _setBusy(preset.endpointUrl, false);
+    }
+  }
+
+  Future<void> _saveServer(
+    RemoteMcpServer server, {
+    String? successMessage,
+  }) async {
+    try {
+      final result = await RemoteMcpConfigService.upsertServer(server);
       if (result == null || !mounted) return;
       setState(() {
         final index = _servers.indexWhere((item) => item.id == result.id);
@@ -218,7 +243,10 @@ class _RemoteMcpServersPageState extends State<RemoteMcpServersPage>
         }
       });
       showToast(
-        Localizations.localeOf(context).languageCode == 'en' ? 'Saved' : '已保存',
+        successMessage ??
+            (Localizations.localeOf(context).languageCode == 'en'
+                ? 'Saved'
+                : '已保存'),
       );
     } catch (e) {
       showToast(
@@ -296,6 +324,7 @@ class _RemoteMcpServersPageState extends State<RemoteMcpServersPage>
                         if (index != _servers.length - 1)
                           const SizedBox(height: 12),
                       ],
+                      ..._buildPresets(),
                     ],
                   ),
                 ),
@@ -320,8 +349,42 @@ class _RemoteMcpServersPageState extends State<RemoteMcpServersPage>
             style: TextStyle(fontSize: 15, color: palette.textSecondary),
           ),
         ),
+        const SizedBox(height: 32),
+        ..._buildPresets(),
       ],
     );
+  }
+
+  List<Widget> _buildPresets() {
+    final isEn = Localizations.localeOf(context).languageCode == 'en';
+    final presets = remoteMcpPresets
+        .where((preset) => !preset.isAddedTo(_servers))
+        .toList();
+    if (presets.isEmpty) return const [];
+    return [
+      SettingsSectionTitle(
+        label: isEn ? 'Suggested, no login needed' : '推荐服务（无需登录）',
+        topPadding: 24,
+      ),
+      OmniSettingsGroup(
+        dividerIndent: 18,
+        children: [
+          for (final preset in presets)
+            OmniSettingsTile(
+              title: preset.name,
+              subtitle: isEn ? preset.descriptionEn : preset.descriptionZh,
+              translateText: false,
+              trailing: TextButton(
+                key: ValueKey('mcp-preset-${preset.name}'),
+                onPressed: _busyIds.contains(preset.endpointUrl)
+                    ? null
+                    : () => _addPreset(preset),
+                child: Text(isEn ? 'Add' : '添加'),
+              ),
+            ),
+        ],
+      ),
+    ];
   }
 
   Widget _buildServerCard(RemoteMcpServer server) {
@@ -459,12 +522,19 @@ class _InputField extends StatelessWidget {
   final FocusNode? focusNode;
   final String label;
   final String? hint;
+  final String? helper;
+  final String? error;
+  final int maxLines;
 
   const _InputField({
+    super.key,
     required this.controller,
     this.focusNode,
     required this.label,
     this.hint,
+    this.helper,
+    this.error,
+    this.maxLines = 1,
   });
 
   @override
@@ -473,11 +543,15 @@ class _InputField extends StatelessWidget {
     return TextField(
       controller: controller,
       focusNode: focusNode,
+      minLines: 1,
+      maxLines: maxLines,
       style: TextStyle(fontSize: 15, color: palette.textPrimary),
       decoration: omniSettingsInputDecoration(
         context,
         labelText: label,
         hintText: hint,
+        helperText: helper,
+        errorText: error,
       ),
     );
   }
@@ -498,8 +572,12 @@ class _RemoteMcpServerEditorSheetState
   late final TextEditingController _nameController;
   late final TextEditingController _endpointController;
   late final TextEditingController _tokenController;
+  late final TextEditingController _headersController;
   final FocusNode _nameFocusNode = FocusNode();
   late bool _enabled;
+  late String _transport;
+  int? _invalidHeaderLine;
+  Map<String, String> get _storedHeaders => widget.server?.headers ?? const {};
 
   @override
   void initState() {
@@ -511,7 +589,11 @@ class _RemoteMcpServerEditorSheetState
     _tokenController = TextEditingController(
       text: widget.server?.bearerToken ?? '',
     );
+    _headersController = TextEditingController(
+      text: formatMcpHeaderLines(maskMcpHeaders(_storedHeaders)),
+    );
     _enabled = widget.server?.enabled ?? true;
+    _transport = widget.server?.transport ?? 'auto';
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _nameFocusNode.requestFocus();
@@ -525,6 +607,7 @@ class _RemoteMcpServerEditorSheetState
     _nameController.dispose();
     _endpointController.dispose();
     _tokenController.dispose();
+    _headersController.dispose();
     super.dispose();
   }
 
@@ -545,6 +628,12 @@ class _RemoteMcpServerEditorSheetState
       );
       return;
     }
+    final parsedHeaders = parseMcpHeaderLines(
+      _headersController.text,
+      stored: _storedHeaders,
+    );
+    setState(() => _invalidHeaderLine = parsedHeaders.invalidLine);
+    if (parsedHeaders.invalidLine != null) return;
     _close(
       (widget.server ??
               const RemoteMcpServer(
@@ -560,6 +649,8 @@ class _RemoteMcpServerEditorSheetState
             name: name,
             endpointUrl: endpoint,
             bearerToken: _tokenController.text.trim(),
+            headers: parsedHeaders.headers,
+            transport: _transport,
             enabled: _enabled,
           ),
     );
@@ -567,6 +658,7 @@ class _RemoteMcpServerEditorSheetState
 
   @override
   Widget build(BuildContext context) {
+    final isEn = Localizations.localeOf(context).languageCode == 'en';
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: OmniGlassSheet(
@@ -611,6 +703,54 @@ class _RemoteMcpServerEditorSheetState
                   label: Localizations.localeOf(context).languageCode == 'en'
                       ? 'Bearer Token (Optional)'
                       : 'Bearer Token（可选）',
+                ),
+                const SizedBox(height: 12),
+                _InputField(
+                  key: const ValueKey('mcp-headers-field'),
+                  controller: _headersController,
+                  label: isEn ? 'Custom headers (Optional)' : '自定义请求头（可选）',
+                  hint: 'X-Api-Key: value',
+                  helper: isEn
+                      ? 'One per line, as Name: value'
+                      : '每行一个，格式为 名称: 值',
+                  error: _invalidHeaderLine == null
+                      ? null
+                      : isEn
+                      ? 'Line $_invalidHeaderLine cannot be used as a header'
+                      : '第 $_invalidHeaderLine 行不能用作请求头',
+                  maxLines: 5,
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        isEn ? 'Transport' : '传输方式',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: context.omniPalette.textPrimary,
+                        ),
+                      ),
+                    ),
+                    OmniSettingsDropdown<String>(
+                      dropdownKey: const ValueKey('mcp-transport-dropdown'),
+                      value: _transport,
+                      options: [
+                        OmniSettingsOption(
+                          value: 'auto',
+                          label: isEn ? 'Automatic' : '自动',
+                        ),
+                        const OmniSettingsOption(
+                          value: 'http',
+                          label: 'Streamable HTTP',
+                        ),
+                        const OmniSettingsOption(value: 'sse', label: 'SSE'),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => _transport = value ?? _transport),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 14),
                 Row(
