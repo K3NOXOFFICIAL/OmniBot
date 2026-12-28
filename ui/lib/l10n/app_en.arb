@@ -162,7 +162,6 @@
   "browserOverlayUnsupported": "Browser tool view is not supported on this platform yet",
   "networkErrorMessage": "Sorry, the network stumbled just now. Please try sending it again.",
   "rateLimitErrorMessage": "Omnibot is busy right now. Please try again in a moment.",
-
   "chatHistoryArchivedTitle": "Archived Conversations",
   "chatHistoryTitle": "Chat History",
   "chatHistoryNoArchived": "No archived conversations",
@@ -175,7 +174,6 @@
   "homeDrawerArchive": "Archive",
   "homeDrawerNewChat": "New conversation",
   "webchatNoChats": "Start a new conversation",
-
   "memoryCenterTitle": "Memory Center",
   "memoryShortTermTitle": "Short-term Memory",
   "memoryLongTermTitle": "Long-term Memory",
@@ -206,7 +204,6 @@
   "memoryLongTermFailed": "Long-term memory operation failed: {error}",
   "memoryNoMemories": "No memories",
   "memoryNoMemoriesDesc": "Start exploring and add content you like",
-
   "pluginMarketTitle": "Plugin Market",
   "pluginMarketEmpty": "No plugins available",
   "pluginMarketEmptyDesc": "Official plugins will appear here once connected",
@@ -249,7 +246,6 @@
   "pluginEnableTitle": "Enable plugin",
   "pluginEnableDescription": "Allow the Agent to use capabilities from this plugin",
   "pluginRetry": "Retry",
-
   "skillStoreTitle": "Skill Store",
   "skillBuiltin": "Built-in",
   "skillOfficial": "Official",
@@ -276,7 +272,6 @@
   "skillSyncOfficialSuccess": "Official skills synced ({count})",
   "skillSyncOfficialFailed": "Failed to sync official skills",
   "skillLoadFailed": "Failed to load skills",
-
   "modelProviderConfigTitle": "Provider Configuration",
   "modelProviderConfigDesc": "Add, switch, and maintain model service provider names, addresses, and keys.",
   "modelProviderName": "Provider Name",
@@ -313,7 +308,6 @@
     }
   },
   "modelProviderFetchFailed": "Failed to fetch the model list: {error}",
-
   "sceneModelMapping": "Scene Mapping",
   "sceneModelMappingDesc": "Bind Providers and models by scene. Unbound scenes will continue using the default model.",
   "sceneModelRefreshList": "Refresh model list",
@@ -367,9 +361,7 @@
       "error": {}
     }
   },
-
   "modelsNoAvailableModels": "No models available",
-
   "alarmSaved": "Alarm settings saved",
   "alarmRingtoneSource": "Ringtone Source",
   "alarmSystemDefault": "System Default",
@@ -384,7 +376,6 @@
   "alarmEnterHttpsUrl": "Please enter an HTTP(S) MP3 URL",
   "alarmLocalFile": "Local File",
   "alarmSelectMp3": "Select MP3 File",
-
   "authorizePageTitle": "App Permission Authorization",
   "authorizeReceiveNotifications": "Receive message notifications",
   "authorizeNotificationsDesc": "Enable this to get task progress updates in time",
@@ -423,7 +414,6 @@
   "storageSystemStats": "System statistics (closer to system settings)",
   "storageDirectoryScan": "Directory scan estimate",
   "storageAdditionalInfo": "Additional Info",
-
   "storageCatAppBinary": "App Binary",
   "storageCatAppBinaryDesc": "Installed app files (APK/AAB split)",
   "storageCatCache": "Cache",
@@ -467,14 +457,12 @@
   "storageCatLegacyWorkspaceHint": "Confirm it is no longer needed before cleanup",
   "storageCatOtherUserData": "Other Data",
   "storageCatOtherUserDataDesc": "Data not matched to any category rule",
-
   "storageStrategySafeQuick": "Safe Quick Cleanup",
   "storageStrategySafeQuickDesc": "Prioritize cleaning low-risk cache and temporary artifacts",
   "storageStrategyBalanceDeep": "Balanced Deep Cleanup",
   "storageStrategyBalanceDeepDesc": "Free more space while keeping core user data and files",
   "storageStrategyFree1gb": "Target Free 1GB",
   "storageStrategyFree1gbDesc": "Clean in high-value order, aiming for 1GB release target",
-
   "storageHintConversation": "If history is not released, re-enter the page and run \"Reanalyze\"",
   "storageHintTerminal": "After terminal runtime is cleaned, you can re-initialize it from the Terminal Environment page",
   "storageHintGeneral": "If cleanup fails, try again later or restart the app",
@@ -484,7 +472,6 @@
   "storageCleanPartialFailedGeneric": "Some files failed to clean up, please try again later",
   "storageTrendVsLast": "Vs last analysis: total {total}, cleanable {cleanable}",
   "storageLastAnalyzed": "Last analyzed: {time}",
-
   "aboutDescription": "Omnibot is an AI assistant app centered on\nintelligent conversation, using semantic understanding\nand continuous learning to help with information\nprocessing, decision support, and daily management.",
   "aboutBetaProgramTitle": "Join beta testing",
   "aboutBetaProgramDescription": "Get faster four-part beta updates.",
@@ -499,7 +486,6 @@
   "aboutApkSourceOptionGithubDescription": "Official release source",
   "aboutApkSourceSwitchFailed": "Failed to switch APK download source",
   "aboutUpdateHintDefault": "Check for updates to get the latest version",
-
   "workspaceMemoryLoadFailed": "Failed to load workspace memory config",
   "agentSoulSaved": "Agent soul setting saved",
   "agentSoulSaveFailed": "Failed to save Agent soul setting",
@@ -525,7 +511,6 @@
   "agentSoulSetting": "Agent Soul",
   "chatPromptSetting": "Chat-only system prompt",
   "workspaceMemoryMd": "MEMORY.md (Long-term Memory)",
-
   "alpineNodeJs": "Node.js Runtime",
   "alpineNpm": "Node.js Package Manager",
   "alpineGit": "Git Version Control",
@@ -586,9 +571,7 @@
   "alpineAiAgent": "AI Agent",
   "alpineEnvConfig": "Environment Config",
   "alpineWorkDirValue": "Working directory: {dir}",
-
   "workspaceEmbeddingRetrieval": "Memory Embedding Retrieval",
-
   "chatHistoryStartConversation": "Start a conversation",
   "homeDrawerSearching": "Searching conversations...",
   "homeDrawerNoResults": "No matching conversations found",
@@ -675,5 +658,30 @@
   "authCheckingPermissions": "Checking permissions...",
   "authContinueTask": "Continue Task",
   "permissionAccessibility": "Accessibility permission",
-  "permissionAccessibilityAndroidGui": "Android GUI Accessibility permission"
+  "permissionAccessibilityAndroidGui": "Android GUI Accessibility permission",
+  "chatQueueCount": "{count} queued",
+  "chatQueuePaused": "Queue paused",
+  "chatQueueSendNow": "Send now",
+  "chatQueueEdit": "Edit queued message",
+  "chatQueueRemove": "Remove from queue",
+  "chatQueueAttachment": "Attachment",
+  "chatQueueAdded": "Follow-up queued.",
+  "chatQueueAlreadySent": "This message was already sent.",
+  "chatQueueUnavailable": "The message could not be queued. Wait for the current response to finish.",
+  "chatQueueNext": "Queue next",
+  "chatQueueSteer": "Add to current task",
+  "chatQueueHint": "Add a follow-up…",
+  "chatSteeringUnconfirmed": "Follow-up awaiting confirmation",
+  "chatSteeringReviewed": "Reviewed",
+  "chatSteeringCheck": "Check the conversation before sending it again.",
+  "chatStopAndSend": "Stop and send now",
+  "chatSteerQueuedInstead": "This task can't take additions right now. Message queued.",
+  "chatStopFailedQueued": "The current task could not be stopped. Message queued.",
+  "chatQueueNextDescription": "Sends your message after the current reply ends",
+  "chatQueueSteerDescription": "Adds your message to the running task, or queues it if the agent cannot take it",
+  "chatStopAndSendDescription": "Stops the current task, then sends your message",
+  "chatBusySendSetDefault": "Set as default",
+  "settingsBusySendTitle": "While the agent is working",
+  "settingsBusySendFollowDefault": "Use default",
+  "chatSteeringWaiting": "Waiting to be added"
 }

@@ -2091,4 +2091,88 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'Android GUI Accessibility permission';
+
+  @override
+  String chatQueueCount(Object count) {
+    return '$count queued';
+  }
+
+  @override
+  String get chatQueuePaused => 'Queue paused';
+
+  @override
+  String get chatQueueSendNow => 'Send now';
+
+  @override
+  String get chatQueueEdit => 'Edit queued message';
+
+  @override
+  String get chatQueueRemove => 'Remove from queue';
+
+  @override
+  String get chatQueueAttachment => 'Attachment';
+
+  @override
+  String get chatQueueAdded => 'Follow-up queued.';
+
+  @override
+  String get chatQueueAlreadySent => 'This message was already sent.';
+
+  @override
+  String get chatQueueUnavailable =>
+      'The message could not be queued. Wait for the current response to finish.';
+
+  @override
+  String get chatQueueNext => 'Queue next';
+
+  @override
+  String get chatQueueSteer => 'Add to current task';
+
+  @override
+  String get chatQueueHint => 'Add a follow-up…';
+
+  @override
+  String get chatSteeringUnconfirmed => 'Follow-up awaiting confirmation';
+
+  @override
+  String get chatSteeringReviewed => 'Reviewed';
+
+  @override
+  String get chatSteeringCheck =>
+      'Check the conversation before sending it again.';
+
+  @override
+  String get chatStopAndSend => 'Stop and send now';
+
+  @override
+  String get chatSteerQueuedInstead =>
+      'This task can\'t take additions right now. Message queued.';
+
+  @override
+  String get chatStopFailedQueued =>
+      'The current task could not be stopped. Message queued.';
+
+  @override
+  String get chatQueueNextDescription =>
+      'Sends your message after the current reply ends';
+
+  @override
+  String get chatQueueSteerDescription =>
+      'Adds your message to the running task, or queues it if the agent cannot take it';
+
+  @override
+  String get chatStopAndSendDescription =>
+      'Stops the current task, then sends your message';
+
+  @override
+  String get chatBusySendSetDefault => 'Set as default';
+
+  @override
+  String get settingsBusySendTitle => 'While the agent is working';
+
+  @override
+  String get settingsBusySendFollowDefault => 'Use default';
+
+  @override
+  String get chatSteeringWaiting => 'Waiting to be added';
 }

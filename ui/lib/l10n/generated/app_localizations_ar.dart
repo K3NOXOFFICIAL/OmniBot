@@ -2071,4 +2071,85 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'إذن إمكانية الوصول لواجهة Android';
+
+  @override
+  String chatQueueCount(Object count) {
+    return '$count في قائمة الانتظار';
+  }
+
+  @override
+  String get chatQueuePaused => 'قائمة الانتظار متوقفة مؤقتًا';
+
+  @override
+  String get chatQueueSendNow => 'إرسال الآن';
+
+  @override
+  String get chatQueueEdit => 'تعديل الرسالة المنتظرة';
+
+  @override
+  String get chatQueueRemove => 'إزالة من قائمة الانتظار';
+
+  @override
+  String get chatQueueAttachment => 'مرفق';
+
+  @override
+  String get chatQueueAdded => 'تمت إضافة الرسالة إلى قائمة الانتظار.';
+
+  @override
+  String get chatQueueAlreadySent => 'تم إرسال هذه الرسالة بالفعل.';
+
+  @override
+  String get chatQueueUnavailable =>
+      'تعذرت إضافة الرسالة إلى قائمة الانتظار. انتظر انتهاء الرد الحالي.';
+
+  @override
+  String get chatQueueNext => 'إضافة إلى قائمة الانتظار';
+
+  @override
+  String get chatQueueSteer => 'إضافة إلى المهمة الحالية';
+
+  @override
+  String get chatQueueHint => 'أضف رسالة متابعة…';
+
+  @override
+  String get chatSteeringUnconfirmed => 'رسالة المتابعة بانتظار التأكيد';
+
+  @override
+  String get chatSteeringReviewed => 'تمت المراجعة';
+
+  @override
+  String get chatSteeringCheck => 'تحقق من المحادثة قبل الإرسال مرة أخرى.';
+
+  @override
+  String get chatStopAndSend => 'إيقاف وإرسال الآن';
+
+  @override
+  String get chatSteerQueuedInstead =>
+      'لا يمكن الإضافة إلى هذه المهمة الآن. أُضيفت الرسالة إلى قائمة الانتظار.';
+
+  @override
+  String get chatStopFailedQueued =>
+      'تعذر إيقاف المهمة الحالية. أُضيفت الرسالة إلى قائمة الانتظار.';
+
+  @override
+  String get chatQueueNextDescription => 'يرسل رسالتك بعد انتهاء الرد الحالي';
+
+  @override
+  String get chatQueueSteerDescription =>
+      'يضيف رسالتك إلى المهمة الجارية، أو يضعها في قائمة الانتظار إذا لم يقبلها الوكيل';
+
+  @override
+  String get chatStopAndSendDescription => 'يوقف المهمة الحالية ثم يرسل رسالتك';
+
+  @override
+  String get chatBusySendSetDefault => 'تعيين كافتراضي';
+
+  @override
+  String get settingsBusySendTitle => 'أثناء عمل الوكيل';
+
+  @override
+  String get settingsBusySendFollowDefault => 'استخدام الافتراضي';
+
+  @override
+  String get chatSteeringWaiting => 'بانتظار الإضافة';
 }

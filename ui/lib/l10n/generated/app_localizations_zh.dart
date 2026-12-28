@@ -1974,4 +1974,81 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get permissionAccessibilityAndroidGui => 'Android GUI 无障碍权限';
+
+  @override
+  String chatQueueCount(Object count) {
+    return '$count 条待发送';
+  }
+
+  @override
+  String get chatQueuePaused => '队列已暂停';
+
+  @override
+  String get chatQueueSendNow => '立即发送';
+
+  @override
+  String get chatQueueEdit => '编辑排队消息';
+
+  @override
+  String get chatQueueRemove => '移出队列';
+
+  @override
+  String get chatQueueAttachment => '附件';
+
+  @override
+  String get chatQueueAdded => '已加入队列';
+
+  @override
+  String get chatQueueAlreadySent => '该消息已发送';
+
+  @override
+  String get chatQueueUnavailable => '消息无法加入队列，请等待当前回复结束';
+
+  @override
+  String get chatQueueNext => '排队发送';
+
+  @override
+  String get chatQueueSteer => '补充当前任务';
+
+  @override
+  String get chatQueueHint => '继续输入任务或补充要求…';
+
+  @override
+  String get chatSteeringUnconfirmed => '补充状态待确认';
+
+  @override
+  String get chatSteeringReviewed => '已查看';
+
+  @override
+  String get chatSteeringCheck => '请先查看对话记录，再决定是否重发';
+
+  @override
+  String get chatStopAndSend => '停止并立即发送';
+
+  @override
+  String get chatSteerQueuedInstead => '当前任务暂时无法补充，消息已加入队列';
+
+  @override
+  String get chatStopFailedQueued => '无法停止当前任务，消息已加入队列';
+
+  @override
+  String get chatQueueNextDescription => '当前回复结束后发送消息';
+
+  @override
+  String get chatQueueSteerDescription => '把消息加入正在运行的任务；智能体不支持时改为排队';
+
+  @override
+  String get chatStopAndSendDescription => '停止当前任务，然后发送消息';
+
+  @override
+  String get chatBusySendSetDefault => '设为默认';
+
+  @override
+  String get settingsBusySendTitle => '智能体工作时';
+
+  @override
+  String get settingsBusySendFollowDefault => '使用默认设置';
+
+  @override
+  String get chatSteeringWaiting => '等待加入当前任务';
 }

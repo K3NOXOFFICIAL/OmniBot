@@ -25,6 +25,38 @@ extension _ChatInputActionSupport on _ChatInputAreaStateBase {
     );
   }
 
+  /// While a reply is running, a draft is queued, added to the running task or
+  /// sent after a stop, but never sent beside the running turn.
+  bool get _queuesOnSend =>
+      widget.isProcessing &&
+      widget.onQueueMessage != null &&
+      (widget.controller.text.trim().isNotEmpty ||
+          widget.attachments.isNotEmpty);
+
+  VoidCallback get _sendWhileProcessing {
+    final busySend = widget.busySend;
+    return busySend == null
+        ? widget.onQueueMessage!
+        : () => busySend.onSend(busySend.selected);
+  }
+
+  /// Keeps Stop reachable while the primary button queues the draft.
+  Widget _buildStopBesideSendButton() {
+    return IconButton(
+      key: const ValueKey('chat-input-stop-button'),
+      tooltip: Localizations.localeOf(context).languageCode == 'en'
+          ? 'Stop'
+          : '停止',
+      padding: EdgeInsets.zero,
+      icon: Icon(
+        LucideIcons.square,
+        size: 14,
+        color: context.omniPalette.textPrimary,
+      ),
+      onPressed: widget.onCancelTask,
+    );
+  }
+
   bool _isIndependentSendButtonEnabledForKeyboard() {
     if (!widget.useIndependentSendButton) {
       return false;
@@ -93,8 +125,8 @@ extension _ChatInputActionSupport on _ChatInputAreaStateBase {
               ? null
               : (_) {
                   if (widget.controller.text.trim().isNotEmpty) {
-                    (widget.isProcessing && widget.onQueueMessage != null
-                        ? widget.onQueueMessage!
+                    (_queuesOnSend
+                        ? _sendWhileProcessing
                         : widget.onSendMessage)();
                   } else {
                     widget.onRequestFocus?.call();
@@ -110,9 +142,7 @@ extension _ChatInputActionSupport on _ChatInputAreaStateBase {
               TextInputContextMenu(editableTextState: editableTextState),
           decoration: InputDecoration(
             hintText: widget.isProcessing && widget.onQueueMessage != null
-                ? (Localizations.localeOf(context).languageCode == 'en'
-                      ? 'Add a follow-up…'
-                      : '继续输入任务或补充要求…')
+                ? context.l10n.chatQueueHint
                 : (Localizations.localeOf(context).languageCode == 'en'
                       ? 'Describe your task…'
                       : '描述你的任务…'),

@@ -431,6 +431,7 @@ class ChatConversationRuntimeCoordinator extends ChangeNotifier {
     required int conversationId,
     required String mode,
     required String sessionId,
+    String? agentId,
   }) {
     final normalizedSessionId = sessionId.trim();
     if (normalizedSessionId.isEmpty ||
@@ -452,6 +453,9 @@ class ChatConversationRuntimeCoordinator extends ChangeNotifier {
     }
     runtime.activeAcpSessionId = normalizedSessionId;
     runtime.knownAcpSessionIds.add(normalizedSessionId);
+    if (agentId != null && agentId.trim().isNotEmpty) {
+      runtime.acpSessionAgentIds[normalizedSessionId] = agentId.trim();
+    }
     runtime.retiredAcpSessionIds.remove(normalizedSessionId);
     notifyListeners();
     return true;

@@ -1,5 +1,43 @@
 part of 'chat_input_area.dart';
 
+class ChatInputAttachment {
+  final String id;
+  final String name;
+  final String path;
+  final int? size;
+  final String? mimeType;
+  final bool isImage;
+  final Uint8List? previewBytes;
+  final String? promptPath;
+  final bool sendToModel;
+
+  const ChatInputAttachment({
+    required this.id,
+    required this.name,
+    required this.path,
+    this.size,
+    this.mimeType,
+    this.isImage = false,
+    this.previewBytes,
+    this.promptPath,
+    this.sendToModel = true,
+  });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'name': name,
+      'path': path,
+      if (size != null) 'size': size,
+      if (mimeType != null) 'mimeType': mimeType,
+      'isImage': isImage,
+      if ((promptPath ?? '').trim().isNotEmpty)
+        'promptPath': promptPath!.trim(),
+      if (!sendToModel) 'sendToModel': false,
+    };
+  }
+}
+
 extension _ChatInputAttachmentSupport on _ChatInputAreaStateBase {
   Widget _buildAttachmentPreview() {
     // Collect all image sources for multi-image preview

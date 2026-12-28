@@ -1,28 +1,101 @@
 part of 'chat_page.dart';
 
 extension _ChatPagePromptInput on _ChatPageStateBase {
+  bool get _canSteerActivePrompt => _canAcceptActivePromptInput;
+
   bool get _canAcceptActivePromptInput =>
-      _activeAcpAgentId == _kXiaowanAcpAgentId &&
+      (_activeAcpAgentId?.trim().isNotEmpty ?? false) &&
       _activeMode != ChatPageMode.openclaw &&
       _isAiResponding &&
       _editingUserMessageId == null &&
       !_hasPendingAgentUserInputRequest &&
       _activeRuntime?.activeAcpSessionId != null;
 
-  Future<void> _submitActivePromptInput({
-    bool steer = false,
+  ChatBusySendBehavior get _busySendBehavior =>
+      ChatSendBehaviorSettings.resolve(_activeAcpAgentId);
+
+  /// Applies a send to the running turn. A second tap on the same composer
+  /// draft is ignored; an explicit [text] is a message of its own.
+  Future<void> _sendComposerWhileBusy(
+    ChatBusySendBehavior behavior, {
     String? text,
+  }) async {
+    if (text != null) {
+      await _submitActivePromptInput(behavior: behavior, text: text);
+      return;
+    }
+    if (_isSubmittingActiveComposer) return;
+    _isSubmittingActiveComposer = true;
+    try {
+      await _submitActivePromptInput(behavior: behavior);
+    } finally {
+      _isSubmittingActiveComposer = false;
+    }
+  }
+
+  /// Queues a message that cannot start because another turn is running. If
+  /// that turn accepts no queue entries, the text returns to an empty composer.
+  Future<void> _queueBlockedUserMessage(
+    String text, {
+    required List<Map<String, dynamic>> attachments,
+    required bool clearComposer,
+  }) async {
+    final target = _conversationTargetRequestId;
+    final canQueue = _canAcceptActivePromptInput;
+    if (canQueue &&
+        await _submitActivePromptInput(
+          text: text,
+          attachments: attachments,
+          clearComposer: clearComposer,
+        )) {
+      return;
+    }
+    if (!mounted || target != _conversationTargetRequestId) return;
+    if (!canQueue) {
+      showToast(context.l10n.chatQueueUnavailable, type: ToastType.warning);
+    }
+    _returnTextToEmptyComposer(text);
+  }
+
+  void _returnTextToEmptyComposer(String text) {
+    if (_messageController.text.isNotEmpty) return;
+    _messageController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _modeState(_activeMode).draftMessage = text;
+  }
+
+  /// Returns whether the input was queued or handed to the running turn. The
+  /// latter shows as waiting until the Agent answers, which can take minutes.
+  Future<bool> _submitActivePromptInput({
+    ChatBusySendBehavior behavior = ChatBusySendBehavior.queue,
+    String? text,
+    List<Map<String, dynamic>>? attachments,
+    bool clearComposer = true,
   }) async {
     final runtime = _activeRuntime;
     final sessionId = runtime?.activeAcpSessionId;
     final agentId = _activeAcpAgentId;
-    if (runtime == null || sessionId == null || agentId == null) return;
+    if (runtime == null || sessionId == null || agentId == null) return false;
     final inputValue = _messageController.value;
     final submittedText = (text ?? inputValue.text).trim();
-    final attachments = List<ChatInputAttachment>.of(_pendingAttachments);
-    if (submittedText.isEmpty && attachments.isEmpty) return;
-    if (steer && attachments.isNotEmpty) return;
-    if (runtime.isSteeringInputPending) return;
+    final submittedAttachments =
+        attachments ??
+        _pendingAttachments.map((item) => item.toMap()).toList(growable: false);
+    if (submittedText.isEmpty && submittedAttachments.isEmpty) return false;
+    final steer = behavior == ChatBusySendBehavior.steer;
+    // Steering carries text only, and only where the harness declares it. One
+    // message at a time can wait for the Agent; the next one is queued.
+    final unconfirmed = runtime.unconfirmedSteeringText;
+    final canSteer =
+        steer &&
+        !runtime.isSteeringInputPending &&
+        (unconfirmed == null || unconfirmed == submittedText) &&
+        submittedAttachments.isEmpty &&
+        _canSteerActivePrompt &&
+        _agentRuntimeStatus.acpCapabilities.steering;
+    final stopAndSend = behavior == ChatBusySendBehavior.stopAndSend;
     final targetGeneration = _conversationTargetRequestId;
     final draftMode = _modeState(_activeMode);
     final requestId = 'input-${DateTime.now().microsecondsSinceEpoch}';
@@ -31,56 +104,165 @@ extension _ChatPagePromptInput on _ChatPageStateBase {
       sessionId: sessionId,
       agentId: agentId,
       text: submittedText,
-      attachments: attachments
-          .map((item) => item.toMap())
-          .toList(growable: false),
+      attachments: submittedAttachments,
       conversationMode: activeConversationModeValue.storageValue,
       model: _activeMode == ChatPageMode.agent
-          ? _activeAgentModelId
+          ? selectAgentRequestModel(
+              overrideModel: null,
+              activeModel: _activeAgentModelId,
+              activeModelSourceMatches:
+                  _loadedAgentModelSourceKey == _activeAgentModelSourceKey,
+            )
           : _activeDispatchSceneSelection?.modelId,
       effort: _activeMode == ChatPageMode.agent
           ? _activeAgentReasoningEffort
           : _activeConversationReasoningEffort,
+      collaborationMode: _activeMode == ChatPageMode.agent
+          ? _activeAgentCollaborationMode
+          : null,
       approvalPolicy: _agentPermissionMode.approvalPolicy,
       approvalsReviewer: _agentPermissionMode.approvalsReviewer,
       sandboxPolicy: _agentPermissionMode.sandboxPolicy,
       terminalEnvironment: _buildAgentTerminalEnvironmentPayload(),
     );
     try {
-      final injected =
-          steer &&
-          await _runtimeCoordinator.steerActivePrompt(
-            conversationId: runtime.conversationId,
-            mode: runtime.mode,
-            agentId: agentId,
-            text: submittedText,
-            requestId: requestId,
-          );
-      if (!injected) {
+      if (canSteer) {
+        unawaited(_steerActivePrompt(runtime, queued, targetGeneration));
+      } else {
         await _runtimeCoordinator.enqueuePrompt(
           conversationId: runtime.conversationId,
           mode: runtime.mode,
           prompt: queued,
+          sendAfterStop: stopAndSend,
         );
       }
-      // Keep edits made during steering admission, and never clear another
+      if (stopAndSend) {
+        unawaited(_stopForQueuedPrompt(runtime, requestId));
+      }
+      // Keep edits made during queue admission, and never clear another
       // conversation's composer after the page has switched targets.
-      if (!mounted || targetGeneration != _conversationTargetRequestId) return;
+      if (!mounted || targetGeneration != _conversationTargetRequestId) {
+        return true;
+      }
       setState(() {
         draftMode.consumeMessageAttachments(queued.attachments);
-        if (_messageController.value == inputValue) {
+        if (clearComposer && _messageController.value == inputValue) {
           _messageController.clear();
           draftMode.draftMessage = '';
         }
       });
-      if (steer && !injected) {
-        showToast(
-          LegacyTextLocalizer.isEnglish ? 'Follow-up queued.' : '已加入队列',
-        );
+      if (steer && !canSteer) {
+        showToast(context.l10n.chatSteerQueuedInstead);
       }
+      return true;
     } catch (error) {
       if (mounted && targetGeneration == _conversationTargetRequestId) {
         showToast(formatAgentRuntimeErrorForUser(error), type: ToastType.error);
+      }
+      return false;
+    }
+  }
+
+  /// Reports the outcome of a steer that outlives the send that started it.
+  Future<void> _steerActivePrompt(
+    ChatConversationRuntimeState runtime,
+    ChatQueuedPrompt prompt,
+    int targetGeneration,
+  ) async {
+    bool isCurrent() =>
+        mounted && targetGeneration == _conversationTargetRequestId;
+    try {
+      final injected = await _runtimeCoordinator.steerActivePrompt(
+        conversationId: runtime.conversationId,
+        mode: runtime.mode,
+        agentId: prompt.agentId,
+        text: prompt.text,
+        requestId: prompt.id,
+        fallback: prompt,
+      );
+      if (!injected && isCurrent()) {
+        showToast(context.l10n.chatSteerQueuedInstead);
+      }
+    } catch (error) {
+      if (!isCurrent()) return;
+      // An unconfirmed message stays visible above the composer.
+      if (runtime.unconfirmedSteeringText != prompt.text) {
+        _returnTextToEmptyComposer(prompt.text);
+      }
+      showToast(formatAgentRuntimeErrorForUser(error), type: ToastType.error);
+    }
+  }
+
+  Future<void> _stopForQueuedPrompt(
+    ChatConversationRuntimeState runtime,
+    String promptId,
+  ) async {
+    final stopped = await _runtimeCoordinator.stopForQueuedPrompt(
+      conversationId: runtime.conversationId,
+      mode: runtime.mode,
+      promptId: promptId,
+    );
+    if (!stopped && mounted) {
+      showToast(context.l10n.chatStopFailedQueued, type: ToastType.error);
+    }
+  }
+
+  Future<void> _editQueuedPrompt(
+    ChatConversationRuntimeState runtime,
+    ChatQueuedPrompt prompt,
+  ) async {
+    if (!_runtimeCoordinator.beginQueuedPromptEdit(
+      conversationId: runtime.conversationId,
+      mode: runtime.mode,
+      promptId: prompt.id,
+    )) {
+      if (!runtime.pendingPrompts.any((item) => item.id == prompt.id)) {
+        showToast(context.l10n.chatQueueAlreadySent);
+      }
+      return;
+    }
+    String? edited;
+    try {
+      var draft = prompt.text;
+      edited = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(dialogContext.l10n.chatQueueEdit),
+          content: TextFormField(
+            key: const ValueKey('queued-prompt-editor'),
+            initialValue: prompt.text,
+            autofocus: true,
+            minLines: 1,
+            maxLines: 6,
+            onChanged: (value) => draft = value,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(dialogContext.l10n.dialogCancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(draft),
+              child: Text(dialogContext.l10n.dialogSave),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      try {
+        await _runtimeCoordinator.endQueuedPromptEdit(
+          conversationId: runtime.conversationId,
+          mode: runtime.mode,
+          promptId: prompt.id,
+          text: edited,
+        );
+      } catch (error) {
+        if (mounted) {
+          showToast(
+            formatAgentRuntimeErrorForUser(error),
+            type: ToastType.error,
+          );
+        }
       }
     }
   }
@@ -88,11 +270,10 @@ extension _ChatPagePromptInput on _ChatPageStateBase {
   Widget? _buildPendingPromptQueue() {
     final runtime = _activeRuntime;
     if (runtime == null) return null;
-    final unconfirmed = runtime.isSteeringInputPending
-        ? null
-        : runtime.unconfirmedSteeringText;
+    final unconfirmed = runtime.unconfirmedSteeringText;
+    final waiting = runtime.isSteeringInputPending;
     if (runtime.pendingPrompts.isEmpty && unconfirmed == null) return null;
-    final english = Localizations.localeOf(context).languageCode == 'en';
+    final l10n = context.l10n;
     final palette = context.omniPalette;
     return Padding(
       key: const ValueKey('chat-prompt-queue'),
@@ -105,31 +286,34 @@ extension _ChatPagePromptInput on _ChatPageStateBase {
               children: [
                 Expanded(
                   child: Text(
-                    english ? 'Follow-up awaiting confirmation' : '补充状态待确认',
+                    waiting
+                        ? l10n.chatSteeringWaiting
+                        : l10n.chatSteeringUnconfirmed,
                     style: TextStyle(
                       fontSize: 12,
                       color: palette.textSecondary,
                     ),
                   ),
                 ),
-                TextButton(
-                  key: const ValueKey('chat-steering-receipt-dismiss'),
-                  onPressed: () async {
-                    try {
-                      await _runtimeCoordinator.dismissUnconfirmedSteering(
-                        conversationId: runtime.conversationId,
-                        mode: runtime.mode,
-                      );
-                    } catch (error) {
-                      if (mounted)
-                        showToast(
-                          formatAgentRuntimeErrorForUser(error),
-                          type: ToastType.error,
+                if (!waiting)
+                  TextButton(
+                    key: const ValueKey('chat-steering-receipt-dismiss'),
+                    onPressed: () async {
+                      try {
+                        await _runtimeCoordinator.dismissUnconfirmedSteering(
+                          conversationId: runtime.conversationId,
+                          mode: runtime.mode,
                         );
-                    }
-                  },
-                  child: Text(english ? 'Reviewed' : '已查看'),
-                ),
+                      } catch (error) {
+                        if (mounted)
+                          showToast(
+                            formatAgentRuntimeErrorForUser(error),
+                            type: ToastType.error,
+                          );
+                      }
+                    },
+                    child: Text(l10n.chatSteeringReviewed),
+                  ),
               ],
             ),
             Align(
@@ -141,15 +325,14 @@ extension _ChatPagePromptInput on _ChatPageStateBase {
                 style: TextStyle(fontSize: 13, color: palette.textPrimary),
               ),
             ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                english
-                    ? 'Check the conversation before sending it again.'
-                    : '请先查看对话记录，再决定是否重发',
-                style: TextStyle(fontSize: 12, color: palette.textSecondary),
+            if (!waiting)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  l10n.chatSteeringCheck,
+                  style: TextStyle(fontSize: 12, color: palette.textSecondary),
+                ),
               ),
-            ),
           ],
           if (runtime.pendingPrompts.isNotEmpty)
             Row(
@@ -163,10 +346,8 @@ extension _ChatPagePromptInput on _ChatPageStateBase {
                 Expanded(
                   child: Text(
                     runtime.promptQueuePaused
-                        ? (english ? 'Queue paused' : '队列已暂停')
-                        : (english
-                              ? '${runtime.pendingPrompts.length} queued'
-                              : '${runtime.pendingPrompts.length} 条待发送'),
+                        ? l10n.chatQueuePaused
+                        : l10n.chatQueueCount(runtime.pendingPrompts.length),
                     style: TextStyle(
                       fontSize: 12,
                       color: palette.textSecondary,
@@ -180,7 +361,7 @@ extension _ChatPagePromptInput on _ChatPageStateBase {
                       conversationId: runtime.conversationId,
                       mode: runtime.mode,
                     ),
-                    child: Text(english ? 'Resume' : '继续发送'),
+                    child: Text(l10n.chatQueueSendNow),
                   ),
               ],
             ),
@@ -199,7 +380,7 @@ extension _ChatPagePromptInput on _ChatPageStateBase {
                       child: Text(
                         prompt.text.isNotEmpty
                             ? prompt.text
-                            : (english ? 'Attachment' : '附件'),
+                            : l10n.chatQueueAttachment,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -209,8 +390,16 @@ extension _ChatPagePromptInput on _ChatPageStateBase {
                       ),
                     ),
                     IconButton(
+                      key: ValueKey('queued-prompt-edit-${prompt.id}'),
                       visualDensity: VisualDensity.compact,
-                      tooltip: english ? 'Remove from queue' : '移出队列',
+                      tooltip: l10n.chatQueueEdit,
+                      icon: const Icon(LucideIcons.pencil, size: 15),
+                      onPressed: () =>
+                          unawaited(_editQueuedPrompt(runtime, prompt)),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: l10n.chatQueueRemove,
                       icon: const Icon(LucideIcons.x, size: 15),
                       onPressed: () => _runtimeCoordinator.removeQueuedPrompt(
                         conversationId: runtime.conversationId,

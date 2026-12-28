@@ -3797,6 +3797,156 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'Android GUI 无障碍权限'**
   String get permissionAccessibilityAndroidGui;
+
+  /// No description provided for @chatQueueCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 条待发送'**
+  String chatQueueCount(Object count);
+
+  /// No description provided for @chatQueuePaused.
+  ///
+  /// In zh, this message translates to:
+  /// **'队列已暂停'**
+  String get chatQueuePaused;
+
+  /// No description provided for @chatQueueSendNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即发送'**
+  String get chatQueueSendNow;
+
+  /// No description provided for @chatQueueEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑排队消息'**
+  String get chatQueueEdit;
+
+  /// No description provided for @chatQueueRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移出队列'**
+  String get chatQueueRemove;
+
+  /// No description provided for @chatQueueAttachment.
+  ///
+  /// In zh, this message translates to:
+  /// **'附件'**
+  String get chatQueueAttachment;
+
+  /// No description provided for @chatQueueAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'已加入队列'**
+  String get chatQueueAdded;
+
+  /// No description provided for @chatQueueAlreadySent.
+  ///
+  /// In zh, this message translates to:
+  /// **'该消息已发送'**
+  String get chatQueueAlreadySent;
+
+  /// No description provided for @chatQueueUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'消息无法加入队列，请等待当前回复结束'**
+  String get chatQueueUnavailable;
+
+  /// No description provided for @chatQueueNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'排队发送'**
+  String get chatQueueNext;
+
+  /// No description provided for @chatQueueSteer.
+  ///
+  /// In zh, this message translates to:
+  /// **'补充当前任务'**
+  String get chatQueueSteer;
+
+  /// No description provided for @chatQueueHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续输入任务或补充要求…'**
+  String get chatQueueHint;
+
+  /// No description provided for @chatSteeringUnconfirmed.
+  ///
+  /// In zh, this message translates to:
+  /// **'补充状态待确认'**
+  String get chatSteeringUnconfirmed;
+
+  /// No description provided for @chatSteeringReviewed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已查看'**
+  String get chatSteeringReviewed;
+
+  /// No description provided for @chatSteeringCheck.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先查看对话记录，再决定是否重发'**
+  String get chatSteeringCheck;
+
+  /// No description provided for @chatStopAndSend.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止并立即发送'**
+  String get chatStopAndSend;
+
+  /// No description provided for @chatSteerQueuedInstead.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前任务暂时无法补充，消息已加入队列'**
+  String get chatSteerQueuedInstead;
+
+  /// No description provided for @chatStopFailedQueued.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法停止当前任务，消息已加入队列'**
+  String get chatStopFailedQueued;
+
+  /// No description provided for @chatQueueNextDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前回复结束后发送消息'**
+  String get chatQueueNextDescription;
+
+  /// No description provided for @chatQueueSteerDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'把消息加入正在运行的任务；智能体不支持时改为排队'**
+  String get chatQueueSteerDescription;
+
+  /// No description provided for @chatStopAndSendDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止当前任务，然后发送消息'**
+  String get chatStopAndSendDescription;
+
+  /// No description provided for @chatBusySendSetDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'设为默认'**
+  String get chatBusySendSetDefault;
+
+  /// No description provided for @settingsBusySendTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'智能体工作时'**
+  String get settingsBusySendTitle;
+
+  /// No description provided for @settingsBusySendFollowDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用默认设置'**
+  String get settingsBusySendFollowDefault;
+
+  /// No description provided for @chatSteeringWaiting.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待加入当前任务'**
+  String get chatSteeringWaiting;
 }
 
 class _AppLocalizationsDelegate

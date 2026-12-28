@@ -267,7 +267,7 @@ extension _ChatPageUserMessageActions on _ChatPageStateBase {
       return;
     }
     if (_canAcceptActivePromptInput) {
-      await _submitActivePromptInput(text: text);
+      await _sendComposerWhileBusy(_busySendBehavior, text: text);
       return;
     }
     await _sendMessage(text: text);

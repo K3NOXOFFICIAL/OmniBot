@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui/features/home/pages/chat/widgets/acp_config_button.dart';
 import 'package:ui/features/home/pages/command_overlay/widgets/chat_input_area.dart';
+import 'package:ui/services/chat_send_behavior.dart';
 import 'package:ui/theme/app_theme.dart';
 import 'package:ui/widgets/flclash/liquid_glass.dart';
 import 'package:ui/widgets/omni_menu.dart';
@@ -14,6 +15,67 @@ void main() {
     const ValueKey('chat-input-add-or-cancel-edit-button'),
   );
   final send = find.byKey(const ValueKey('chat-input-send-or-stop-button'));
+  final stop = find.byKey(const ValueKey('chat-input-stop-button'));
+
+  testWidgets('send follows the chosen behavior while a reply runs', (
+    tester,
+  ) async {
+    final fixture = _ComposerFixture(tester)..controller.text = 'follow-up';
+    var queued = 0;
+    var chosen = 0;
+    await fixture.pump(
+      isProcessing: true,
+      onQueue: () => queued++,
+      busySend: ChatBusySendControl(
+        selected: ChatBusySendBehavior.queue,
+        onSend: (_) => chosen++,
+        onSetDefault: (_) {},
+      ),
+    );
+    await tester.tap(send);
+    expect((queued, chosen), (0, 1));
+    await tester.tap(find.byKey(const ValueKey('chat-input-queue-message')));
+    expect((queued, chosen), (1, 1));
+  });
+
+  testWidgets('long press picks a behavior for one message or as default', (
+    tester,
+  ) async {
+    final fixture = _ComposerFixture(tester)..controller.text = 'follow-up';
+    final sent = <ChatBusySendBehavior>[];
+    final defaults = <ChatBusySendBehavior>[];
+    await fixture.pump(
+      isProcessing: true,
+      onQueue: () {},
+      busySend: ChatBusySendControl(
+        selected: ChatBusySendBehavior.queue,
+        onSend: sent.add,
+        onSetDefault: defaults.add,
+      ),
+    );
+    Finder row(String name) => find.byKey(ValueKey('chat-busy-send-$name'));
+
+    await tester.longPress(send);
+    await tester.pumpAndSettle();
+    for (final behavior in ChatBusySendBehavior.values) {
+      expect(row(behavior.storageValue), findsOneWidget);
+    }
+    expect(sent, isEmpty);
+    await tester.tap(row('stop_and_send'));
+    await tester.pumpAndSettle();
+    expect(sent, [ChatBusySendBehavior.stopAndSend]);
+    expect(defaults, isEmpty);
+
+    await tester.longPress(send);
+    await tester.pumpAndSettle();
+    await tester.tap(row('set-default'));
+    await tester.pumpAndSettle();
+    await tester.tap(row('steer'));
+    await tester.pumpAndSettle();
+    expect(sent.last, ChatBusySendBehavior.steer);
+    expect(defaults, [ChatBusySendBehavior.steer]);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'active composer queues or steers without stopping and keeps draft editable',
@@ -41,8 +103,53 @@ void main() {
       expect(queued, 2);
       expect(stopped, 0);
       await tester.tap(send);
+      expect(queued, 3);
+      expect(stopped, 0);
+      await tester.tap(stop);
+      expect(queued, 3);
       expect(stopped, 1);
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pumpAndSettle();
+      expect(stop, findsNothing);
+      await tester.tap(send);
+      expect(queued, 3);
+      expect(stopped, 2);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'a running reply keeps Stop beside the queueing send button',
+    (tester) async {
+      final fixture = _ComposerFixture(tester);
+      var queued = 0;
+      var sent = 0;
+      var stopped = 0;
+      Future<void> pump({VoidCallback? onQueue}) => fixture.pump(
+        isProcessing: true,
+        onQueue: onQueue,
+        onSend: () => sent++,
+        onCancel: () => stopped++,
+        width: 272,
+        textScale: 2,
+        speechInputButton: const SizedBox.square(dimension: 36),
+      );
+      fixture.controller.text = 'A long follow-up draft that stays unfocused';
+      await pump(onQueue: () => queued++);
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(find.byType(TextField)).right,
+        lessThanOrEqualTo(tester.getRect(stop).left),
+      );
+      await tester.tap(send);
+      await tester.tap(stop);
+      expect((queued, sent, stopped), (1, 0, 1));
+
+      // Without a queue the primary button remains the only Stop control.
+      await pump();
+      expect(stop, findsNothing);
+      await tester.tap(send);
+      expect((queued, sent, stopped), (1, 0, 2));
     },
   );
 
@@ -836,6 +943,7 @@ class _ComposerFixture {
     VoidCallback? onSend,
     VoidCallback? onCancel,
     VoidCallback? onQueue,
+    ChatBusySendControl? busySend,
     VoidCallback? onSteer,
     VoidCallback? onCancelEditing,
     List<ChatInputAttachment> attachments = const [],
@@ -877,6 +985,7 @@ class _ComposerFixture {
                     onSendMessage: onSend ?? () {},
                     onCancelTask: onCancel ?? () {},
                     onQueueMessage: onQueue,
+                    busySend: busySend,
                     onSteerMessage: onSteer,
                     onPickImages: onPickImages,
                     onPickAttachment: onPickAttachment,

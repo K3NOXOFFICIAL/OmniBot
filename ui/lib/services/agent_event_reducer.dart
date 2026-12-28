@@ -868,8 +868,12 @@ class AgentEventReducer {
             );
           }
         }
+        final steeringId = isSteering ? params['steeringRequestId'] : null;
         final existingIndex = runtime.messages.indexWhere(
-          (message) => message.id == messageId,
+          (message) =>
+              message.id == messageId ||
+              (steeringId != null &&
+                  message.streamMeta?['steeringRequestId'] == steeringId),
         );
         final message = ChatMessageModel(
           id: messageId,

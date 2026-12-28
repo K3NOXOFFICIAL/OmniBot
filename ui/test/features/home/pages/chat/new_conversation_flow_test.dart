@@ -23,6 +23,10 @@ import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/models/conversation_model.dart';
 import 'package:ui/models/chat_message_model.dart';
 import 'package:ui/models/conversation_thread_target.dart';
+import 'package:ui/core/router/go_router_manager.dart';
+import 'package:ui/l10n/generated/app_localizations_zh.dart';
+import 'package:ui/services/chat_send_behavior.dart';
+import 'package:ui/services/model_provider_config_service.dart';
 import 'package:ui/services/storage_service.dart';
 import 'package:ui/services/embedded_terminal_preparation_service.dart';
 import 'package:ui/services/assists_core_service.dart';
@@ -81,8 +85,12 @@ void main() {
   Completer<void>? initializeGate;
   Completer<void>? sessionNewGate;
   Completer<void>? serverResponseGate;
+  Completer<Map<String, Object?>>? steeringReply;
   Completer<void>? sessionLoadGate;
   Completer<void>? historyMetadataGate;
+  Completer<void>? providerProfilesGate;
+  Completer<void>? replaceMessagesGate;
+  bool chatModelConfigured = false;
   Completer<void>? historySessionGate;
   Map<String, Object?>? historySessionResponse;
   late Map<String, Map<String, Object?>> naHistoryPages;
@@ -187,8 +195,12 @@ void main() {
     initializeGate = null;
     sessionNewGate = null;
     serverResponseGate = null;
+    steeringReply = null;
     sessionLoadGate = null;
     historyMetadataGate = null;
+    providerProfilesGate = null;
+    replaceMessagesGate = null;
+    chatModelConfigured = false;
     historySessionGate = null;
     historySessionResponse = null;
     naHistoryPages = {};
@@ -255,7 +267,34 @@ void main() {
           }
           return null;
         case 'listModelProviderProfiles':
-          return {'profiles': <Object?>[], 'editingProfileId': ''};
+          await providerProfilesGate?.future;
+          return {
+            'profiles': [
+              if (chatModelConfigured)
+                {
+                  'id': 'fixture-provider',
+                  'name': 'Fixture',
+                  'baseUrl': 'https://fixture.invalid',
+                  'hasApiKey': true,
+                  'configured': true,
+                },
+            ],
+            'editingProfileId': '',
+          };
+        case 'replaceConversationMessages':
+          await replaceMessagesGate?.future;
+          return 'SUCCESS';
+        case 'getSceneModelCatalog':
+          return [
+            if (chatModelConfigured)
+              {
+                'sceneId': 'scene.dispatch.model',
+                'effectiveModel': 'fixture',
+                'effectiveProviderProfileId': 'fixture-provider',
+                'boundProviderProfileId': 'fixture-provider',
+                'providerConfigured': true,
+              },
+          ];
         case 'getSceneCatalog':
         case 'getSceneModelBindings':
         case 'getScheduledTasks':
@@ -327,6 +366,7 @@ void main() {
                 ? 'codex-acp'
                 : reportedStatusAgentId,
             'activeAgentName': '小万',
+            if (steeringReply != null) 'capabilities': {'steering': true},
           };
         case 'connect':
           if (failDefaultConnect) {
@@ -431,6 +471,8 @@ void main() {
             'sessionId': arguments['sessionId'] ?? 'new-draft-session',
             'stopReason': 'end_turn',
           };
+        case '_session/steering':
+          return await steeringReply!.future;
         case 'respondToServerRequest':
           await serverResponseGate?.future;
           return {'ok': true};
@@ -501,11 +543,12 @@ void main() {
     int id,
     ConversationMode mode, {
     int messageCount = 1,
+    String agentId = 'xiaowan-acp',
   }) => {
     'id': id,
     'title': '历史对话 $id',
     'mode': mode.storageValue,
-    'agentId': mode == ConversationMode.agent ? 'xiaowan-acp' : null,
+    'agentId': mode == ConversationMode.agent ? agentId : null,
     'status': 1,
     'messageCount': messageCount,
     'createdAt': 1000,
@@ -1697,6 +1740,194 @@ void main() {
     expect(runtime.messages.any((message) => message.id == tool.id), isTrue);
     await disposeChat(tester);
   });
+
+  for (final behavior in ChatBusySendBehavior.values) {
+    testWidgets('send while working applies ${behavior.storageValue}', (
+      tester,
+    ) async {
+      final conversationId = 830 + behavior.index;
+      final sessionId = 'busy-session-$conversationId';
+      final turnId = 'busy-turn-$conversationId';
+      await ChatSendBehaviorSettings.setDefaultBehavior(behavior);
+      conversations = [
+        historyConversation(conversationId, ConversationMode.agent),
+      ];
+      historyPages[conversationId] = historyMessage(conversationId);
+      await pumpChat(
+        tester,
+        ConversationThreadTarget.existing(
+          conversationId: conversationId,
+          mode: ConversationMode.agent,
+        ),
+        navigatorKey: GoRouterManager.rootNavigatorKey,
+      );
+      coordinator.beginAcpTurn(
+        taskId: turnId,
+        conversationId: conversationId,
+        mode: kChatRuntimeModeAgent,
+      );
+      coordinator.bindAcpSession(
+        taskId: turnId,
+        conversationId: conversationId,
+        mode: kChatRuntimeModeAgent,
+        sessionId: sessionId,
+      );
+      await pumpHistoryFrames(tester);
+      final runtime = coordinator.runtimeFor(
+        conversationId: conversationId,
+        mode: kChatRuntimeModeAgent,
+      )!;
+
+      composer(tester).controller.text = 'follow-up';
+      // A double tap must not admit the draft twice.
+      final busySend = composer(tester).busySend!;
+      expect(busySend.selected, behavior);
+      busySend.onSend(busySend.selected);
+      busySend.onSend(busySend.selected);
+      await pumpHistoryFrames(tester);
+
+      // The test harness declares no steering, so steer falls back.
+      expect(runtime.pendingPrompts.single.text, 'follow-up');
+      expect(composer(tester).controller.text, isEmpty);
+      expect(
+        agentCalls.where((call) => call.method == '_session/steering'),
+        isEmpty,
+      );
+      expect(
+        agentCalls.where((call) => call.method == 'session/cancel'),
+        hasLength(behavior == ChatBusySendBehavior.stopAndSend ? 1 : 0),
+      );
+      expect(
+        agentCalls.where((call) => call.method == 'session/prompt'),
+        isEmpty,
+      );
+      expect(
+        find.text(AppLocalizationsZh().chatSteerQueuedInstead),
+        behavior == ChatBusySendBehavior.steer ? findsWidgets : findsNothing,
+      );
+      // A one-off choice leaves the default alone; "Set as default" does not.
+      final other = ChatBusySendBehavior
+          .values[(behavior.index + 1) % ChatBusySendBehavior.values.length];
+      composer(tester).controller.text = 'one-off';
+      composer(tester).busySend!.onSend(other);
+      await pumpHistoryFrames(tester);
+      expect(runtime.pendingPrompts, hasLength(2));
+      expect(ChatSendBehaviorSettings.defaultBehavior, behavior);
+      composer(tester).busySend!.onSetDefault(other);
+      await pumpHistoryFrames(tester);
+      expect(ChatSendBehaviorSettings.defaultBehavior, other);
+      expect(composer(tester).busySend!.selected, other);
+      // Let the note time out before the tree is disposed.
+      await tester.pump(const Duration(seconds: 3));
+      await disposeChat(tester);
+    });
+  }
+
+  for (final switchAway in [false, true]) {
+    testWidgets(
+      switchAway
+          ? 'a steer that is refused after a conversation switch is queued'
+          : 'a steer to another agent waits and queues the next send',
+      (tester) async {
+        final conversationId = switchAway ? 841 : 840;
+        final sessionId = 'steer-session-$conversationId';
+        final turnId = 'steer-turn-$conversationId';
+        final l10n = AppLocalizationsZh();
+        steeringReply = Completer();
+        reportedStatusAgentId = 'codex-acp';
+        await ChatSendBehaviorSettings.setDefaultBehavior(
+          ChatBusySendBehavior.steer,
+        );
+        conversations = [
+          historyConversation(
+            conversationId,
+            ConversationMode.agent,
+            agentId: 'codex-acp',
+          ),
+        ];
+        historyPages[conversationId] = historyMessage(conversationId);
+        await pumpChat(
+          tester,
+          ConversationThreadTarget.existing(
+            conversationId: conversationId,
+            mode: ConversationMode.agent,
+          ),
+          navigatorKey: GoRouterManager.rootNavigatorKey,
+        );
+        coordinator.beginAcpTurn(
+          taskId: turnId,
+          conversationId: conversationId,
+          mode: kChatRuntimeModeAgent,
+        );
+        coordinator.bindAcpSession(
+          taskId: turnId,
+          conversationId: conversationId,
+          mode: kChatRuntimeModeAgent,
+          sessionId: sessionId,
+          agentId: 'codex-acp',
+        );
+        await pumpHistoryFrames(tester);
+        final runtime = coordinator.runtimeFor(
+          conversationId: conversationId,
+          mode: kChatRuntimeModeAgent,
+        )!;
+        runtime.activeAcpTurnId = turnId;
+
+        composer(tester).controller.text = 'steered';
+        // A double tap must not steer and queue the same draft.
+        composer(tester).busySend!.onSend(ChatBusySendBehavior.steer);
+        composer(tester).busySend!.onSend(ChatBusySendBehavior.steer);
+        await pumpHistoryFrames(tester);
+        final steering = agentCalls.singleWhere(
+          (call) => call.method == '_session/steering',
+        );
+        expect((steering.arguments as Map)['agentId'], 'codex-acp');
+        expect(runtime.pendingPrompts, isEmpty);
+        expect(composer(tester).controller.text, isEmpty);
+        expect(find.text(l10n.chatSteeringWaiting), findsOneWidget);
+        expect(find.text('steered'), findsOneWidget);
+
+        composer(tester).controller.text = 'second';
+        composer(tester).busySend!.onSend(ChatBusySendBehavior.steer);
+        await pumpHistoryFrames(tester);
+        expect(runtime.pendingPrompts.single.text, 'second');
+        expect(composer(tester).controller.text, isEmpty);
+        await tester.pump(const Duration(minutes: 5));
+        expect(find.text(l10n.chatSteeringWaiting), findsOneWidget);
+
+        if (switchAway) {
+          await pumpChat(
+            tester,
+            const ConversationThreadTarget.newConversation(
+              mode: ConversationMode.agent,
+              requestKey: 'after-steer',
+              agentId: 'codex-acp',
+            ),
+          );
+          composer(tester).controller.text = 'other draft';
+        }
+        steeringReply!.complete({'outcome': 'promptRequired'});
+        await pumpHistoryFrames(tester);
+        expect(runtime.isSteeringInputPending, isFalse);
+        expect(runtime.pendingPrompts.map((item) => item.text), [
+          'steered',
+          'second',
+        ]);
+        expect(
+          composer(tester).controller.text,
+          switchAway ? 'other draft' : isEmpty,
+        );
+        expect(find.text(l10n.chatSteeringWaiting), findsNothing);
+        expect(
+          agentCalls.where((call) => call.method == '_session/steering'),
+          hasLength(1),
+        );
+        // Let the notes time out before the tree is disposed.
+        await tester.pump(const Duration(seconds: 3));
+        await disposeChat(tester);
+      },
+    );
+  }
 
   for (final mode in [ConversationMode.chatOnly, ConversationMode.agent]) {
     testWidgets(
@@ -3362,4 +3593,128 @@ void main() {
       await disposeChat(tester);
     },
   );
+
+  group('a turn that starts while a message is being prepared', () {
+    const conversationId = 77;
+    const target = ConversationThreadTarget.existing(
+      conversationId: conversationId,
+      mode: ConversationMode.chatOnly,
+    );
+    final failedReply = {
+      'id': 'failed-reply',
+      'type': 1,
+      'user': 2,
+      'content': {
+        'id': 'failed-reply',
+        'text': 'failed',
+        'agentRetryable': true,
+        'agentTaskId': 'failed-turn',
+      },
+      'createAt': 500,
+    };
+
+    ChatMessageList messageList(WidgetTester tester) =>
+        tester.widget<ChatMessageList>(find.byType(ChatMessageList));
+
+    ChatConversationRuntimeState runtime() => coordinator.runtimeFor(
+      conversationId: conversationId,
+      mode: kChatRuntimeModeNormal,
+    )!;
+
+    void startOtherTurn({bool bindSession = true}) {
+      coordinator.beginAcpTurn(
+        taskId: 'other-turn',
+        conversationId: conversationId,
+        mode: kChatRuntimeModeNormal,
+      );
+      if (!bindSession) return;
+      expect(
+        coordinator.bindAcpSession(
+          taskId: 'other-turn',
+          conversationId: conversationId,
+          mode: kChatRuntimeModeNormal,
+          sessionId: 'other-session',
+          agentId: 'xiaowan-acp',
+        ),
+        isTrue,
+      );
+    }
+
+    Future<void> openChat(WidgetTester tester) async {
+      conversations = [
+        historyConversation(conversationId, ConversationMode.chatOnly),
+      ];
+      await ModelProviderConfigService.saveManualModelIds(
+        profileId: 'fixture-provider',
+        ids: const ['fixture'],
+      );
+      historyPages = {
+        conversationId: [...historyMessage(conversationId), failedReply],
+      };
+      await pumpChat(tester, target);
+    }
+
+    testWidgets('queues the composer text once', (tester) async {
+      await openChat(tester);
+      chatModelConfigured = true;
+      providerProfilesGate = Completer<void>();
+      await tester.enterText(find.byType(EditableText), 'second');
+      composer(tester).onSendMessage();
+      await tester.pump();
+      startOtherTurn();
+      providerProfilesGate!.complete();
+      await pumpHistoryFrames(tester);
+      expect(runtime().pendingPrompts.map((item) => item.text), ['second']);
+      expect(composer(tester).controller.text, isEmpty);
+      expect(runtime().currentDispatchTurnId, 'other-turn');
+      await disposeChat(tester);
+    });
+
+    testWidgets('queues a retry and keeps an unrelated draft', (tester) async {
+      await openChat(tester);
+      final list = messageList(tester);
+      final failed = list.messages.firstWhere(
+        (message) => message.id == 'failed-reply',
+      );
+      final prompt = list.messages.firstWhere((message) => message.user == 1);
+      chatModelConfigured = true;
+      providerProfilesGate = Completer<void>();
+      await tester.enterText(find.byType(EditableText), 'unrelated draft');
+      unawaited(list.onRetryAgentMessage!(failed) as Future<void>?);
+      await tester.pump();
+      startOtherTurn();
+      providerProfilesGate!.complete();
+      await pumpHistoryFrames(tester);
+      expect(runtime().pendingPrompts.map((item) => item.text), [prompt.text]);
+      expect(composer(tester).controller.text, 'unrelated draft');
+      expect(runtime().currentDispatchTurnId, 'other-turn');
+      await disposeChat(tester);
+    });
+
+    for (final canQueue in [true, false]) {
+      testWidgets('keeps an edited message (queue available: $canQueue)', (
+        tester,
+      ) async {
+        chatModelConfigured = true;
+        await openChat(tester);
+        final list = messageList(tester);
+        final prompt = list.messages.firstWhere((message) => message.user == 1);
+        list.onLatestUserMessageEditTap!(prompt);
+        await tester.pump();
+        await tester.enterText(find.byType(EditableText), 'edited');
+        replaceMessagesGate = Completer<void>();
+        composer(tester).onSendMessage();
+        await tester.pump();
+        startOtherTurn(bindSession: canQueue);
+        replaceMessagesGate!.complete();
+        await pumpHistoryFrames(tester);
+        expect(
+          runtime().pendingPrompts.map((item) => item.text),
+          canQueue ? ['edited'] : isEmpty,
+        );
+        expect(composer(tester).controller.text, canQueue ? '' : 'edited');
+        await disposeChat(tester);
+      });
+    }
+  });
 }

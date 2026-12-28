@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:math' as math;
 
+import 'package:ui/l10n/l10n.dart';
 import 'package:ui/widgets/flclash/popup.dart';
 import 'package:ui/widgets/flclash/liquid_glass.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import 'package:ui/widgets/omni_menu.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:ui/features/home/pages/command_overlay/state/chat_composer_state_machine.dart';
+import 'package:ui/services/chat_send_behavior.dart';
 import 'package:ui/services/model_vendor_catalog.dart';
 import 'package:ui/services/special_permission.dart';
 import 'package:ui/services/storage_service.dart';
@@ -24,6 +26,7 @@ import 'package:ui/widgets/text_input_context_menu.dart';
 import 'chat_composer_surface.dart';
 
 part 'chat_input_area_composer.dart';
+part 'chat_input_busy_send_menu.dart';
 part 'chat_input_compact_composer.dart';
 part 'chat_input_area_popup.dart';
 part 'chat_input_compact_actions.dart';
@@ -101,44 +104,6 @@ class ChatModelPickerSettings {
   final GlobalKey? anchorKey;
 }
 
-class ChatInputAttachment {
-  final String id;
-  final String name;
-  final String path;
-  final int? size;
-  final String? mimeType;
-  final bool isImage;
-  final Uint8List? previewBytes;
-  final String? promptPath;
-  final bool sendToModel;
-
-  const ChatInputAttachment({
-    required this.id,
-    required this.name,
-    required this.path,
-    this.size,
-    this.mimeType,
-    this.isImage = false,
-    this.previewBytes,
-    this.promptPath,
-    this.sendToModel = true,
-  });
-
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'name': name,
-      'path': path,
-      if (size != null) 'size': size,
-      if (mimeType != null) 'mimeType': mimeType,
-      'isImage': isImage,
-      if ((promptPath ?? '').trim().isNotEmpty)
-        'promptPath': promptPath!.trim(),
-      if (!sendToModel) 'sendToModel': false,
-    };
-  }
-}
-
 class ChatInputArea extends StatefulWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
@@ -147,6 +112,8 @@ class ChatInputArea extends StatefulWidget {
   final VoidCallback onSendMessage;
   final VoidCallback onCancelTask;
   final VoidCallback? onQueueMessage;
+  // Send with a draft while a reply is running; defaults to [onQueueMessage].
+  final ChatBusySendControl? busySend;
   final VoidCallback? onSteerMessage;
   final bool isSubmittingActiveInput;
   final Widget? pendingPrompts;
@@ -196,6 +163,7 @@ class ChatInputArea extends StatefulWidget {
     required this.onSendMessage,
     required this.onCancelTask,
     this.onQueueMessage,
+    this.busySend,
     this.onSteerMessage,
     this.isSubmittingActiveInput = false,
     this.pendingPrompts,

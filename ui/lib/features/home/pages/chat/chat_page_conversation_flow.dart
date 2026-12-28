@@ -80,6 +80,7 @@ Future<String?> _prepareAcpSessionForTurn({
     conversationId: conversationId,
     mode: mode,
     sessionId: sessionId,
+    agentId: agentId,
   )) {
     if (!hadExistingSession || preparedForFirstPrompt) {
       try {
@@ -853,7 +854,14 @@ mixin _ChatPageConversationFlowMixin on _ChatPageStateBase {
     // A manual retry is a fresh user send, not a request to replace a live
     // prompt.  ACP cancellation is asynchronous and the active turn remains
     // authoritative until its official PromptResponse arrives.
-    if (_isAiResponding) return;
+    if (_isAiResponding) {
+      await _queueBlockedUserMessage(
+        messageText,
+        attachments: attachments,
+        clearComposer: false,
+      );
+      return;
+    }
 
     await _dispatchUserMessage(
       messageText,
@@ -873,9 +881,16 @@ mixin _ChatPageConversationFlowMixin on _ChatPageStateBase {
   }) async {
     final generation = _conversationTargetRequestId;
     bool isCurrent() => mounted && generation == _conversationTargetRequestId;
-    if ((messageText.isEmpty && attachments.isEmpty) || _isAiResponding) {
-      return;
-    }
+    if (messageText.isEmpty && attachments.isEmpty) return;
+    Future<void> queueBehindActiveTurn() => _queueBlockedUserMessage(
+      messageText,
+      attachments: attachments,
+      clearComposer:
+          restoreInputValue == null &&
+          _messageController.text.trim() == messageText,
+    );
+    // Another turn can start while the caller checked the configuration.
+    if (_isAiResponding) return queueBehindActiveTurn();
     if (_activeConversationMode == ChatPageMode.agent &&
         _activeAcpAgentId == 'na-cloud' &&
         attachments.any(
@@ -900,6 +915,7 @@ mixin _ChatPageConversationFlowMixin on _ChatPageStateBase {
     }
     if (!await _ensureNormalChatModelConfigurationForSend()) return;
     if (!isCurrent()) return;
+    if (_isAiResponding) return queueBehindActiveTurn();
 
     _inputFocusNode.unfocus();
     final retainedUserMessageIndex = retainedUserMessageId == null

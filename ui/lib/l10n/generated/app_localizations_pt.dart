@@ -2119,4 +2119,88 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'Permissão de acessibilidade GUI do Android';
+
+  @override
+  String chatQueueCount(Object count) {
+    return '$count na fila';
+  }
+
+  @override
+  String get chatQueuePaused => 'Fila pausada';
+
+  @override
+  String get chatQueueSendNow => 'Enviar agora';
+
+  @override
+  String get chatQueueEdit => 'Editar mensagem na fila';
+
+  @override
+  String get chatQueueRemove => 'Remover da fila';
+
+  @override
+  String get chatQueueAttachment => 'Anexo';
+
+  @override
+  String get chatQueueAdded => 'Mensagem adicionada à fila.';
+
+  @override
+  String get chatQueueAlreadySent => 'Esta mensagem já foi enviada.';
+
+  @override
+  String get chatQueueUnavailable =>
+      'Não foi possível colocar a mensagem na fila. Aguarde o fim da resposta atual.';
+
+  @override
+  String get chatQueueNext => 'Colocar na fila';
+
+  @override
+  String get chatQueueSteer => 'Adicionar à tarefa atual';
+
+  @override
+  String get chatQueueHint => 'Adicione uma mensagem…';
+
+  @override
+  String get chatSteeringUnconfirmed => 'Mensagem aguardando confirmação';
+
+  @override
+  String get chatSteeringReviewed => 'Revisado';
+
+  @override
+  String get chatSteeringCheck =>
+      'Verifique a conversa antes de enviar novamente.';
+
+  @override
+  String get chatStopAndSend => 'Parar e enviar agora';
+
+  @override
+  String get chatSteerQueuedInstead =>
+      'Esta tarefa não aceita acréscimos agora. Mensagem adicionada à fila.';
+
+  @override
+  String get chatStopFailedQueued =>
+      'Não foi possível parar a tarefa atual. Mensagem adicionada à fila.';
+
+  @override
+  String get chatQueueNextDescription =>
+      'Envia a mensagem quando a resposta atual terminar';
+
+  @override
+  String get chatQueueSteerDescription =>
+      'Adiciona a mensagem à tarefa em andamento ou a coloca na fila se o agente não aceitar';
+
+  @override
+  String get chatStopAndSendDescription =>
+      'Interrompe a tarefa atual e envia a mensagem';
+
+  @override
+  String get chatBusySendSetDefault => 'Definir como padrão';
+
+  @override
+  String get settingsBusySendTitle => 'Enquanto o agente trabalha';
+
+  @override
+  String get settingsBusySendFollowDefault => 'Usar o padrão';
+
+  @override
+  String get chatSteeringWaiting => 'Aguardando para ser adicionada';
 }

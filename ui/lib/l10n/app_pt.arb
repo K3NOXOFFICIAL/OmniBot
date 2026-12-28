@@ -162,7 +162,6 @@
   "browserOverlayUnsupported": "A visualização do navegador ainda não é suportada nesta plataforma",
   "networkErrorMessage": "A conexão oscilou agora há pouco. Tente enviar novamente.",
   "rateLimitErrorMessage": "O Omnibot está ocupado no momento. Tente novamente em instantes.",
-
   "chatHistoryArchivedTitle": "Conversas arquivadas",
   "chatHistoryTitle": "Histórico de conversas",
   "chatHistoryNoArchived": "Nenhuma conversa arquivada",
@@ -175,7 +174,6 @@
   "homeDrawerArchive": "Arquivo",
   "homeDrawerNewChat": "Nova conversa",
   "webchatNoChats": "Iniciar uma nova conversa",
-
   "memoryCenterTitle": "Central de memória",
   "memoryShortTermTitle": "Memória de curto prazo",
   "memoryLongTermTitle": "Memória de longo prazo",
@@ -206,7 +204,6 @@
   "memoryLongTermFailed": "Falha na operação da memória de longo prazo: {error}",
   "memoryNoMemories": "Sem memórias",
   "memoryNoMemoriesDesc": "Comece a explorar e adicione conteúdos importantes",
-
   "pluginMarketTitle": "Loja de plugins",
   "pluginMarketEmpty": "Nenhum plugin disponível",
   "pluginMarketEmptyDesc": "Os plugins oficiais aparecerão aqui quando conectados",
@@ -249,7 +246,6 @@
   "pluginEnableTitle": "Ativar plugin",
   "pluginEnableDescription": "Permitir que o Agent use as capacidades deste plugin",
   "pluginRetry": "Tentar novamente",
-
   "skillStoreTitle": "Loja de Skills",
   "skillBuiltin": "Integrada",
   "skillOfficial": "Oficial",
@@ -276,7 +272,6 @@
   "skillSyncOfficialSuccess": "Skills oficiais sincronizadas ({count})",
   "skillSyncOfficialFailed": "Falha ao sincronizar skills oficiais",
   "skillLoadFailed": "Falha ao carregar skills",
-
   "modelProviderConfigTitle": "Configuração do provedor",
   "modelProviderConfigDesc": "Adicione, alterne e gerencie nomes, endereços e chaves dos provedores de modelos.",
   "modelProviderName": "Nome do provedor",
@@ -313,7 +308,6 @@
     }
   },
   "modelProviderFetchFailed": "Falha ao buscar a lista de modelos: {error}",
-
   "sceneModelMapping": "Mapeamento de cenas",
   "sceneModelMappingDesc": "Vincule provedores e modelos por cena. Cenas não vinculadas continuarão usando o modelo padrão.",
   "sceneModelRefreshList": "Atualizar lista de modelos",
@@ -367,9 +361,7 @@
       "error": {}
     }
   },
-
   "modelsNoAvailableModels": "Nenhum modelo disponível",
-
   "alarmSaved": "Configurações de alarme salvas",
   "alarmRingtoneSource": "Origem do toque",
   "alarmSystemDefault": "Padrão do sistema",
@@ -384,7 +376,6 @@
   "alarmEnterHttpsUrl": "Insira uma URL HTTP(S) de MP3",
   "alarmLocalFile": "Arquivo local",
   "alarmSelectMp3": "Selecionar arquivo MP3",
-
   "authorizePageTitle": "Autorização de permissões",
   "authorizeReceiveNotifications": "Receber notificações",
   "authorizeNotificationsDesc": "Ative para acompanhar o progresso das tarefas em tempo real",
@@ -423,7 +414,6 @@
   "storageSystemStats": "Estatísticas do sistema (mais próximo das configurações do Android)",
   "storageDirectoryScan": "Estimativa por varredura de diretórios",
   "storageAdditionalInfo": "Informações adicionais",
-
   "storageCatAppBinary": "Binário do aplicativo",
   "storageCatAppBinaryDesc": "Arquivos instalados do aplicativo (APK/AAB)",
   "storageCatCache": "Cache",
@@ -467,14 +457,12 @@
   "storageCatLegacyWorkspaceHint": "Confirme que não são mais necessários antes de limpar",
   "storageCatOtherUserData": "Outros dados",
   "storageCatOtherUserDataDesc": "Dados não correspondentes a nenhuma categoria específica",
-
   "storageStrategySafeQuick": "Limpeza rápida e segura",
   "storageStrategySafeQuickDesc": "Prioriza limpar caches de baixo risco e arquivos temporários",
   "storageStrategyBalanceDeep": "Limpeza profunda equilibrada",
   "storageStrategyBalanceDeepDesc": "Libera mais espaço preservando dados essenciais e arquivos do usuário",
   "storageStrategyFree1gb": "Meta de liberar 1 GB",
   "storageStrategyFree1gbDesc": "Limpa por ordem de maior impacto buscando liberar 1 GB",
-
   "storageHintConversation": "Se o histórico não liberar espaço imediatamente, abra a página novamente e toque em \"Reanalisar\"",
   "storageHintTerminal": "Após limpar o runtime do terminal, você pode reinicializá-lo na página Ambiente de Terminal",
   "storageHintGeneral": "Se a limpeza falhar, tente novamente mais tarde ou reinicie o aplicativo",
@@ -484,7 +472,6 @@
   "storageCleanPartialFailedGeneric": "Alguns arquivos não puderam ser limpos; tente novamente mais tarde",
   "storageTrendVsLast": "Em relação à última análise: total {total}, liberável {cleanable}",
   "storageLastAnalyzed": "Última análise: {time}",
-
   "aboutDescription": "O Omnibot é um assistente de IA centrado em\nconversas inteligentes, combinando compreensão semântica\ne aprendizado contínuo para ajudar no processamento\nde informações, apoio à decisão e tarefas do dia a dia.",
   "aboutBetaProgramTitle": "Participar dos testes beta",
   "aboutBetaProgramDescription": "Receba atualizações beta com mais frequência.",
@@ -499,7 +486,6 @@
   "aboutApkSourceOptionGithubDescription": "Fonte oficial de lançamentos",
   "aboutApkSourceSwitchFailed": "Falha ao alternar a fonte de download do APK",
   "aboutUpdateHintDefault": "Verifique se há atualizações para obter a versão mais recente",
-
   "workspaceMemoryLoadFailed": "Falha ao carregar a configuração de memória do workspace",
   "agentSoulSaved": "Configuração de personalidade do Agent salva",
   "agentSoulSaveFailed": "Falha ao salvar a personalidade do Agent",
@@ -525,7 +511,6 @@
   "agentSoulSetting": "Personalidade do Agent",
   "chatPromptSetting": "Prompt do modo somente chat",
   "workspaceMemoryMd": "MEMORY.md (Memória de longo prazo)",
-
   "alpineNodeJs": "Ambiente de execução Node.js",
   "alpineNpm": "Gerenciador de pacotes do Node.js",
   "alpineGit": "Controle de versão Git",
@@ -586,9 +571,7 @@
   "alpineAiAgent": "Agent de IA",
   "alpineEnvConfig": "Configuração do ambiente",
   "alpineWorkDirValue": "Diretório de trabalho: {dir}",
-
   "workspaceEmbeddingRetrieval": "Busca por embeddings de memória",
-
   "chatHistoryStartConversation": "Iniciar uma conversa",
   "homeDrawerSearching": "Pesquisando conversas...",
   "homeDrawerNoResults": "Nenhuma conversa correspondente encontrada",
@@ -675,5 +658,30 @@
   "authCheckingPermissions": "Verificando permissões...",
   "authContinueTask": "Continuar tarefa",
   "permissionAccessibility": "Permissão de acessibilidade",
-  "permissionAccessibilityAndroidGui": "Permissão de acessibilidade GUI do Android"
+  "permissionAccessibilityAndroidGui": "Permissão de acessibilidade GUI do Android",
+  "chatQueueCount": "{count} na fila",
+  "chatQueuePaused": "Fila pausada",
+  "chatQueueSendNow": "Enviar agora",
+  "chatQueueEdit": "Editar mensagem na fila",
+  "chatQueueRemove": "Remover da fila",
+  "chatQueueAttachment": "Anexo",
+  "chatQueueAdded": "Mensagem adicionada à fila.",
+  "chatQueueAlreadySent": "Esta mensagem já foi enviada.",
+  "chatQueueUnavailable": "Não foi possível colocar a mensagem na fila. Aguarde o fim da resposta atual.",
+  "chatQueueNext": "Colocar na fila",
+  "chatQueueSteer": "Adicionar à tarefa atual",
+  "chatQueueHint": "Adicione uma mensagem…",
+  "chatSteeringUnconfirmed": "Mensagem aguardando confirmação",
+  "chatSteeringReviewed": "Revisado",
+  "chatSteeringCheck": "Verifique a conversa antes de enviar novamente.",
+  "chatStopAndSend": "Parar e enviar agora",
+  "chatSteerQueuedInstead": "Esta tarefa não aceita acréscimos agora. Mensagem adicionada à fila.",
+  "chatStopFailedQueued": "Não foi possível parar a tarefa atual. Mensagem adicionada à fila.",
+  "chatQueueNextDescription": "Envia a mensagem quando a resposta atual terminar",
+  "chatQueueSteerDescription": "Adiciona a mensagem à tarefa em andamento ou a coloca na fila se o agente não aceitar",
+  "chatStopAndSendDescription": "Interrompe a tarefa atual e envia a mensagem",
+  "chatBusySendSetDefault": "Definir como padrão",
+  "settingsBusySendTitle": "Enquanto o agente trabalha",
+  "settingsBusySendFollowDefault": "Usar o padrão",
+  "chatSteeringWaiting": "Aguardando para ser adicionada"
 }

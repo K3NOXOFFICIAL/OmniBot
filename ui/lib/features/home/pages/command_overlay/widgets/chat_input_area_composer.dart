@@ -354,13 +354,16 @@ mixin _ChatInputAreaComposerMixin on _ChatInputAreaStateBase {
   }
 
   Widget _buildLargeSendOrStopButton() {
+    final queues = _queuesOnSend;
     final action = _composerStateMachine.value.primaryAction(
-      isProcessing: widget.isProcessing,
+      isProcessing: widget.isProcessing && !queues,
       hasAttachments: widget.attachments.isNotEmpty,
       hasExternalPayload: widget.hasExternalSendPayload,
       hasTextOverride: widget.controller.text.trim().isNotEmpty,
     );
-    final canTap = action != ChatComposerPrimaryAction.disabled;
+    final canTap =
+        action != ChatComposerPrimaryAction.disabled &&
+        !(queues && widget.isSubmittingActiveInput);
     final icon = widget.minimalComposer
         ? DecoratedBox(
             decoration: BoxDecoration(
@@ -389,49 +392,55 @@ mixin _ChatInputAreaComposerMixin on _ChatInputAreaStateBase {
           : _buttonAnimationDuration,
       curve: _buttonAnimationCurve,
       opacity: canTap ? 1 : 0.38,
-      child: IconButton(
-        key: const ValueKey('chat-input-send-or-stop-button'),
-        tooltip: action == ChatComposerPrimaryAction.cancel
-            ? (Localizations.localeOf(context).languageCode == 'en'
-                  ? 'Stop'
-                  : '停止')
-            : (Localizations.localeOf(context).languageCode == 'en'
-                  ? 'Send'
-                  : '发送'),
-        padding: EdgeInsets.zero,
-        iconSize: 20,
-        icon: AnimatedSwitcher(
-          duration: widget.minimalComposer
-              ? _compactAnimationDuration
-              : _buttonAnimationDuration,
-          switchInCurve: _buttonAnimationCurve,
-          switchOutCurve: _buttonAnimationCurve,
-          transitionBuilder: (child, animation) {
-            return FadeTransition(
-              opacity: animation,
-              child: ScaleTransition(scale: animation, child: child),
-            );
-          },
-          child: SizedBox(
-            key: ValueKey<ChatComposerPrimaryAction>(action),
-            child: icon,
+      child: _withBusySendMenu(
+        enabled: queues && canTap,
+        child: IconButton(
+          key: const ValueKey('chat-input-send-or-stop-button'),
+          tooltip: action == ChatComposerPrimaryAction.cancel
+              ? (Localizations.localeOf(context).languageCode == 'en'
+                    ? 'Stop'
+                    : '停止')
+              : queues
+              ? widget.busySend?.selected.label(context.l10n) ??
+                    context.l10n.chatQueueNext
+              : (Localizations.localeOf(context).languageCode == 'en'
+                    ? 'Send'
+                    : '发送'),
+          padding: EdgeInsets.zero,
+          iconSize: 20,
+          icon: AnimatedSwitcher(
+            duration: widget.minimalComposer
+                ? _compactAnimationDuration
+                : _buttonAnimationDuration,
+            switchInCurve: _buttonAnimationCurve,
+            switchOutCurve: _buttonAnimationCurve,
+            transitionBuilder: (child, animation) {
+              return FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(scale: animation, child: child),
+              );
+            },
+            child: SizedBox(
+              key: ValueKey<ChatComposerPrimaryAction>(action),
+              child: icon,
+            ),
           ),
+          onPressed: !canTap
+              ? null
+              : () {
+                  switch (action) {
+                    case ChatComposerPrimaryAction.cancel:
+                      widget.onCancelTask();
+                      break;
+                    case ChatComposerPrimaryAction.send:
+                      (queues ? _sendWhileProcessing : widget.onSendMessage)();
+                      break;
+                    case ChatComposerPrimaryAction.addAttachment:
+                    case ChatComposerPrimaryAction.disabled:
+                      break;
+                  }
+                },
         ),
-        onPressed: !canTap
-            ? null
-            : () {
-                switch (action) {
-                  case ChatComposerPrimaryAction.cancel:
-                    widget.onCancelTask();
-                    break;
-                  case ChatComposerPrimaryAction.send:
-                    widget.onSendMessage();
-                    break;
-                  case ChatComposerPrimaryAction.addAttachment:
-                  case ChatComposerPrimaryAction.disabled:
-                    break;
-                }
-              },
       ),
     );
   }

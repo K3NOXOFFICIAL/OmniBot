@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:ui/l10n/l10n.dart';
 import 'package:ui/utils/picked_attachment_metadata.dart';
 import 'package:flutter/material.dart';
 import 'package:ui/widgets/omni_menu.dart';
@@ -63,6 +64,7 @@ import 'package:ui/services/voice_playback_coordinator.dart';
 import 'package:ui/services/shared_open_draft_service.dart';
 import 'package:ui/theme/theme_context.dart';
 import 'package:ui/services/special_permission.dart';
+import 'package:ui/services/chat_send_behavior.dart';
 import 'package:ui/services/storage_service.dart';
 import 'package:ui/utils/ui.dart';
 import 'package:ui/l10n/legacy_text_localizer.dart';
@@ -303,6 +305,20 @@ abstract class _ChatPageStateBase extends State<ChatPage>
   String? _normalAcpTurnId;
   Future<Map<String, dynamic>>? _configurationSessionCreation;
   int? _configurationSessionCreationTarget;
+  bool _isSubmittingActiveComposer = false;
+
+  Future<void> _saveBusySendDefault(ChatBusySendBehavior behavior) async {
+    final saved = await ChatSendBehaviorSettings.setDefaultFor(
+      _activeAcpAgentId,
+      behavior,
+    );
+    if (!mounted) return;
+    if (!saved) {
+      showToast(context.l10n.settingsSaveFailed, type: ToastType.error);
+    }
+    setState(() {});
+  }
+
   final Map<ChatPageMode, ({String sessionId, String agentId})>
   _unboundConfigurationSessions = {};
   String? _activeAgentModelId;
@@ -641,7 +657,9 @@ abstract class _ChatPageStateBase extends State<ChatPage>
       runtime.isExecutingTask ? '1' : '0',
       runtime.chatIslandDisplayLayer.wireName,
       runtime.lastAgentToolType ?? '',
-      runtime.pendingPrompts.map((prompt) => prompt.id).join(','),
+      runtime.pendingPrompts
+          .map((prompt) => '${prompt.id}:${prompt.text.hashCode}')
+          .join(','),
       runtime.promptQueuePaused ? 'paused' : '',
       runtime.isSteeringInputPending ? 'steering' : '',
       runtime.unconfirmedSteeringId ?? '',
