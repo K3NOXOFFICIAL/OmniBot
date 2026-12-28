@@ -387,6 +387,12 @@ class _SettingsPageState extends State<SettingsPage> with FlClashPageLoadMixin {
             route: '/home/storage_usage',
           ),
           _SettingItem(
+            icon: LucideIcons.archiveRestore,
+            title: context.l10n.backupTitle,
+            subtitle: context.l10n.backupSubtitle,
+            route: '/home/backup',
+          ),
+          _SettingItem(
             icon: LucideIcons.info,
             title: context.l10n.settingsAboutTitle,
             route: '/my/about',

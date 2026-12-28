@@ -147,6 +147,20 @@ object WebToolsConfigStore {
         customFetchApiKey = AppSecretStore.read(SECRET_CUSTOM_FETCH_API_KEY).orEmpty(),
     )
 
+    /** Like [getCredentials], but fails when a stored key cannot be read. */
+    @Synchronized
+    fun getCredentialsOrThrow(): WebToolsCredentials {
+        fun read(key: String): String = AppSecretStore.readWithStatus(key).run {
+            check(succeeded) { "Secure credential storage is unavailable" }
+            value.orEmpty()
+        }
+        return WebToolsCredentials(
+            deepSeekApiKey = read(SECRET_DEEPSEEK_API_KEY),
+            customSearchApiKey = read(SECRET_CUSTOM_SEARCH_API_KEY),
+            customFetchApiKey = read(SECRET_CUSTOM_FETCH_API_KEY),
+        )
+    }
+
     fun deepSeekProviderCredentials(): DeepSeekProviderLink? = runCatching {
         val profiles = ModelProviderConfigStore.listProfiles()
         val official = profiles.firstOrNull {

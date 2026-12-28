@@ -89,6 +89,16 @@ object RemoteMcpConfigStore {
         return updated
     }
 
+    /** Replaces all servers and fails unless the new list was stored. */
+    fun replaceServers(servers: List<RemoteMcpServerConfig>) {
+        ensureMigrated()
+        val kv = checkNotNull(mmkv) { "MCP server storage is unavailable" }
+        val encoded = gson.toJson(servers.map(::normalize))
+        check(kv.encode(GLOBAL_KEY, encoded) && kv.decodeString(GLOBAL_KEY) == encoded) {
+            "Failed to store MCP servers"
+        }
+    }
+
     private fun normalize(config: RemoteMcpServerConfig): RemoteMcpServerConfig {
         return config.copy(
             id = config.id.ifBlank { java.util.UUID.randomUUID().toString() },
