@@ -965,6 +965,47 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelProviderInvalidBaseUrl => '请输入有效的 http(s) Base URL';
 
   @override
+  String get modelProviderAdvancedSummary => '完整请求地址、自定义请求头、请求选项';
+
+  @override
+  String get modelProviderRequestOptions => '请求选项';
+
+  @override
+  String get modelProviderRequestOptionDefault => '留空则使用默认值';
+
+  @override
+  String get modelProviderRequestOptionsFixHint => '请展开“高级设置”修正后再保存。';
+
+  @override
+  String get modelProviderExtraBodyLabel => '额外请求字段（JSON）';
+
+  @override
+  String get modelProviderExtraBodyHelper => '会添加到发往该服务商的每个请求中，并加密存储。';
+
+  @override
+  String get modelProviderExtraBodyUnreadable => '无法读取已保存的字段，留空则保持不变。';
+
+  @override
+  String get modelProviderExtraBodyInvalid => '额外字段必须是有效的 JSON 对象';
+
+  @override
+  String modelProviderExtraBodyReserved(Object keys) {
+    return '不能在此设置以下字段：$keys';
+  }
+
+  @override
+  String get modelProviderTimeoutLabel => '超时时间（秒）';
+
+  @override
+  String get modelProviderTimeoutInvalid => '超时时间必须是 1 到 3600 之间的整数';
+
+  @override
+  String get modelProviderMaxRetriesLabel => '最大重试次数';
+
+  @override
+  String get modelProviderMaxRetriesInvalid => '最大重试次数必须是 0 到 5 之间的整数';
+
+  @override
   String modelProviderFetchedModels(Object count) {
     return '已获取 $count 个模型';
   }

@@ -48,6 +48,20 @@ class ModelProviderSecretValuesTest {
     }
 
     @Test
+    fun changedExtraBodyIsWrittenAndClearedInTheEncryptedStore() {
+        val preferences = RecordingSecretPreferences(mapOf(API_KEY to "key"))
+        fun writeExtraBody(value: String?) = writeProviderSecretValuesIfChanged(
+            preferences.preferences, API_KEY, HEADERS, "key", null, "extra_body", value,
+        )
+
+        assertTrue(writeExtraBody("{\"a\":1}"))
+        assertEquals("{\"a\":1}", preferences.values["extra_body"])
+        assertFalse(writeExtraBody("{\"a\":1}"))
+        assertTrue(writeExtraBody(null))
+        assertFalse(preferences.values.containsKey("extra_body"))
+    }
+
+    @Test
     fun emptyTargetRemovesPresentEmptyAndNullValues() {
         val preferences = RecordingSecretPreferences(mapOf(API_KEY to "", HEADERS to null))
 

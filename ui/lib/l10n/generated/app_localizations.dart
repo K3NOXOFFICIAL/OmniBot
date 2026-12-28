@@ -1908,6 +1908,84 @@ abstract class AppLocalizations {
   /// **'请输入有效的 http(s) Base URL'**
   String get modelProviderInvalidBaseUrl;
 
+  /// No description provided for @modelProviderAdvancedSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'完整请求地址、自定义请求头、请求选项'**
+  String get modelProviderAdvancedSummary;
+
+  /// No description provided for @modelProviderRequestOptions.
+  ///
+  /// In zh, this message translates to:
+  /// **'请求选项'**
+  String get modelProviderRequestOptions;
+
+  /// No description provided for @modelProviderRequestOptionDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空则使用默认值'**
+  String get modelProviderRequestOptionDefault;
+
+  /// No description provided for @modelProviderRequestOptionsFixHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请展开“高级设置”修正后再保存。'**
+  String get modelProviderRequestOptionsFixHint;
+
+  /// No description provided for @modelProviderExtraBodyLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'额外请求字段（JSON）'**
+  String get modelProviderExtraBodyLabel;
+
+  /// No description provided for @modelProviderExtraBodyHelper.
+  ///
+  /// In zh, this message translates to:
+  /// **'会添加到发往该服务商的每个请求中，并加密存储。'**
+  String get modelProviderExtraBodyHelper;
+
+  /// No description provided for @modelProviderExtraBodyUnreadable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取已保存的字段，留空则保持不变。'**
+  String get modelProviderExtraBodyUnreadable;
+
+  /// No description provided for @modelProviderExtraBodyInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'额外字段必须是有效的 JSON 对象'**
+  String get modelProviderExtraBodyInvalid;
+
+  /// No description provided for @modelProviderExtraBodyReserved.
+  ///
+  /// In zh, this message translates to:
+  /// **'不能在此设置以下字段：{keys}'**
+  String modelProviderExtraBodyReserved(Object keys);
+
+  /// No description provided for @modelProviderTimeoutLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'超时时间（秒）'**
+  String get modelProviderTimeoutLabel;
+
+  /// No description provided for @modelProviderTimeoutInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'超时时间必须是 1 到 3600 之间的整数'**
+  String get modelProviderTimeoutInvalid;
+
+  /// No description provided for @modelProviderMaxRetriesLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'最大重试次数'**
+  String get modelProviderMaxRetriesLabel;
+
+  /// No description provided for @modelProviderMaxRetriesInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'最大重试次数必须是 0 到 5 之间的整数'**
+  String get modelProviderMaxRetriesInvalid;
+
   /// No description provided for @modelProviderFetchedModels.
   ///
   /// In zh, this message translates to:

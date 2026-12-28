@@ -133,6 +133,12 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
   int _nextCustomHeaderEntryId = 0;
   String? _customHeadersErrorText;
 
+  late final RequestOptionsDraft _requestOptions = RequestOptionsDraft(
+    widget.isNew || widget.initialProfile == null
+        ? const ModelProviderRequestOptions()
+        : widget.initialProfile!.requestOptions,
+  );
+
   bool get _canUpdateUi => mounted && !_isDisposing;
   bool get _isEnglish =>
       _canUpdateUi
@@ -152,7 +158,8 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
       _customHeaderEntries.any(
         (entry) =>
             entry.nameFocusNode.hasFocus || entry.valueFocusNode.hasFocus,
-      );
+      ) ||
+      _requestOptions.focusNodes.any((node) => node.hasFocus);
 
   ProviderPresetOption get _selectedPreset => resolvePresetForValues(
     sourceType: _selectedSourceType,
@@ -187,6 +194,9 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
     _nameFocusNode.addListener(_onProfileFieldFocusChanged);
     _baseUrlFocusNode.addListener(_onProfileFieldFocusChanged);
     _apiKeyFocusNode.addListener(_onProfileFieldFocusChanged);
+    for (final node in _requestOptions.focusNodes) {
+      node.addListener(_onProfileFieldFocusChanged);
+    }
   }
 
   @override
@@ -340,6 +350,7 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
     for (final entry in _customHeaderEntries) {
       entry.dispose();
     }
+    _requestOptions.dispose();
     super.dispose();
   }
 
@@ -419,6 +430,28 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
     _scheduleAutoSave();
   }
 
+  // The section is hidden for ChatGPT, so its draft must not affect saves there.
+  Map<String, Object?> get _requestOptionChanges =>
+      _isChatGptProvider ? const <String, Object?>{} : _requestOptions.changes;
+
+  bool get _requestOptionsInvalid =>
+      !_isChatGptProvider && !_requestOptions.isValid;
+
+  void _onRequestOptionsChanged() {
+    _draftMutationRevision++;
+    setState(() {
+      if (_saveState != ProviderSaveState.saving) {
+        _saveState = ProviderSaveState.dirty;
+        _saveErrorDiagnosis = null;
+      }
+    });
+    if (_hasAnyProfileFieldFocus) {
+      _autoSaveTimer?.cancel();
+      return;
+    }
+    _scheduleAutoSave();
+  }
+
   void _scheduleAutoSave() {
     _autoSaveTimer?.cancel();
     if (_isSelectingPreset || !_shouldAutoSaveDraft) {
@@ -449,6 +482,7 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
         nextBaseUrl != currentBaseUrl ||
         _apiKeyDirty ||
         hasCustomHeaderChanges ||
+        _requestOptionChanges.isNotEmpty ||
         _selectedSourceType != current.sourceType ||
         _selectedProtocolType != current.protocolType ||
         _selectedWireApi != current.wireApi;
@@ -584,7 +618,11 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
       hasApiKey: hasKey,
       hasCustomHeaders: hasHeaders,
       chatGptReady: _profile?.ready ?? false,
-      customHeadersError: _customHeadersErrorText,
+      customHeadersError:
+          _customHeadersErrorText ??
+          (_canUpdateUi && _requestOptionsInvalid
+              ? _requestOptions.firstError(context.l10n)
+              : null),
       english: _isEnglish,
     );
   }
@@ -685,6 +723,27 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
         return false;
       }
 
+      if (_requestOptionsInvalid) {
+        if (_canUpdateUi) {
+          final message = _requestOptions.firstError(context.l10n)!;
+          setState(() {
+            _saveState = ProviderSaveState.failed;
+            _saveErrorDiagnosis = ProviderErrorDiagnosis(
+              category: ProviderErrorCategory.general,
+              categoryLabel: context.l10n.modelProviderRequestOptions,
+              summary: message,
+              hint: context.l10n.modelProviderRequestOptionsFixHint,
+            );
+            _advancedExpanded = true;
+          });
+          if (!silentToast) {
+            showToast(message, type: ToastType.error);
+          }
+        }
+        return false;
+      }
+
+      final optionChanges = _requestOptionChanges;
       final nextApiKey = _apiKeyController.text.trim();
       final nextCustomHeaders =
           _validatedCustomHeadersDraft() ?? _savedCustomHeaders;
@@ -703,6 +762,7 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
           nextBaseUrl == currentBaseUrl &&
           !_apiKeyDirty &&
           !replaceHeaders &&
+          optionChanges.isEmpty &&
           _selectedSourceType == current.sourceType &&
           _selectedProtocolType == current.protocolType &&
           _selectedWireApi == current.wireApi) {
@@ -741,9 +801,11 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
           sourceType: _selectedSourceType,
           protocolType: _selectedProtocolType,
           wireApi: _selectedWireApi,
+          requestOptions: optionChanges,
         );
         _profile = saved;
         _isNew = false;
+        _requestOptions.markSaved(optionChanges);
         if (replaceHeaders) _savedCustomHeaders = nextCustomHeaders;
         if (_canUpdateUi) {
           _apiKeyDirty =
@@ -887,6 +949,7 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
     final nextCustomHeaders = !isChatGptSelection && _customHeadersDirty
         ? _validatedCustomHeadersDraft()
         : null;
+    final optionChanges = _requestOptionChanges;
     try {
       final saved = await ModelProviderConfigService.saveProfile(
         id: targetId,
@@ -903,8 +966,10 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
         sourceType: selected.sourceType,
         protocolType: nextProtocolType,
         wireApi: nextWireApi,
+        requestOptions: optionChanges,
       );
       if (!mounted) return;
+      _requestOptions.markSaved(optionChanges);
       setState(() {
         _profile = saved;
         _isNew = false;
@@ -920,6 +985,7 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
       if (isChatGptSelection) {
         _syncController(_apiKeyController, '');
         _replaceCustomHeaderEntries(const {});
+        _requestOptions.discardExtraBody();
         setState(() {
           _remoteModels = const [];
           _modelFetchErrorDiagnosis = null;
@@ -977,6 +1043,7 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
       return;
     }
 
+    final optionChanges = _requestOptionChanges;
     try {
       final saved = await ModelProviderConfigService.saveProfile(
         id: current?.id ?? widget.reusePlaceholderProfileId,
@@ -994,8 +1061,10 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
         sourceType: BuiltinOfficialProviderCatalog.customKey,
         protocolType: nextProtocolType,
         wireApi: nextWireApi,
+        requestOptions: optionChanges,
       );
       if (!mounted) return;
+      _requestOptions.markSaved(optionChanges);
       setState(() {
         _profile = saved;
         _isNew = false;
@@ -1925,6 +1994,8 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
                       customHeadersErrorText: _customHeadersErrorText,
                       onAddCustomHeader: _addCustomHeaderEntry,
                       onRemoveCustomHeader: _removeCustomHeaderEntry,
+                      requestOptions: _requestOptions,
+                      onRequestOptionsChanged: _onRequestOptionsChanged,
                       onSelectPreset: (val) => unawaited(_selectPreset(val)),
                       onOpenPresetMenu: _openPresetMenu,
                       onOpenWireProtocolMenu: _openWireProtocolMenu,
@@ -2109,6 +2180,11 @@ Future<bool> showDeleteProviderDialog({
         sourceType: BuiltinOfficialProviderCatalog.customKey,
         protocolType: 'openai_compatible',
         wireApi: 'chat_completions',
+        requestOptions: const {
+          'extraBody': null,
+          'timeoutSeconds': null,
+          'maxRetries': null,
+        },
       );
     } else {
       await ModelProviderConfigService.deleteProfile(profile.id);

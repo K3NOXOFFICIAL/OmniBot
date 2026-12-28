@@ -36,6 +36,7 @@ import cn.com.omnimind.baselib.llm.PlatformAiProvisioner
 import cn.com.omnimind.baselib.llm.ProviderModelOption
 import cn.com.omnimind.baselib.llm.ProviderModelCapabilities
 import cn.com.omnimind.baselib.llm.ProviderCustomHeaderUtils
+import cn.com.omnimind.baselib.llm.ProviderRequestOptions
 import cn.com.omnimind.baselib.llm.ReasoningEffort
 import cn.com.omnimind.baselib.llm.SceneModelBindingStore
 import cn.com.omnimind.baselib.llm.SceneModelBindingEntry
@@ -101,6 +102,8 @@ object HttpController {
         val protocolType: String = "openai_compatible",
         val wireApi: String = OpenAiWireApi.CHAT_COMPLETIONS,
         val providerCapabilities: ProviderRequestCapabilities = ProviderRequestCapabilities(),
+        /** Provider retry budget; null keeps the client default. */
+        val maxRetries: Int? = null,
     )
 
     private data class ResolvedSceneRequest(
@@ -123,6 +126,7 @@ object HttpController {
         val protocolType: String = "openai_compatible",
         val wireApi: String = OpenAiWireApi.CHAT_COMPLETIONS,
         val oauthProfileId: String? = null,
+        val requestOptions: ProviderRequestOptions = ProviderRequestOptions(),
     )
 
     private data class AiRequestLogSeed(
@@ -228,6 +232,7 @@ object HttpController {
         explicitProtocolType: String? = null,
         explicitWireApi: String? = null,
         explicitProviderProfileId: String? = null,
+        optionsProfileId: String? = null,
     ): ChatCompletionRouteInfo {
         return resolveSceneRequest(
             modelOrScene = modelOrScene,
@@ -238,6 +243,7 @@ object HttpController {
             explicitProtocolType = explicitProtocolType,
             explicitWireApi = explicitWireApi,
             explicitProviderProfileId = explicitProviderProfileId,
+            optionsProfileId = optionsProfileId,
         ).toRouteInfo()
     }
 
@@ -713,6 +719,7 @@ object HttpController {
             protocolType = protocolType,
             wireApi = wireApi,
             providerCapabilities = providerCapabilities,
+            maxRetries = requestOptions.maxRetries,
         )
     }
 
@@ -933,6 +940,7 @@ object HttpController {
         explicitProtocolType: String? = null,
         explicitWireApi: String? = null,
         explicitProviderProfileId: String? = null,
+        optionsProfileId: String? = null,
         @Suppress("UNUSED_PARAMETER") defaultTransport: ModelSceneRegistry.SceneTransport = ModelSceneRegistry.SceneTransport.OPENAI_COMPATIBLE
     ): ResolvedSceneRequest {
         val requestedModel = modelOrScene.trim()
@@ -1110,6 +1118,19 @@ object HttpController {
             ),
         )
 
+        // Options belong to the BYOK profile and never tune the platform gateway.
+        val requestOptions = when {
+            AiRequestTransportPolicy.isPlatformRoute(transportRoute.routeTag) -> null
+            optionsProfileId.isNullOrBlank() -> selectedProfile?.requestOptions
+            else -> try {
+                ModelProviderConfigStore.getProfile(optionsProfileId)?.requestOptions
+            } catch (e: Exception) {
+                // An explicit route is complete without the store; tuning must not break it.
+                OmniLog.w(TAG, "provider request options unavailable type=${e.javaClass.simpleName}")
+                null
+            }
+        } ?: ProviderRequestOptions()
+
         return ResolvedSceneRequest(
             requestedModel = requestedModel,
             resolvedModel = when {
@@ -1134,6 +1155,9 @@ object HttpController {
             protocolType = transportRoute.protocolType,
             wireApi = transportRoute.wireApi,
             oauthProfileId = oauthProfile?.id,
+            requestOptions = if (oauthProfile != null ||
+                transportRoute.protocolType == ProviderProtocol.GEMINI
+            ) requestOptions.copy(extraBody = null) else requestOptions,
         )
     }
 
@@ -1279,7 +1303,7 @@ object HttpController {
         val source = GeminiProvider.replaySource(resolved.providerProfileId, resolved.apiBase.orEmpty())
         val payload = GeminiInteractionsRequest.build(request.copy(model = resolved.resolvedModel, stream = false), source)
         val wireRequest = buildGeminiRequest(resolved.apiBase.orEmpty(), resolved.apiKey, resolved.customHeaders, payload).build()
-        sceneCompletionClient.newCall(wireRequest).execute().use { response ->
+        resolved.requestOptions.applyTimeout(sceneCompletionClient).newCall(wireRequest).execute().use { response ->
             if (!response.isSuccessful) return@withContext buildFailureSceneResponse(
                 response.code.toString(), extractAvailabilityMessage(response.body?.string()), resolved.responseParser, resolved.routeTag
             )
@@ -1367,8 +1391,9 @@ object HttpController {
      * - tool role → user 消息，content[].type = "tool_result"
      * - tools[].function.parameters → tools[].input_schema
      * - cache_control 字段原样保留，并默认开启 Anthropic 自动缓存
+     * - 推理强度 → thinking / output_config（见 AnthropicThinking，仅官方域名）
      */
-    fun convertToAnthropicRequestJson(request: ChatCompletionRequest): String {
+    fun convertToAnthropicRequestJson(request: ChatCompletionRequest, apiBase: String? = null): String {
         val obj = JSONObject()
         obj.put("model", request.model)
         obj.put("max_tokens", request.maxTokens ?: request.maxCompletionTokens ?: 4096)
@@ -1512,7 +1537,8 @@ object HttpController {
         }
 
         val requestJson = obj.toString() ?: "{}"
-        return applyAnthropicAutomaticCacheControl(requestJson)
+        val payload = completionJson.parseToJsonElement(requestJson) as KxJsonObject
+        return applyAnthropicAutomaticCacheControl(AnthropicThinking.apply(payload, request, apiBase).toString())
     }
 
     /**
@@ -2807,13 +2833,15 @@ object HttpController {
         val base = normalizeApiBase(resolved.apiBase ?: "")
             ?: throw IllegalArgumentException("Invalid apiBase for Anthropic")
         val url = buildAnthropicMessagesUrl(base)
-        val requestBody = requestJson.toRequestBody("application/json".toMediaType())
+        // requestJson stays free of the extra body because it is also logged.
+        val wireJson = resolved.requestOptions.mergeInto(requestJson, anthropic = true)
+        val requestBody = wireJson.toRequestBody("application/json".toMediaType())
             .asSingleAttemptInferenceBody()
         val request = buildAnthropicRequestBuilder(
             url = url,
             requestBody = requestBody,
             apiKey = resolved.apiKey,
-            hasCacheControl = hasCacheControl(requestJson),
+            hasCacheControl = hasCacheControl(wireJson),
             customHeaders = resolved.customHeaders
         )
             .addHeader("Accept", "text/event-stream")
@@ -2821,7 +2849,9 @@ object HttpController {
         logRequestHeaders("[anthropic stream model=${resolved.resolvedModel}]", request.headers.toMultimap().mapValues {
             it.value.joinToString(",")
         })
-        EventSources.createFactory(openAIStreamClient(forceHttp1)).newEventSource(
+        EventSources.createFactory(
+            resolved.requestOptions.applyTimeout(openAIStreamClient(forceHttp1))
+        ).newEventSource(
             request,
             createLoggingEventListener(
                 "[anthropic stream model=${resolved.resolvedModel}]",
@@ -3674,9 +3704,10 @@ object HttpController {
                 bindingProfileMissing = false,
                 overrideApplied = false,
                 overrideModel = null,
-                protocolType = "anthropic"
+                protocolType = "anthropic",
+                requestOptions = resolved.requestOptions,
             )
-            val anthropicJson = convertToAnthropicRequestJson(chatRequest.copy(stream = true))
+            val anthropicJson = convertToAnthropicRequestJson(chatRequest.copy(stream = true), resolved.apiBase)
             return@withContext postAnthropicStreamRequest(
                 resolved,
                 anthropicJson,
@@ -3705,7 +3736,9 @@ object HttpController {
                 apiBase = base
             )
         }
-        val requestBody = requestJson.toRequestBody("application/json".toMediaType())
+        // requestJson stays free of the extra body because it is also logged.
+        val requestBody = resolved.requestOptions.mergeInto(requestJson)
+            .toRequestBody("application/json".toMediaType())
             .asSingleAttemptInferenceBody()
         val url = buildOpenAIInferenceUrl(base, normalizedWireApi)
         val request = buildOpenAIRequestBuilder(
@@ -3724,7 +3757,7 @@ object HttpController {
         } else {
             event
         }
-        EventSources.createFactory(openAIStreamClient()).newEventSource(
+        EventSources.createFactory(resolved.requestOptions.applyTimeout(openAIStreamClient())).newEventSource(
             request,
             createLoggingEventListener(
                 "[openai_compatible stream model=${chatRequest.model} route=${routeTag.orEmpty()}]",
@@ -3774,7 +3807,9 @@ object HttpController {
                 requestJson = ChatCompletionProtocolMetadata.withoutReplayData(payload).toString(),
                 conversationId = conversationIdFromPromptCacheKey(request.promptCacheKey),
             )
-            return@withContext EventSources.createFactory(openAIStreamClient(forceHttp1)).newEventSource(
+            return@withContext EventSources.createFactory(
+                resolved.requestOptions.applyTimeout(openAIStreamClient(forceHttp1))
+            ).newEventSource(
                 wireRequest, GeminiInteractionsStream.listener(source, createLoggingEventListener("gemini/interactions", event, seed))
             )
         }
@@ -3786,7 +3821,7 @@ object HttpController {
             }.getOrElse {
                 return@withContext buildDummyFailureEventSource(event, "Failed to parse request for Anthropic conversion")
             }
-            val anthropicJson = convertToAnthropicRequestJson(parsedRequest)
+            val anthropicJson = convertToAnthropicRequestJson(parsedRequest, resolved.apiBase)
             return@withContext postAnthropicStreamRequest(
                 resolved,
                 anthropicJson,
@@ -3819,7 +3854,9 @@ object HttpController {
                 apiBase = base
             )
         }
-        val httpBody = completionJson.toStreamingRequestBody(preparedRequest)
+        // preparedRequest stays free of the extra body because it is also logged.
+        val httpBody = completionJson
+            .toStreamingRequestBody(resolved.requestOptions.mergeInto(preparedRequest))
             .asSingleAttemptInferenceBody()
         val url = buildOpenAIInferenceUrl(base, normalizedWireApi)
         val request = if (resolved.oauthProfileId != null) {
@@ -3848,7 +3885,7 @@ object HttpController {
         val client = if (resolved.oauthProfileId != null) {
             if (forceHttp1) chatGptHttp1StreamingClient else chatGptStreamingClient
         } else openAIStreamClient(forceHttp1)
-        EventSources.createFactory(client).newEventSource(
+        EventSources.createFactory(resolved.requestOptions.applyTimeout(client)).newEventSource(
             request,
             createLoggingEventListener(
                 "[openai_compatible $wireApiLabel model=${resolved.resolvedModel}]",
@@ -3950,6 +3987,7 @@ object HttpController {
         promptCacheKey: String? = null,
         maxCompletionTokens: Int? = null,
         explicitProviderProfileId: String? = null,
+        optionsProfileId: String? = null,
     ): EventSource {
         val resolved = resolveSceneRequest(
             modelOrScene = model,
@@ -3960,6 +3998,7 @@ object HttpController {
             explicitProtocolType = explicitProtocolType,
             explicitWireApi = explicitWireApi,
             explicitProviderProfileId = explicitProviderProfileId,
+            optionsProfileId = optionsProfileId,
         )
         logSceneProfile(resolved)
         return postOpenAIStreamRequestAsFlow(
@@ -3996,6 +4035,7 @@ object HttpController {
         explicitWireApi: String? = null,
         forceHttp1: Boolean = false,
         explicitProviderProfileId: String? = null,
+        optionsProfileId: String? = null,
     ): EventSource {
         val resolved = resolveSceneRequest(
             modelOrScene = model,
@@ -4006,6 +4046,7 @@ object HttpController {
             explicitProtocolType = explicitProtocolType,
             explicitWireApi = explicitWireApi,
             explicitProviderProfileId = explicitProviderProfileId,
+            optionsProfileId = optionsProfileId,
         )
         logSceneProfile(resolved)
         return postOpenAIChatCompletionsStreamRequest(
@@ -4028,6 +4069,7 @@ object HttpController {
         explicitWireApi: String? = null,
         forceHttp1: Boolean = false,
         explicitProviderProfileId: String? = null,
+        optionsProfileId: String? = null,
     ): EventSource {
         val resolved = resolveSceneRequest(
             modelOrScene = model,
@@ -4038,6 +4080,7 @@ object HttpController {
             explicitProtocolType = explicitProtocolType,
             explicitWireApi = explicitWireApi,
             explicitProviderProfileId = explicitProviderProfileId,
+            optionsProfileId = optionsProfileId,
         )
         logSceneProfile(resolved)
         return postOpenAIChatCompletionsStreamRequest(
@@ -4130,6 +4173,7 @@ object HttpController {
         payload: KxJsonObject,
         parser: ModelSceneRegistry.ResponseParser,
         routeTag: String?,
+        requestOptions: ProviderRequestOptions = ProviderRequestOptions(),
     ): SceneChatCompletionResponse {
         val request = chatGptRequest(profileId, payload)
         val result = CompletableDeferred<SceneChatCompletionResponse>()
@@ -4175,7 +4219,7 @@ object HttpController {
             override fun onFailure(eventSource: EventSource, t: Throwable?, response: okhttp3.Response?) =
                 adapter.onFailure(eventSource, t, response)
         }
-        val source = EventSources.createFactory(chatGptStreamingClient).newEventSource(
+        val source = EventSources.createFactory(requestOptions.applyTimeout(chatGptStreamingClient)).newEventSource(
             request,
             createLoggingEventListener(
                 "[chatgpt responses model=${payload.text("model")}]",
@@ -4211,6 +4255,7 @@ object HttpController {
             )
             return@withContext awaitChatGptCompletion(
                 resolved.oauthProfileId, payload, resolved.responseParser, resolved.routeTag,
+                resolved.requestOptions,
             )
         }
         val base = normalizeApiBase(resolved.apiBase ?: "")
@@ -4236,18 +4281,19 @@ object HttpController {
             OmniLog.d(TAG, "Model: ${resolved.resolvedModel}, hasApiKey=${!resolved.apiKey.isNullOrBlank()}")
             OmniLog.d(TAG, "Request Body: ${anthropicJson.take(2000)}")
             OmniLog.d(TAG, "==============================")
-            val requestBody = anthropicJson.toRequestBody("application/json".toMediaType())
+            val wireJson = resolved.requestOptions.mergeInto(anthropicJson, anthropic = true)
+            val requestBody = wireJson.toRequestBody("application/json".toMediaType())
             val requestCall = buildAnthropicRequestBuilder(
                 url = anthropicUrl,
                 requestBody = requestBody,
                 apiKey = resolved.apiKey,
-                hasCacheControl = hasCacheControl(anthropicJson),
+                hasCacheControl = hasCacheControl(wireJson),
                 customHeaders = resolved.customHeaders
             ).build()
             logRequestHeaders("[anthropic model=${resolved.resolvedModel}]", requestCall.headers.toMultimap().mapValues {
                 it.value.joinToString(",")
             })
-            val response = sceneCompletionClient.newCall(requestCall).execute()
+            val response = resolved.requestOptions.applyTimeout(sceneCompletionClient).newCall(requestCall).execute()
             val responseBody = response.body?.string()
             OmniLog.d(TAG, "Anthropic Response Status: ${response.code}")
             logResponseBody("[anthropic model=${resolved.resolvedModel}]", responseBody)
@@ -4323,7 +4369,8 @@ object HttpController {
             OmniLog.d(TAG, "Request Body: ${requestJson.take(2000)}")
             OmniLog.d(TAG, "============================")
 
-            val requestBody = requestJson.toRequestBody("application/json".toMediaType())
+            val requestBody = resolved.requestOptions.mergeInto(requestJson)
+                .toRequestBody("application/json".toMediaType())
             val requestCall = buildOpenAIRequestBuilder(
                 url = url,
                 requestBody = requestBody,
@@ -4334,7 +4381,7 @@ object HttpController {
                 it.value.joinToString(",")
             })
 
-            val response = sceneCompletionClient.newCall(requestCall).execute()
+            val response = resolved.requestOptions.applyTimeout(sceneCompletionClient).newCall(requestCall).execute()
             val responseBody = response.body?.string()
             OmniLog.d(TAG, "Response Status: ${response.code}")
             logResponseBody("[openai_compatible model=${variant.request.model}]", responseBody)

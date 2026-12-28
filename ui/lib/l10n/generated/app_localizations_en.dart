@@ -1022,6 +1022,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelProviderInvalidBaseUrl => 'Enter a valid http(s) Base URL';
 
   @override
+  String get modelProviderAdvancedSummary =>
+      'Request endpoint, custom headers & request options';
+
+  @override
+  String get modelProviderRequestOptions => 'Request options';
+
+  @override
+  String get modelProviderRequestOptionDefault => 'Leave blank for the default';
+
+  @override
+  String get modelProviderRequestOptionsFixHint =>
+      'Open Advanced Settings, correct the value, then save.';
+
+  @override
+  String get modelProviderExtraBodyLabel => 'Extra request fields (JSON)';
+
+  @override
+  String get modelProviderExtraBodyHelper =>
+      'Added to every request to this provider. Stored encrypted.';
+
+  @override
+  String get modelProviderExtraBodyUnreadable =>
+      'Could not load the saved fields. Leave blank to keep them.';
+
+  @override
+  String get modelProviderExtraBodyInvalid =>
+      'Extra fields must be a valid JSON object';
+
+  @override
+  String modelProviderExtraBodyReserved(Object keys) {
+    return 'These fields cannot be set here: $keys';
+  }
+
+  @override
+  String get modelProviderTimeoutLabel => 'Timeout (seconds)';
+
+  @override
+  String get modelProviderTimeoutInvalid =>
+      'Timeout must be a whole number from 1 to 3600';
+
+  @override
+  String get modelProviderMaxRetriesLabel => 'Maximum retries';
+
+  @override
+  String get modelProviderMaxRetriesInvalid =>
+      'Maximum retries must be a whole number from 0 to 5';
+
+  @override
   String modelProviderFetchedModels(Object count) {
     return 'Fetched $count models';
   }

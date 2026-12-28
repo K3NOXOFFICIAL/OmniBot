@@ -1030,6 +1030,56 @@ class AppLocalizationsPt extends AppLocalizations {
       'Insira uma Base URL http(s) válida';
 
   @override
+  String get modelProviderAdvancedSummary =>
+      'Endereço da requisição, cabeçalhos e opções de requisição';
+
+  @override
+  String get modelProviderRequestOptions => 'Opções de requisição';
+
+  @override
+  String get modelProviderRequestOptionDefault =>
+      'Deixe em branco para usar o padrão';
+
+  @override
+  String get modelProviderRequestOptionsFixHint =>
+      'Abra as configurações avançadas, corrija o valor e salve.';
+
+  @override
+  String get modelProviderExtraBodyLabel =>
+      'Campos extras da requisição (JSON)';
+
+  @override
+  String get modelProviderExtraBodyHelper =>
+      'Adicionados a cada requisição a este provedor. Armazenados com criptografia.';
+
+  @override
+  String get modelProviderExtraBodyUnreadable =>
+      'Não foi possível carregar os campos salvos. Deixe em branco para mantê-los.';
+
+  @override
+  String get modelProviderExtraBodyInvalid =>
+      'Os campos extras devem ser um objeto JSON válido';
+
+  @override
+  String modelProviderExtraBodyReserved(Object keys) {
+    return 'Estes campos não podem ser definidos aqui: $keys';
+  }
+
+  @override
+  String get modelProviderTimeoutLabel => 'Tempo limite (segundos)';
+
+  @override
+  String get modelProviderTimeoutInvalid =>
+      'O tempo limite deve ser um número inteiro de 1 a 3600';
+
+  @override
+  String get modelProviderMaxRetriesLabel => 'Máximo de tentativas adicionais';
+
+  @override
+  String get modelProviderMaxRetriesInvalid =>
+      'O máximo de tentativas adicionais deve ser um número inteiro de 0 a 5';
+
+  @override
   String modelProviderFetchedModels(Object count) {
     return '$count modelos carregados';
   }

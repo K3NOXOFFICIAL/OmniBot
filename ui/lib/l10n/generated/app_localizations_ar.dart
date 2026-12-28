@@ -1014,6 +1014,55 @@ class AppLocalizationsAr extends AppLocalizations {
       'أدخل رابط Base URL بصيغة http(s) صالحة';
 
   @override
+  String get modelProviderAdvancedSummary =>
+      'عنوان الطلب والترويسات المخصصة وخيارات الطلب';
+
+  @override
+  String get modelProviderRequestOptions => 'خيارات الطلب';
+
+  @override
+  String get modelProviderRequestOptionDefault =>
+      'اتركه فارغاً لاستخدام القيمة الافتراضية';
+
+  @override
+  String get modelProviderRequestOptionsFixHint =>
+      'افتح الإعدادات المتقدمة وصحّح القيمة ثم احفظ.';
+
+  @override
+  String get modelProviderExtraBodyLabel => 'حقول إضافية للطلب (JSON)';
+
+  @override
+  String get modelProviderExtraBodyHelper =>
+      'تُضاف إلى كل طلب يُرسل إلى هذا المزود، وتُخزَّن مشفّرة.';
+
+  @override
+  String get modelProviderExtraBodyUnreadable =>
+      'تعذّر تحميل الحقول المحفوظة. اتركه فارغاً للإبقاء عليها.';
+
+  @override
+  String get modelProviderExtraBodyInvalid =>
+      'يجب أن تكون الحقول الإضافية كائن JSON صالحاً';
+
+  @override
+  String modelProviderExtraBodyReserved(Object keys) {
+    return 'لا يمكن تعيين هذه الحقول هنا: $keys';
+  }
+
+  @override
+  String get modelProviderTimeoutLabel => 'المهلة (بالثواني)';
+
+  @override
+  String get modelProviderTimeoutInvalid =>
+      'يجب أن تكون المهلة عدداً صحيحاً من 1 إلى 3600';
+
+  @override
+  String get modelProviderMaxRetriesLabel => 'الحد الأقصى لإعادة المحاولة';
+
+  @override
+  String get modelProviderMaxRetriesInvalid =>
+      'يجب أن يكون الحد الأقصى لإعادة المحاولة عدداً صحيحاً من 0 إلى 5';
+
+  @override
   String modelProviderFetchedModels(Object count) {
     return 'تم جلب $count نموذجاً';
   }

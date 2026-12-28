@@ -306,6 +306,24 @@
   "modelProviderSwitchFailed": "Failed to switch providers: {error}",
   "modelProviderBaseUrlRequired": "Enter a Base URL first",
   "modelProviderInvalidBaseUrl": "Enter a valid http(s) Base URL",
+  "modelProviderAdvancedSummary": "Request endpoint, custom headers & request options",
+  "modelProviderRequestOptions": "Request options",
+  "modelProviderRequestOptionDefault": "Leave blank for the default",
+  "modelProviderRequestOptionsFixHint": "Open Advanced Settings, correct the value, then save.",
+  "modelProviderExtraBodyLabel": "Extra request fields (JSON)",
+  "modelProviderExtraBodyHelper": "Added to every request to this provider. Stored encrypted.",
+  "modelProviderExtraBodyUnreadable": "Could not load the saved fields. Leave blank to keep them.",
+  "modelProviderExtraBodyInvalid": "Extra fields must be a valid JSON object",
+  "modelProviderExtraBodyReserved": "These fields cannot be set here: {keys}",
+  "@modelProviderExtraBodyReserved": {
+    "placeholders": {
+      "keys": {}
+    }
+  },
+  "modelProviderTimeoutLabel": "Timeout (seconds)",
+  "modelProviderTimeoutInvalid": "Timeout must be a whole number from 1 to 3600",
+  "modelProviderMaxRetriesLabel": "Maximum retries",
+  "modelProviderMaxRetriesInvalid": "Maximum retries must be a whole number from 0 to 5",
   "modelProviderFetchedModels": "Fetched {count} models",
   "@modelProviderFetchedModels": {
     "placeholders": {

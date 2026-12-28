@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:ui/l10n/l10n.dart';
 import 'package:ui/services/model_provider_config_service.dart';
 import 'package:ui/services/model_vendor_catalog.dart';
 import 'package:ui/theme/app_colors.dart';
@@ -43,6 +44,8 @@ class ProviderConnectionTab extends StatelessWidget {
     required this.customHeadersErrorText,
     required this.onAddCustomHeader,
     required this.onRemoveCustomHeader,
+    required this.requestOptions,
+    required this.onRequestOptionsChanged,
     required this.onSelectPreset,
     required this.onOpenPresetMenu,
     required this.onOpenWireProtocolMenu,
@@ -78,6 +81,8 @@ class ProviderConnectionTab extends StatelessWidget {
   final String? customHeadersErrorText;
   final VoidCallback onAddCustomHeader;
   final ValueChanged<int> onRemoveCustomHeader;
+  final RequestOptionsDraft requestOptions;
+  final VoidCallback onRequestOptionsChanged;
   final ValueChanged<String> onSelectPreset;
   final Future<void> Function(BuildContext anchorContext) onOpenPresetMenu;
   final Future<void> Function(BuildContext anchorContext)
@@ -427,11 +432,7 @@ class ProviderConnectionTab extends StatelessWidget {
             '已配置 $headerCount 项请求头 · 完整请求地址',
             '$headerCount custom headers · Request endpoint',
           )
-        : _text(
-            context,
-            '完整请求地址、自定义请求头',
-            'Full request endpoint & custom headers',
-          );
+        : context.l10n.modelProviderAdvancedSummary;
 
     return OmniSettingsCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -650,9 +651,87 @@ class ProviderConnectionTab extends StatelessWidget {
                 ),
               ),
             ],
+            const SizedBox(height: 16),
+            _buildRequestOptions(context),
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildRequestOptions(BuildContext context) {
+    final l10n = context.l10n;
+    void onChanged(String _) => onRequestOptionsChanged();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l10n.modelProviderRequestOptions,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: context.omniPalette.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          key: const Key('provider-extra-body-field'),
+          controller: requestOptions.extraBodyController,
+          focusNode: requestOptions.extraBodyFocusNode,
+          enabled: !readOnly,
+          onChanged: onChanged,
+          minLines: 2,
+          maxLines: 8,
+          keyboardType: TextInputType.multiline,
+          autocorrect: false,
+          enableSuggestions: false,
+          smartQuotesType: SmartQuotesType.disabled,
+          smartDashesType: SmartDashesType.disabled,
+          textDirection: TextDirection.ltr,
+          style: context.omniInputTextStyle,
+          decoration: omniSettingsInputDecoration(
+            context,
+            labelText: l10n.modelProviderExtraBodyLabel,
+            hintText: '{"top_k": 40}',
+            helperText: requestOptions.extraBodyUnreadable
+                ? l10n.modelProviderExtraBodyUnreadable
+                : l10n.modelProviderExtraBodyHelper,
+            errorText: requestOptions.extraBodyError(l10n),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('provider-timeout-field'),
+          controller: requestOptions.timeoutController,
+          focusNode: requestOptions.timeoutFocusNode,
+          enabled: !readOnly,
+          onChanged: onChanged,
+          keyboardType: TextInputType.number,
+          style: context.omniInputTextStyle,
+          decoration: omniSettingsInputDecoration(
+            context,
+            labelText: l10n.modelProviderTimeoutLabel,
+            hintText: l10n.modelProviderRequestOptionDefault,
+            errorText: requestOptions.timeoutError(l10n),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('provider-max-retries-field'),
+          controller: requestOptions.maxRetriesController,
+          focusNode: requestOptions.maxRetriesFocusNode,
+          enabled: !readOnly,
+          onChanged: onChanged,
+          keyboardType: TextInputType.number,
+          style: context.omniInputTextStyle,
+          decoration: omniSettingsInputDecoration(
+            context,
+            labelText: l10n.modelProviderMaxRetriesLabel,
+            hintText: l10n.modelProviderRequestOptionDefault,
+            errorText: requestOptions.maxRetriesError(l10n),
+          ),
+        ),
+      ],
     );
   }
 

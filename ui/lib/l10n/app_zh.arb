@@ -306,6 +306,24 @@
   "modelProviderSwitchFailed": "切换 Provider 失败：{error}",
   "modelProviderBaseUrlRequired": "请先填写 Base URL",
   "modelProviderInvalidBaseUrl": "请输入有效的 http(s) Base URL",
+  "modelProviderAdvancedSummary": "完整请求地址、自定义请求头、请求选项",
+  "modelProviderRequestOptions": "请求选项",
+  "modelProviderRequestOptionDefault": "留空则使用默认值",
+  "modelProviderRequestOptionsFixHint": "请展开“高级设置”修正后再保存。",
+  "modelProviderExtraBodyLabel": "额外请求字段（JSON）",
+  "modelProviderExtraBodyHelper": "会添加到发往该服务商的每个请求中，并加密存储。",
+  "modelProviderExtraBodyUnreadable": "无法读取已保存的字段，留空则保持不变。",
+  "modelProviderExtraBodyInvalid": "额外字段必须是有效的 JSON 对象",
+  "modelProviderExtraBodyReserved": "不能在此设置以下字段：{keys}",
+  "@modelProviderExtraBodyReserved": {
+    "placeholders": {
+      "keys": {}
+    }
+  },
+  "modelProviderTimeoutLabel": "超时时间（秒）",
+  "modelProviderTimeoutInvalid": "超时时间必须是 1 到 3600 之间的整数",
+  "modelProviderMaxRetriesLabel": "最大重试次数",
+  "modelProviderMaxRetriesInvalid": "最大重试次数必须是 0 到 5 之间的整数",
   "modelProviderFetchedModels": "已获取 {count} 个模型",
   "@modelProviderFetchedModels": {
     "placeholders": {

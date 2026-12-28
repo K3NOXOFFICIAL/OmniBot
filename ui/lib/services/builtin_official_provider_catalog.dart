@@ -25,8 +25,92 @@ class BuiltinOfficialProviderDefinition {
   }
 }
 
+/// A preset the native layer stores with sourceType `custom`, so a saved
+/// profile can only be recognised again by its base URL.
+class UrlIdentifiedProviderDefinition {
+  const UrlIdentifiedProviderDefinition({
+    required this.key,
+    required this.paths,
+    this.host,
+    this.port = 443,
+    this.requiresApiKey = true,
+  });
+
+  final String key;
+
+  /// Exact host over https; null for a self-hosted server, which is
+  /// recognised by [port] alone because the user chooses the host.
+  final String? host;
+  final int port;
+  final List<String> paths;
+  final bool requiresApiKey;
+
+  bool matchesBaseUrl(String value) {
+    final uri = Uri.tryParse(value.trim().replaceAll(RegExp(r'/+$'), ''));
+    if (uri == null || uri.host.isEmpty || uri.hasQuery || uri.hasFragment) {
+      return false;
+    }
+    final originMatches = host == null
+        ? uri.scheme == 'http' || uri.scheme == 'https'
+        : uri.scheme == 'https' && uri.host == host;
+    return originMatches && uri.port == port && paths.contains(uri.path);
+  }
+}
+
 class BuiltinOfficialProviderCatalog {
   static const String customKey = 'custom';
+
+  static const List<UrlIdentifiedProviderDefinition> urlIdentifiedProviders =
+      <UrlIdentifiedProviderDefinition>[
+        UrlIdentifiedProviderDefinition(
+          key: 'openrouter',
+          host: 'openrouter.ai',
+          paths: ['/api/v1'],
+        ),
+        UrlIdentifiedProviderDefinition(
+          key: 'groq',
+          host: 'api.groq.com',
+          paths: ['/openai/v1'],
+        ),
+        UrlIdentifiedProviderDefinition(
+          key: 'mistral',
+          host: 'api.mistral.ai',
+          paths: ['', '/v1'],
+        ),
+        UrlIdentifiedProviderDefinition(
+          key: 'xai',
+          host: 'api.x.ai',
+          paths: ['', '/v1'],
+        ),
+        UrlIdentifiedProviderDefinition(
+          key: 'ollama',
+          port: 11434,
+          paths: ['', '/v1'],
+          requiresApiKey: false,
+        ),
+      ];
+
+  static UrlIdentifiedProviderDefinition? findByUrl(String baseUrl) {
+    for (final provider in urlIdentifiedProviders) {
+      if (provider.matchesBaseUrl(baseUrl)) {
+        return provider;
+      }
+    }
+    return null;
+  }
+
+  /// Whether a profile belongs to a hosted preset that cannot work without
+  /// credentials. Other custom endpoints may intentionally be anonymous.
+  static bool requiresCredentials({
+    required String sourceType,
+    required String baseUrl,
+  }) {
+    if (findByKey(sourceType) != null) {
+      return true;
+    }
+    return sourceType == customKey &&
+        (findByUrl(baseUrl)?.requiresApiKey ?? false);
+  }
 
   static const List<BuiltinOfficialProviderDefinition> providers =
       <BuiltinOfficialProviderDefinition>[

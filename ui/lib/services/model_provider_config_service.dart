@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:ui/services/assists_core_service.dart';
+import 'package:ui/services/builtin_official_provider_catalog.dart';
 import 'package:ui/services/models_dev_catalog_service.dart';
 import 'package:ui/services/storage_service.dart';
 
@@ -81,17 +82,42 @@ class ModelProviderConfig {
   }
 }
 
+/// Optional request tuning of a provider. [extraBody] may carry credentials, so
+/// it is only filled for the profile being edited; [hasExtraBody] is always set.
+class ModelProviderRequestOptions {
+  final String? extraBody;
+  final bool hasExtraBody;
+  final int? timeoutSeconds;
+  final int? maxRetries;
+
+  const ModelProviderRequestOptions({
+    this.extraBody,
+    this.hasExtraBody = false,
+    this.timeoutSeconds,
+    this.maxRetries,
+  });
+
+  factory ModelProviderRequestOptions.fromMap(
+    Map<dynamic, dynamic>? map, {
+    bool includeExtraBody = false,
+  }) {
+    return ModelProviderRequestOptions(
+      extraBody: includeExtraBody ? (map?['extraBody'] as String?) : null,
+      hasExtraBody: map?['hasExtraBody'] == true,
+      timeoutSeconds: (map?['timeoutSeconds'] as num?)?.toInt(),
+      maxRetries: (map?['maxRetries'] as num?)?.toInt(),
+    );
+  }
+}
+
 class ModelProviderProfileSummary {
   // Preset endpoints exist before the user adds credentials. Custom/local
   // endpoints may intentionally be anonymous; do not impose a key on them.
   bool get needsPresetCredentials =>
-      const {
-        'deepseek',
-        'mimo',
-        'moonshot',
-        'minimax',
-        'bailian',
-      }.contains(sourceType) &&
+      BuiltinOfficialProviderCatalog.requiresCredentials(
+        sourceType: sourceType,
+        baseUrl: baseUrl,
+      ) &&
       !hasApiKey &&
       apiKey.isEmpty &&
       !hasCustomHeaders &&
@@ -111,6 +137,7 @@ class ModelProviderProfileSummary {
   final int revision;
   final String protocolType;
   final String wireApi;
+  final ModelProviderRequestOptions requestOptions;
 
   const ModelProviderProfileSummary({
     required this.id,
@@ -128,11 +155,12 @@ class ModelProviderProfileSummary {
     this.revision = 0,
     this.protocolType = 'openai_compatible',
     this.wireApi = 'chat_completions',
+    this.requestOptions = const ModelProviderRequestOptions(),
   });
 
   factory ModelProviderProfileSummary.fromMap(
     Map<dynamic, dynamic>? map, {
-    bool includeEditableHeaders = false,
+    bool includeEditableSecrets = false,
   }) {
     final apiKey = (map?['apiKey'] ?? '').toString();
     return ModelProviderProfileSummary(
@@ -140,7 +168,7 @@ class ModelProviderProfileSummary {
       name: (map?['name'] ?? '').toString(),
       baseUrl: (map?['baseUrl'] ?? '').toString(),
       apiKey: apiKey,
-      customHeaders: includeEditableHeaders
+      customHeaders: includeEditableSecrets
           ? Map<String, String>.from(map?['customHeaders'] as Map? ?? const {})
           : const <String, String>{},
       hasApiKey: map?['hasApiKey'] == true || apiKey.isNotEmpty,
@@ -153,6 +181,10 @@ class ModelProviderProfileSummary {
       revision: (map?['revision'] as num?)?.toInt() ?? 0,
       protocolType: (map?['protocolType'] ?? 'openai_compatible').toString(),
       wireApi: (map?['wireApi'] ?? 'chat_completions').toString(),
+      requestOptions: ModelProviderRequestOptions.fromMap(
+        map?['requestOptions'] as Map?,
+        includeExtraBody: includeEditableSecrets,
+      ),
     );
   }
 
@@ -562,6 +594,8 @@ class ModelProviderConfigService {
     );
   }
 
+  /// [requestOptions] holds only the options to change: an absent key keeps the
+  /// stored value and an explicit null clears it.
   static Future<ModelProviderProfileSummary> saveProfile({
     String? id,
     required String name,
@@ -573,6 +607,7 @@ class ModelProviderConfigService {
     String sourceType = 'custom',
     String protocolType = 'openai_compatible',
     String? wireApi,
+    Map<String, Object?> requestOptions = const <String, Object?>{},
   }) async {
     final resolvedWireApi = inferWireApi(
       baseUrl,
@@ -597,6 +632,7 @@ class ModelProviderConfigService {
           'sourceType': sourceType,
           'protocolType': protocolType,
           'wireApi': resolvedWireApi,
+          if (requestOptions.isNotEmpty) 'requestOptions': requestOptions,
         });
     if (profileId.isNotEmpty) _pendingProfileSaves[profileId] = write;
     try {
@@ -636,7 +672,7 @@ class ModelProviderConfigService {
         });
     return ModelProviderProfileSummary.fromMap(
       result,
-      includeEditableHeaders: true,
+      includeEditableSecrets: true,
     );
   }
 

@@ -33,6 +33,7 @@ data class ModelProviderProfile(
     val revision: Long = 0L,
     /** Runtime-only account version; excluded from persisted provider metadata. */
     val credentialRevision: Long = 0L,
+    val requestOptions: ProviderRequestOptions = ProviderRequestOptions(),
 ) {
     fun isConfigured(): Boolean = baseUrl.isNotBlank()
 }
