@@ -162,7 +162,6 @@
   "browserOverlayUnsupported": "A visualização do navegador ainda não é suportada nesta plataforma",
   "networkErrorMessage": "A conexão oscilou agora há pouco. Tente enviar novamente.",
   "rateLimitErrorMessage": "O Omnibot está ocupado no momento. Tente novamente em instantes.",
-
   "chatHistoryArchivedTitle": "Conversas arquivadas",
   "chatHistoryTitle": "Histórico de conversas",
   "chatHistoryNoArchived": "Nenhuma conversa arquivada",
@@ -175,7 +174,6 @@
   "homeDrawerArchive": "Arquivo",
   "homeDrawerNewChat": "Nova conversa",
   "webchatNoChats": "Iniciar uma nova conversa",
-
   "memoryCenterTitle": "Central de memória",
   "memoryShortTermTitle": "Memória de curto prazo",
   "memoryLongTermTitle": "Memória de longo prazo",
@@ -206,7 +204,6 @@
   "memoryLongTermFailed": "Falha na operação da memória de longo prazo: {error}",
   "memoryNoMemories": "Sem memórias",
   "memoryNoMemoriesDesc": "Comece a explorar e adicione conteúdos importantes",
-
   "pluginMarketTitle": "Loja de plugins",
   "pluginMarketEmpty": "Nenhum plugin disponível",
   "pluginMarketEmptyDesc": "Os plugins oficiais aparecerão aqui quando conectados",
@@ -249,7 +246,6 @@
   "pluginEnableTitle": "Ativar plugin",
   "pluginEnableDescription": "Permitir que o Agent use as capacidades deste plugin",
   "pluginRetry": "Tentar novamente",
-
   "skillStoreTitle": "Loja de Skills",
   "skillBuiltin": "Integrada",
   "skillOfficial": "Oficial",
@@ -276,7 +272,6 @@
   "skillSyncOfficialSuccess": "Skills oficiais sincronizadas ({count})",
   "skillSyncOfficialFailed": "Falha ao sincronizar skills oficiais",
   "skillLoadFailed": "Falha ao carregar skills",
-
   "modelProviderConfigTitle": "Configuração do provedor",
   "modelProviderConfigDesc": "Adicione, alterne e gerencie nomes, endereços e chaves dos provedores de modelos.",
   "modelProviderName": "Nome do provedor",
@@ -313,7 +308,6 @@
     }
   },
   "modelProviderFetchFailed": "Falha ao buscar a lista de modelos: {error}",
-
   "sceneModelMapping": "Mapeamento de cenas",
   "sceneModelMappingDesc": "Vincule provedores e modelos por cena. Cenas não vinculadas continuarão usando o modelo padrão.",
   "sceneModelRefreshList": "Atualizar lista de modelos",
@@ -367,9 +361,7 @@
       "error": {}
     }
   },
-
   "modelsNoAvailableModels": "Nenhum modelo disponível",
-
   "alarmSaved": "Configurações de alarme salvas",
   "alarmRingtoneSource": "Origem do toque",
   "alarmSystemDefault": "Padrão do sistema",
@@ -384,7 +376,6 @@
   "alarmEnterHttpsUrl": "Insira uma URL HTTP(S) de MP3",
   "alarmLocalFile": "Arquivo local",
   "alarmSelectMp3": "Selecionar arquivo MP3",
-
   "authorizePageTitle": "Autorização de permissões",
   "authorizeReceiveNotifications": "Receber notificações",
   "authorizeNotificationsDesc": "Ative para acompanhar o progresso das tarefas em tempo real",
@@ -423,7 +414,6 @@
   "storageSystemStats": "Estatísticas do sistema (mais próximo das configurações do Android)",
   "storageDirectoryScan": "Estimativa por varredura de diretórios",
   "storageAdditionalInfo": "Informações adicionais",
-
   "storageCatAppBinary": "Binário do aplicativo",
   "storageCatAppBinaryDesc": "Arquivos instalados do aplicativo (APK/AAB)",
   "storageCatCache": "Cache",
@@ -467,14 +457,12 @@
   "storageCatLegacyWorkspaceHint": "Confirme que não são mais necessários antes de limpar",
   "storageCatOtherUserData": "Outros dados",
   "storageCatOtherUserDataDesc": "Dados não correspondentes a nenhuma categoria específica",
-
   "storageStrategySafeQuick": "Limpeza rápida e segura",
   "storageStrategySafeQuickDesc": "Prioriza limpar caches de baixo risco e arquivos temporários",
   "storageStrategyBalanceDeep": "Limpeza profunda equilibrada",
   "storageStrategyBalanceDeepDesc": "Libera mais espaço preservando dados essenciais e arquivos do usuário",
   "storageStrategyFree1gb": "Meta de liberar 1 GB",
   "storageStrategyFree1gbDesc": "Limpa por ordem de maior impacto buscando liberar 1 GB",
-
   "storageHintConversation": "Se o histórico não liberar espaço imediatamente, abra a página novamente e toque em \"Reanalisar\"",
   "storageHintTerminal": "Após limpar o runtime do terminal, você pode reinicializá-lo na página Ambiente de Terminal",
   "storageHintGeneral": "Se a limpeza falhar, tente novamente mais tarde ou reinicie o aplicativo",
@@ -484,7 +472,6 @@
   "storageCleanPartialFailedGeneric": "Alguns arquivos não puderam ser limpos; tente novamente mais tarde",
   "storageTrendVsLast": "Em relação à última análise: total {total}, liberável {cleanable}",
   "storageLastAnalyzed": "Última análise: {time}",
-
   "aboutDescription": "O Omnibot é um assistente de IA centrado em\nconversas inteligentes, combinando compreensão semântica\ne aprendizado contínuo para ajudar no processamento\nde informações, apoio à decisão e tarefas do dia a dia.",
   "aboutBetaProgramTitle": "Participar dos testes beta",
   "aboutBetaProgramDescription": "Receba atualizações beta com mais frequência.",
@@ -499,7 +486,6 @@
   "aboutApkSourceOptionGithubDescription": "Fonte oficial de lançamentos",
   "aboutApkSourceSwitchFailed": "Falha ao alternar a fonte de download do APK",
   "aboutUpdateHintDefault": "Verifique se há atualizações para obter a versão mais recente",
-
   "workspaceMemoryLoadFailed": "Falha ao carregar a configuração de memória do workspace",
   "agentSoulSaved": "Configuração de personalidade do Agent salva",
   "agentSoulSaveFailed": "Falha ao salvar a personalidade do Agent",
@@ -525,7 +511,6 @@
   "agentSoulSetting": "Personalidade do Agent",
   "chatPromptSetting": "Prompt do modo somente chat",
   "workspaceMemoryMd": "MEMORY.md (Memória de longo prazo)",
-
   "alpineNodeJs": "Ambiente de execução Node.js",
   "alpineNpm": "Gerenciador de pacotes do Node.js",
   "alpineGit": "Controle de versão Git",
@@ -541,42 +526,42 @@
   "alpineSshpass": "Auxiliar de senha SSH",
   "alpineOpenSshServer": "Servidor OpenSSH",
   "alpineDetectFailed": "Falha ao detectar o ambiente de terminal",
-  "alpineBootTasksLoadFailed": "Falha ao carregar tarefas de inicialização",
+  "alpineBootTasksLoadFailed": "Falha ao carregar os serviços",
   "alpineConfigOpenFailed": "Falha ao abrir a configuração do ambiente de terminal",
-  "alpineBootTaskAdded": "Tarefa de inicialização adicionada",
-  "alpineBootTaskUpdated": "Tarefa de inicialização atualizada",
-  "alpineBootTaskSaveFailed": "Falha ao salvar tarefa de inicialização",
+  "alpineBootTaskAdded": "Serviço adicionado",
+  "alpineBootTaskUpdated": "Serviço atualizado",
+  "alpineBootTaskSaveFailed": "Falha ao salvar o serviço",
   "alpineBootEnabled": "Início automático ativado ao abrir o app",
   "alpineBootDisabled": "Início automático desativado",
-  "alpineBootTaskUpdateFailed": "Falha ao atualizar tarefa",
-  "alpineDeleteBootTask": "Excluir tarefa de inicialização",
+  "alpineBootTaskUpdateFailed": "Falha ao atualizar o serviço",
+  "alpineDeleteBootTask": "Excluir serviço",
   "alpineDeleteBootTaskMsg": "Excluir \"{name}\"?",
-  "alpineBootTaskDeleted": "Tarefa de inicialização excluída",
-  "alpineBootTaskDeleteFailed": "Falha ao excluir tarefa",
+  "alpineBootTaskDeleted": "Serviço excluído",
+  "alpineBootTaskDeleteFailed": "Falha ao excluir o serviço",
   "alpineCommandSent": "Comando de inicialização enviado",
-  "alpineStartFailed": "Falha ao iniciar tarefa",
+  "alpineStartFailed": "Falha ao iniciar o serviço",
   "alpineDetecting": "Detectando ambiente",
   "alpineStartConfig": "Iniciar configuração ({count} itens)",
   "alpineAllReady": "Tudo pronto",
   "alpineDetectingDesc": "Detectando informações de versão das ferramentas de desenvolvimento no sistema de terminal selecionado.",
   "alpineReadyCount": "{ready}/{total} itens prontos no sistema de terminal selecionado. Marque os itens ausentes para configurar automaticamente no ReTerminal.",
-  "alpineBootTasks": "Tarefas de inicialização",
-  "alpineBootTasksDesc": "Ao abrir o Omnibot, as tarefas ativadas são verificadas em segundo plano e iniciadas na sessão correspondente do ReTerminal. Ideal para serviços contínuos.",
-  "alpineAddTask": "Adicionar tarefa",
+  "alpineBootTasks": "Serviços",
+  "alpineBootTasksDesc": "Comandos que continuam em execução no terminal. Os serviços ativados iniciam quando o Omnibot abre.",
+  "alpineAddTask": "Adicionar serviço",
   "alpineOpenTerminal": "Abrir terminal",
-  "alpineNoTasksDesc": "Nenhuma tarefa. Você pode adicionar comandos persistentes como `python app.py`, `node server.js` ou `./start.sh`.",
-  "alpineBootOnAppOpen": "Iniciar ao abrir o app",
+  "alpineNoTasksDesc": "Nenhum serviço ainda. Adicione um comando que deve continuar em execução, como `python app.py` ou `node server.js`.",
+  "alpineBootOnAppOpen": "Inicia com o app",
   "alpineNotEnabled": "Desativado",
   "alpineRunning": "Em execução",
-  "alpineStartNow": "Iniciar agora",
+  "alpineStartNow": "Iniciar",
   "alpineEdit": "Editar",
   "alpineVersionDetected": "Versão detectada",
   "alpineVersionNotFound": "Não detectado",
-  "alpineTaskNameHint": "Insira o nome da tarefa",
+  "alpineTaskNameHint": "Digite o nome do serviço",
   "alpineCommandHint": "Insira o comando de inicialização",
-  "alpineEditBootTask": "Editar tarefa de inicialização",
-  "alpineAddBootTask": "Adicionar tarefa de inicialização",
-  "alpineTaskName": "Nome da tarefa",
+  "alpineEditBootTask": "Editar serviço",
+  "alpineAddBootTask": "Adicionar serviço",
+  "alpineTaskName": "Nome do serviço",
   "alpineTaskNameExample": "ex.: Serviço de API local",
   "alpineStartCommand": "Comando de inicialização",
   "alpineCommandExample": "ex.: python app.py ou pnpm start",
@@ -586,9 +571,7 @@
   "alpineAiAgent": "Agent de IA",
   "alpineEnvConfig": "Configuração do ambiente",
   "alpineWorkDirValue": "Diretório de trabalho: {dir}",
-
   "workspaceEmbeddingRetrieval": "Busca por embeddings de memória",
-
   "chatHistoryStartConversation": "Iniciar uma conversa",
   "homeDrawerSearching": "Pesquisando conversas...",
   "homeDrawerNoResults": "Nenhuma conversa correspondente encontrada",
@@ -675,5 +658,75 @@
   "authCheckingPermissions": "Verificando permissões...",
   "authContinueTask": "Continuar tarefa",
   "permissionAccessibility": "Permissão de acessibilidade",
-  "permissionAccessibilityAndroidGui": "Permissão de acessibilidade GUI do Android"
+  "permissionAccessibilityAndroidGui": "Permissão de acessibilidade GUI do Android",
+  "serviceStateStopped": "Parado",
+  "serviceStateUnhealthy": "Com falha",
+  "serviceStateRestarting": "Reiniciando",
+  "serviceStateGaveUp": "Desistiu",
+  "serviceRestartCount": "Reinícios: {count}",
+  "@serviceRestartCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceStop": "Parar",
+  "serviceRestart": "Reiniciar",
+  "serviceStopFailed": "Falha ao parar o serviço",
+  "serviceRestartFailed": "Falha ao reiniciar o serviço",
+  "serviceGaveUpDesc": "O monitor parou após muitos reinícios.",
+  "serviceExitCode": "Código de saída {code}.",
+  "@serviceExitCode": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceStartAfterReboot": "Iniciar após reinicialização",
+  "serviceStartAfterRebootDesc": "Vale para serviços ativados com o monitor ligado.",
+  "serviceStartAfterRebootFailed": "Falha ao alterar a opção de reinicialização",
+  "serviceWatchdog": "Monitor",
+  "serviceWatchdogDesc": "Reinicia o serviço quando ele trava ou falha na verificação. Um serviço que termina normalmente continua parado.",
+  "serviceRestartDelay": "Espera para reiniciar (segundos)",
+  "serviceRestartDelayHelp": "Espera antes do primeiro reinício. As próximas são maiores.",
+  "serviceMaxRestarts": "Máx. de reinícios",
+  "serviceWindowMinutes": "Em (minutos)",
+  "serviceMaxRestartsHelp": "Se passar desse número nesse período, o monitor desiste.",
+  "serviceHealthCheck": "Verificação de saúde",
+  "serviceHealthNone": "Nenhuma",
+  "serviceHealthTcp": "Porta",
+  "serviceHealthHttp": "URL",
+  "serviceHealthCommand": "Comando",
+  "serviceHealthTcpHelp": "Saudável quando esta porta do aparelho aceita conexão.",
+  "serviceHealthHttpHelp": "Saudável quando a URL responde sem erro.",
+  "serviceHealthCheckCommand": "Comando de verificação",
+  "serviceHealthCommandHelp": "Saudável quando o comando termina com código 0.",
+  "serviceHealthInterval": "Verificar a cada (segundos)",
+  "serviceHealthFailures": "Falhas antes de reiniciar",
+  "serviceHealthFailuresHelp": "Falhas seguidas que causam um reinício.",
+  "serviceRangeError": "Digite um número de {min} a {max}",
+  "@serviceRangeError": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceUrlError": "Digite uma URL http ou https válida",
+  "serviceHealthCommandError": "Digite o comando de verificação",
+  "serviceRestartNowTitle": "Reiniciar agora?",
+  "serviceRestartNowDesc": "\"{name}\" usará o novo comando ou pasta após reiniciar.",
+  "@serviceRestartNowDesc": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceRestartLater": "Mais tarde"
 }

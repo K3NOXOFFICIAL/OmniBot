@@ -308,6 +308,20 @@ class EmbeddedTerminalSetupSessionSnapshot {
   }
 }
 
+/// The names match the values on the platform channel.
+enum EmbeddedTerminalServiceState {
+  stopped,
+  running,
+  unhealthy,
+  restarting,
+  gaveUp;
+
+  bool get isRunning => this == running || this == unhealthy;
+}
+
+/// The names match the values on the platform channel.
+enum EmbeddedTerminalHealthType { none, tcp, http, command }
+
 class EmbeddedTerminalAutoStartTask {
   const EmbeddedTerminalAutoStartTask({
     required this.id,
@@ -317,6 +331,19 @@ class EmbeddedTerminalAutoStartTask {
     required this.enabled,
     required this.running,
     required this.sessionId,
+    required this.watchdog,
+    required this.restartDelaySeconds,
+    required this.maxRestarts,
+    required this.windowMinutes,
+    required this.healthType,
+    required this.healthTarget,
+    required this.healthIntervalSeconds,
+    required this.healthFailureThreshold,
+    required this.state,
+    required this.restartCount,
+    required this.lastExitCode,
+    required this.lastHealthError,
+    required this.lastOutput,
   });
 
   final String id;
@@ -326,30 +353,73 @@ class EmbeddedTerminalAutoStartTask {
   final bool enabled;
   final bool running;
   final String sessionId;
+  final bool watchdog;
+  final int restartDelaySeconds;
+  final int maxRestarts;
+  final int windowMinutes;
+  final EmbeddedTerminalHealthType healthType;
+
+  /// The port, URL or command, depending on [healthType].
+  final String healthTarget;
+  final int healthIntervalSeconds;
+  final int healthFailureThreshold;
+  final EmbeddedTerminalServiceState state;
+  final int restartCount;
+  final int? lastExitCode;
+  final String lastHealthError;
+  final String lastOutput;
 
   factory EmbeddedTerminalAutoStartTask.fromMap(Map<dynamic, dynamic>? map) {
+    int number(String key, int fallback) =>
+        (map?[key] as num?)?.toInt() ?? fallback;
+    String text(String key) => (map?[key] as String? ?? '').trim();
+    final running = map?['running'] == true;
     return EmbeddedTerminalAutoStartTask(
       id: (map?['id'] as String? ?? '').trim(),
       name: (map?['name'] as String? ?? '').trim(),
       command: (map?['command'] as String? ?? '').trim(),
       workingDirectory: (map?['workingDirectory'] as String?)?.trim(),
       enabled: map?['enabled'] != false,
-      running: map?['running'] == true,
+      running: running,
       sessionId: (map?['sessionId'] as String? ?? '').trim(),
+      watchdog: map?['watchdog'] == true,
+      restartDelaySeconds: number('restartDelaySeconds', 5),
+      maxRestarts: number('maxRestarts', 5),
+      windowMinutes: number('windowMinutes', 10),
+      healthType:
+          EmbeddedTerminalHealthType.values.asNameMap()[map?['healthType']] ??
+          EmbeddedTerminalHealthType.none,
+      healthTarget: text('healthTarget'),
+      healthIntervalSeconds: number('healthIntervalSeconds', 60),
+      healthFailureThreshold: number('healthFailureThreshold', 3),
+      state:
+          EmbeddedTerminalServiceState.values.asNameMap()[map?['state']] ??
+          (running
+              ? EmbeddedTerminalServiceState.running
+              : EmbeddedTerminalServiceState.stopped),
+      restartCount: number('restartCount', 0),
+      lastExitCode: (map?['lastExitCode'] as num?)?.toInt(),
+      lastHealthError: text('lastHealthError'),
+      lastOutput: text('lastOutput'),
     );
   }
 }
 
 class EmbeddedTerminalAutoStartTaskList {
-  const EmbeddedTerminalAutoStartTaskList({required this.tasks});
+  const EmbeddedTerminalAutoStartTaskList({
+    required this.tasks,
+    this.startAfterReboot = false,
+  });
 
   final List<EmbeddedTerminalAutoStartTask> tasks;
+  final bool startAfterReboot;
 
   factory EmbeddedTerminalAutoStartTaskList.fromMap(
     Map<dynamic, dynamic>? map,
   ) {
     final rawTasks = map?['tasks'];
     return EmbeddedTerminalAutoStartTaskList(
+      startAfterReboot: map?['startAfterReboot'] == true,
       tasks: rawTasks is List
           ? rawTasks
                 .map(
@@ -516,6 +586,9 @@ Future<EmbeddedTerminalAutoStartTask> saveEmbeddedTerminalAutoStartTask({
   required String command,
   String? workingDirectory,
   required bool enabled,
+
+  /// Watchdog fields to change. Omitted fields keep their saved value.
+  Map<String, Object> settings = const {},
 }) async {
   final result = await spePermission.invokeMethod<Map<dynamic, dynamic>>(
     'saveEmbeddedTerminalAutoStartTask',
@@ -525,6 +598,7 @@ Future<EmbeddedTerminalAutoStartTask> saveEmbeddedTerminalAutoStartTask({
       'command': command,
       'workingDirectory': workingDirectory,
       'enabled': enabled,
+      ...settings,
     },
   );
   return EmbeddedTerminalAutoStartTask.fromMap(result ?? const {});
@@ -534,6 +608,27 @@ Future<void> deleteEmbeddedTerminalAutoStartTask(String id) async {
   await spePermission.invokeMethod<void>(
     'deleteEmbeddedTerminalAutoStartTask',
     {'id': id},
+  );
+}
+
+Future<void> stopEmbeddedTerminalAutoStartTask(String id) async {
+  await spePermission.invokeMethod<Object?>(
+    'stopEmbeddedTerminalAutoStartTask',
+    {'id': id},
+  );
+}
+
+Future<void> restartEmbeddedTerminalAutoStartTask(String id) async {
+  await spePermission.invokeMethod<Object?>(
+    'restartEmbeddedTerminalAutoStartTask',
+    {'id': id},
+  );
+}
+
+Future<void> setEmbeddedTerminalStartAfterReboot(bool enabled) async {
+  await spePermission.invokeMethod<Object?>(
+    'setEmbeddedTerminalStartAfterReboot',
+    {'enabled': enabled},
   );
 }
 

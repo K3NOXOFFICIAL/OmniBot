@@ -947,15 +947,14 @@ object EmbeddedTerminalRuntime {
             )
         }
         sessionHandles.remove(sessionId)
-        ReTerminalSessionBridge.sendCommand(
-            target = sessionAccess,
-            command = buildServiceSessionCommand(
+        ReTerminalSessionBridge.sendFirstCommand(sessionAccess) {
+            buildServiceSessionCommand(
                 context = context,
                 command = command,
                 workingDirectory = workingDirectory,
                 environment = environment
             )
-        )
+        }
         delay(150)
         // A short-lived service can exit before the first read. Retain its final
         // transcript for this result without keeping it registered indefinitely.

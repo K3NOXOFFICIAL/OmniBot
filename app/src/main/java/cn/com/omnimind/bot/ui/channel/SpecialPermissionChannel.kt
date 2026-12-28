@@ -179,6 +179,12 @@ class SpecialPermissionChannel {
                         .deleteEmbeddedTerminalAutoStartTask(call, result)
                     "runEmbeddedTerminalAutoStartTask" -> specialPermissionManager!!
                         .runEmbeddedTerminalAutoStartTask(call, result)
+                    "stopEmbeddedTerminalAutoStartTask" -> specialPermissionManager!!
+                        .stopEmbeddedTerminalAutoStartTask(call, result)
+                    "restartEmbeddedTerminalAutoStartTask" -> specialPermissionManager!!
+                        .restartEmbeddedTerminalAutoStartTask(call, result)
+                    "setEmbeddedTerminalStartAfterReboot" -> specialPermissionManager!!
+                        .setEmbeddedTerminalStartAfterReboot(call, result)
                     "syncTerminalEnvironmentVariables" -> specialPermissionManager!!
                         .syncTerminalEnvironmentVariables(call, result)
                     "openNativeTerminal" -> specialPermissionManager!!

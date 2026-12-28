@@ -162,7 +162,6 @@
   "browserOverlayUnsupported": "当前平台暂不支持浏览器工具视图",
   "networkErrorMessage": "抱歉，刚刚网络开小差了。再发一次试试？",
   "rateLimitErrorMessage": "小万忙不过来了，等会儿再试试吧",
-
   "chatHistoryArchivedTitle": "归档对话",
   "chatHistoryTitle": "聊天记录",
   "chatHistoryNoArchived": "暂无归档对话",
@@ -175,7 +174,6 @@
   "homeDrawerArchive": "归档对话",
   "homeDrawerNewChat": "新对话",
   "webchatNoChats": "开始一个新的对话吧",
-
   "memoryCenterTitle": "记忆中心",
   "memoryShortTermTitle": "短期记忆",
   "memoryLongTermTitle": "长期记忆",
@@ -206,7 +204,6 @@
   "memoryLongTermFailed": "长期记忆操作失败：{error}",
   "memoryNoMemories": "暂无记忆",
   "memoryNoMemoriesDesc": "快去探索，添加喜欢的内容吧",
-
   "pluginMarketTitle": "插件市场",
   "pluginMarketEmpty": "暂无可用插件",
   "pluginMarketEmptyDesc": "官方插件接入后会显示在这里",
@@ -249,7 +246,6 @@
   "pluginEnableTitle": "启用插件",
   "pluginEnableDescription": "允许 Agent 使用此插件提供的能力",
   "pluginRetry": "重试",
-
   "skillStoreTitle": "技能仓库",
   "skillBuiltin": "内置",
   "skillOfficial": "官方",
@@ -276,7 +272,6 @@
   "skillSyncOfficialSuccess": "官方 Skills 已同步（{count} 个）",
   "skillSyncOfficialFailed": "同步官方 Skills 失败",
   "skillLoadFailed": "加载技能仓库失败",
-
   "modelProviderConfigTitle": "Provider 配置",
   "modelProviderConfigDesc": "新增、切换并维护模型服务提供商的名称、地址与密钥。",
   "modelProviderName": "Provider 名称",
@@ -313,7 +308,6 @@
     }
   },
   "modelProviderFetchFailed": "拉取模型列表失败：{error}",
-
   "sceneModelMapping": "场景映射",
   "sceneModelMappingDesc": "按场景绑定 Provider 与模型，未绑定的场景会继续使用默认模型。",
   "sceneModelRefreshList": "刷新模型列表",
@@ -367,9 +361,7 @@
       "error": {}
     }
   },
-
   "modelsNoAvailableModels": "暂无可用模型",
-
   "alarmSaved": "闹钟设置已保存",
   "alarmRingtoneSource": "铃声来源",
   "alarmSystemDefault": "系统默认铃声",
@@ -384,7 +376,6 @@
   "alarmEnterHttpsUrl": "请输入 http(s) 开头的 mp3 直链",
   "alarmLocalFile": "本地文件",
   "alarmSelectMp3": "选择 mp3 文件",
-
   "authorizePageTitle": "应用权限授权",
   "authorizeReceiveNotifications": "接收消息通知",
   "authorizeNotificationsDesc": "打开后可以及时了解任务进展",
@@ -423,7 +414,6 @@
   "storageSystemStats": "系统统计（与系统设置更接近）",
   "storageDirectoryScan": "目录扫描估算",
   "storageAdditionalInfo": "附加信息",
-
   "storageCatAppBinary": "应用安装包",
   "storageCatAppBinaryDesc": "应用安装文件占用（APK/AAB split）",
   "storageCatCache": "缓存",
@@ -467,14 +457,12 @@
   "storageCatLegacyWorkspaceHint": "建议确认无用后再清理",
   "storageCatOtherUserData": "其他数据",
   "storageCatOtherUserDataDesc": "未命中分类规则的数据",
-
   "storageStrategySafeQuick": "安全快速清理",
   "storageStrategySafeQuickDesc": "优先清理低风险缓存与临时产物",
   "storageStrategyBalanceDeep": "平衡深度清理",
   "storageStrategyBalanceDeepDesc": "释放更多空间，保留核心用户数据与文件",
   "storageStrategyFree1gb": "目标释放 1GB",
   "storageStrategyFree1gbDesc": "按高收益顺序清理，尽量达到 1GB 释放目标",
-
   "storageHintConversation": "如历史未释放，请重新进入页面执行「重新分析」",
   "storageHintTerminal": "终端运行时被清理后，可在终端环境页重新初始化",
   "storageHintGeneral": "若清理失败，可稍后重试或重启应用后再次清理",
@@ -484,7 +472,6 @@
   "storageCleanPartialFailedGeneric": "部分文件清理失败，请稍后重试",
   "storageTrendVsLast": "对比上次分析：总计 {total}，可清理 {cleanable}",
   "storageLastAnalyzed": "上次分析时间：{time}",
-
   "aboutDescription": "小万，是一款以智能对话为核心的手机AI助\n手，通过语义理解与持续学习能力，协助用户\n完成信息处理、决策辅助和日常管理。",
   "aboutBetaProgramTitle": "加入 beta 测试",
   "aboutBetaProgramDescription": "接收更快的四段版更新。",
@@ -499,7 +486,6 @@
   "aboutApkSourceOptionGithubDescription": "官方 Release",
   "aboutApkSourceSwitchFailed": "安装包下载源切换失败",
   "aboutUpdateHintDefault": "检查更新获取最新版本",
-
   "workspaceMemoryLoadFailed": "加载 workspace 记忆配置失败",
   "agentSoulSaved": "Agent 灵魂设置已保存",
   "agentSoulSaveFailed": "Agent 灵魂设置保存失败",
@@ -525,7 +511,6 @@
   "agentSoulSetting": "Agent 灵魂",
   "chatPromptSetting": "纯聊天系统提示词",
   "workspaceMemoryMd": "MEMORY.md（长期记忆）",
-
   "alpineNodeJs": "Node.js 运行时",
   "alpineNpm": "Node.js 包管理器",
   "alpineGit": "Git 版本控制",
@@ -541,42 +526,42 @@
   "alpineSshpass": "SSH 密码辅助工具",
   "alpineOpenSshServer": "OpenSSH 服务器",
   "alpineDetectFailed": "检测终端环境失败",
-  "alpineBootTasksLoadFailed": "读取自启动任务失败",
+  "alpineBootTasksLoadFailed": "加载服务失败",
   "alpineConfigOpenFailed": "打开终端环境配置失败",
-  "alpineBootTaskAdded": "已新增自启动任务",
-  "alpineBootTaskUpdated": "已更新自启动任务",
-  "alpineBootTaskSaveFailed": "保存自启动任务失败",
+  "alpineBootTaskAdded": "服务已添加",
+  "alpineBootTaskUpdated": "服务已更新",
+  "alpineBootTaskSaveFailed": "保存服务失败",
   "alpineBootEnabled": "已开启应用启动时自启动",
   "alpineBootDisabled": "已关闭自动启动",
-  "alpineBootTaskUpdateFailed": "更新任务失败",
-  "alpineDeleteBootTask": "删除自启动任务",
+  "alpineBootTaskUpdateFailed": "更新服务失败",
+  "alpineDeleteBootTask": "删除服务",
   "alpineDeleteBootTaskMsg": "确认删除\"{name}\"吗？",
-  "alpineBootTaskDeleted": "已删除自启动任务",
-  "alpineBootTaskDeleteFailed": "删除任务失败",
+  "alpineBootTaskDeleted": "服务已删除",
+  "alpineBootTaskDeleteFailed": "删除服务失败",
   "alpineCommandSent": "启动命令已发送",
-  "alpineStartFailed": "启动任务失败",
+  "alpineStartFailed": "启动服务失败",
   "alpineDetecting": "正在检测环境",
   "alpineStartConfig": "开始配置（{count} 项）",
   "alpineAllReady": "全部已就绪",
   "alpineDetectingDesc": "正在后台检测当前终端系统内常见开发环境的版本信息。",
   "alpineReadyCount": "当前终端系统已就绪 {ready}/{total} 项，可直接勾选缺失项并进入 ReTerminal 自动配置。",
-  "alpineBootTasks": "自启动任务",
-  "alpineBootTasksDesc": "打开 Omnibot 时会在后台检查已启用的任务，并在对应 ReTerminal 会话内启动命令，适合常驻服务。",
-  "alpineAddTask": "新增任务",
+  "alpineBootTasks": "服务",
+  "alpineBootTasksDesc": "在终端中持续运行的命令。打开 Omnibot 时会启动已启用的服务。",
+  "alpineAddTask": "新增服务",
   "alpineOpenTerminal": "打开终端",
-  "alpineNoTasksDesc": "暂无任务。你可以添加例如 `python app.py`、`node server.js`、`./start.sh` 之类的常驻命令。",
-  "alpineBootOnAppOpen": "开机打开 app 后启动",
+  "alpineNoTasksDesc": "暂无服务。你可以添加需要持续运行的命令，例如 `python app.py` 或 `node server.js`。",
+  "alpineBootOnAppOpen": "随应用启动",
   "alpineNotEnabled": "未启用",
-  "alpineRunning": "已在运行",
-  "alpineStartNow": "立即启动",
+  "alpineRunning": "运行中",
+  "alpineStartNow": "启动",
   "alpineEdit": "编辑",
   "alpineVersionDetected": "已检测到可用版本",
   "alpineVersionNotFound": "未检测到",
-  "alpineTaskNameHint": "请输入任务名称",
+  "alpineTaskNameHint": "请输入服务名称",
   "alpineCommandHint": "请输入启动命令",
-  "alpineEditBootTask": "编辑自启动任务",
-  "alpineAddBootTask": "新增自启动任务",
-  "alpineTaskName": "任务名称",
+  "alpineEditBootTask": "编辑服务",
+  "alpineAddBootTask": "新增服务",
+  "alpineTaskName": "服务名称",
   "alpineTaskNameExample": "例如：本地 API 服务",
   "alpineStartCommand": "启动命令",
   "alpineCommandExample": "例如：python app.py 或 pnpm start",
@@ -586,9 +571,7 @@
   "alpineAiAgent": "AI Agent",
   "alpineEnvConfig": "环境配置",
   "alpineWorkDirValue": "工作目录：{dir}",
-
   "workspaceEmbeddingRetrieval": "记忆嵌入检索",
-
   "chatHistoryStartConversation": "开始对话",
   "homeDrawerSearching": "正在搜索对话内容…",
   "homeDrawerNoResults": "没有找到相关对话",
@@ -675,5 +658,75 @@
   "authCheckingPermissions": "权限检查中...",
   "authContinueTask": "继续任务",
   "permissionAccessibility": "无障碍权限",
-  "permissionAccessibilityAndroidGui": "Android GUI 无障碍权限"
+  "permissionAccessibilityAndroidGui": "Android GUI 无障碍权限",
+  "serviceStateStopped": "已停止",
+  "serviceStateUnhealthy": "异常",
+  "serviceStateRestarting": "正在重启",
+  "serviceStateGaveUp": "已放弃重启",
+  "serviceRestartCount": "重启次数：{count}",
+  "@serviceRestartCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceStop": "停止",
+  "serviceRestart": "重启",
+  "serviceStopFailed": "停止服务失败",
+  "serviceRestartFailed": "重启服务失败",
+  "serviceGaveUpDesc": "重启次数过多，守护已停止。",
+  "serviceExitCode": "退出码 {code}。",
+  "@serviceExitCode": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceStartAfterReboot": "重启设备后启动",
+  "serviceStartAfterRebootDesc": "适用于已启用且开启守护的服务。",
+  "serviceStartAfterRebootFailed": "更改重启设置失败",
+  "serviceWatchdog": "守护",
+  "serviceWatchdogDesc": "服务崩溃或健康检查失败时自动重启。正常结束的服务保持停止。",
+  "serviceRestartDelay": "重启延迟（秒）",
+  "serviceRestartDelayHelp": "首次重启前的等待时间，之后会逐渐延长。",
+  "serviceMaxRestarts": "最大重启次数",
+  "serviceWindowMinutes": "时间窗口（分钟）",
+  "serviceMaxRestartsHelp": "在该时间内超过此次数后，守护将放弃重启。",
+  "serviceHealthCheck": "健康检查",
+  "serviceHealthNone": "无",
+  "serviceHealthTcp": "端口",
+  "serviceHealthHttp": "URL",
+  "serviceHealthCommand": "命令",
+  "serviceHealthTcpHelp": "设备上的该端口可连接即为正常。",
+  "serviceHealthHttpHelp": "该地址正常响应即为正常。",
+  "serviceHealthCheckCommand": "检查命令",
+  "serviceHealthCommandHelp": "命令以退出码 0 结束即为正常。",
+  "serviceHealthInterval": "检查间隔（秒）",
+  "serviceHealthFailures": "重启前的失败次数",
+  "serviceHealthFailuresHelp": "连续失败达到此次数后重启。",
+  "serviceRangeError": "请输入 {min} 到 {max} 之间的数字",
+  "@serviceRangeError": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceUrlError": "请输入有效的 http 或 https 地址",
+  "serviceHealthCommandError": "请输入检查命令",
+  "serviceRestartNowTitle": "现在重启？",
+  "serviceRestartNowDesc": "“{name}”重启后才会使用新的命令或目录。",
+  "@serviceRestartNowDesc": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceRestartLater": "稍后"
 }

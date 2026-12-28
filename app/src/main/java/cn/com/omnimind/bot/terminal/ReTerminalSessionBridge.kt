@@ -10,6 +10,7 @@ import com.rk.terminal.service.SessionService
 import com.termux.terminal.TerminalSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -61,6 +62,21 @@ object ReTerminalSessionBridge {
         val payload = if (command.endsWith("\n")) command else "$command\n"
         val bytes = payload.toByteArray(Charsets.UTF_8)
         session.write(bytes, 0, bytes.size)
+    }
+
+    /** Without its command a new session is an empty shell that looks like a running service. */
+    suspend fun sendFirstCommand(
+        target: SessionService.HeadlessSessionAccess,
+        command: suspend () -> String
+    ) {
+        try {
+            sendCommand(target, command())
+        } catch (error: Throwable) {
+            withContext(NonCancellable + Dispatchers.Main.immediate) {
+                SessionService.runningBinder()?.discardSession(target)
+            }
+            throw error
+        }
     }
 
     suspend fun stopSession(

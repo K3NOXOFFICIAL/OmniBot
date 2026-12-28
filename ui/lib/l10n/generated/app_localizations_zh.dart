@@ -1558,19 +1558,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get alpineDetectFailed => '检测终端环境失败';
 
   @override
-  String get alpineBootTasksLoadFailed => '读取自启动任务失败';
+  String get alpineBootTasksLoadFailed => '加载服务失败';
 
   @override
   String get alpineConfigOpenFailed => '打开终端环境配置失败';
 
   @override
-  String get alpineBootTaskAdded => '已新增自启动任务';
+  String get alpineBootTaskAdded => '服务已添加';
 
   @override
-  String get alpineBootTaskUpdated => '已更新自启动任务';
+  String get alpineBootTaskUpdated => '服务已更新';
 
   @override
-  String get alpineBootTaskSaveFailed => '保存自启动任务失败';
+  String get alpineBootTaskSaveFailed => '保存服务失败';
 
   @override
   String get alpineBootEnabled => '已开启应用启动时自启动';
@@ -1579,10 +1579,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get alpineBootDisabled => '已关闭自动启动';
 
   @override
-  String get alpineBootTaskUpdateFailed => '更新任务失败';
+  String get alpineBootTaskUpdateFailed => '更新服务失败';
 
   @override
-  String get alpineDeleteBootTask => '删除自启动任务';
+  String get alpineDeleteBootTask => '删除服务';
 
   @override
   String alpineDeleteBootTaskMsg(Object name) {
@@ -1590,16 +1590,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get alpineBootTaskDeleted => '已删除自启动任务';
+  String get alpineBootTaskDeleted => '服务已删除';
 
   @override
-  String get alpineBootTaskDeleteFailed => '删除任务失败';
+  String get alpineBootTaskDeleteFailed => '删除服务失败';
 
   @override
   String get alpineCommandSent => '启动命令已发送';
 
   @override
-  String get alpineStartFailed => '启动任务失败';
+  String get alpineStartFailed => '启动服务失败';
 
   @override
   String get alpineDetecting => '正在检测环境';
@@ -1621,33 +1621,32 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get alpineBootTasks => '自启动任务';
+  String get alpineBootTasks => '服务';
 
   @override
-  String get alpineBootTasksDesc =>
-      '打开 Omnibot 时会在后台检查已启用的任务，并在对应 ReTerminal 会话内启动命令，适合常驻服务。';
+  String get alpineBootTasksDesc => '在终端中持续运行的命令。打开 Omnibot 时会启动已启用的服务。';
 
   @override
-  String get alpineAddTask => '新增任务';
+  String get alpineAddTask => '新增服务';
 
   @override
   String get alpineOpenTerminal => '打开终端';
 
   @override
   String get alpineNoTasksDesc =>
-      '暂无任务。你可以添加例如 `python app.py`、`node server.js`、`./start.sh` 之类的常驻命令。';
+      '暂无服务。你可以添加需要持续运行的命令，例如 `python app.py` 或 `node server.js`。';
 
   @override
-  String get alpineBootOnAppOpen => '开机打开 app 后启动';
+  String get alpineBootOnAppOpen => '随应用启动';
 
   @override
   String get alpineNotEnabled => '未启用';
 
   @override
-  String get alpineRunning => '已在运行';
+  String get alpineRunning => '运行中';
 
   @override
-  String get alpineStartNow => '立即启动';
+  String get alpineStartNow => '启动';
 
   @override
   String get alpineEdit => '编辑';
@@ -1659,19 +1658,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get alpineVersionNotFound => '未检测到';
 
   @override
-  String get alpineTaskNameHint => '请输入任务名称';
+  String get alpineTaskNameHint => '请输入服务名称';
 
   @override
   String get alpineCommandHint => '请输入启动命令';
 
   @override
-  String get alpineEditBootTask => '编辑自启动任务';
+  String get alpineEditBootTask => '编辑服务';
 
   @override
-  String get alpineAddBootTask => '新增自启动任务';
+  String get alpineAddBootTask => '新增服务';
 
   @override
-  String get alpineTaskName => '任务名称';
+  String get alpineTaskName => '服务名称';
 
   @override
   String get alpineTaskNameExample => '例如：本地 API 服务';
@@ -1974,4 +1973,129 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get permissionAccessibilityAndroidGui => 'Android GUI 无障碍权限';
+
+  @override
+  String get serviceStateStopped => '已停止';
+
+  @override
+  String get serviceStateUnhealthy => '异常';
+
+  @override
+  String get serviceStateRestarting => '正在重启';
+
+  @override
+  String get serviceStateGaveUp => '已放弃重启';
+
+  @override
+  String serviceRestartCount(int count) {
+    return '重启次数：$count';
+  }
+
+  @override
+  String get serviceStop => '停止';
+
+  @override
+  String get serviceRestart => '重启';
+
+  @override
+  String get serviceStopFailed => '停止服务失败';
+
+  @override
+  String get serviceRestartFailed => '重启服务失败';
+
+  @override
+  String get serviceGaveUpDesc => '重启次数过多，守护已停止。';
+
+  @override
+  String serviceExitCode(int code) {
+    return '退出码 $code。';
+  }
+
+  @override
+  String get serviceStartAfterReboot => '重启设备后启动';
+
+  @override
+  String get serviceStartAfterRebootDesc => '适用于已启用且开启守护的服务。';
+
+  @override
+  String get serviceStartAfterRebootFailed => '更改重启设置失败';
+
+  @override
+  String get serviceWatchdog => '守护';
+
+  @override
+  String get serviceWatchdogDesc => '服务崩溃或健康检查失败时自动重启。正常结束的服务保持停止。';
+
+  @override
+  String get serviceRestartDelay => '重启延迟（秒）';
+
+  @override
+  String get serviceRestartDelayHelp => '首次重启前的等待时间，之后会逐渐延长。';
+
+  @override
+  String get serviceMaxRestarts => '最大重启次数';
+
+  @override
+  String get serviceWindowMinutes => '时间窗口（分钟）';
+
+  @override
+  String get serviceMaxRestartsHelp => '在该时间内超过此次数后，守护将放弃重启。';
+
+  @override
+  String get serviceHealthCheck => '健康检查';
+
+  @override
+  String get serviceHealthNone => '无';
+
+  @override
+  String get serviceHealthTcp => '端口';
+
+  @override
+  String get serviceHealthHttp => 'URL';
+
+  @override
+  String get serviceHealthCommand => '命令';
+
+  @override
+  String get serviceHealthTcpHelp => '设备上的该端口可连接即为正常。';
+
+  @override
+  String get serviceHealthHttpHelp => '该地址正常响应即为正常。';
+
+  @override
+  String get serviceHealthCheckCommand => '检查命令';
+
+  @override
+  String get serviceHealthCommandHelp => '命令以退出码 0 结束即为正常。';
+
+  @override
+  String get serviceHealthInterval => '检查间隔（秒）';
+
+  @override
+  String get serviceHealthFailures => '重启前的失败次数';
+
+  @override
+  String get serviceHealthFailuresHelp => '连续失败达到此次数后重启。';
+
+  @override
+  String serviceRangeError(int min, int max) {
+    return '请输入 $min 到 $max 之间的数字';
+  }
+
+  @override
+  String get serviceUrlError => '请输入有效的 http 或 https 地址';
+
+  @override
+  String get serviceHealthCommandError => '请输入检查命令';
+
+  @override
+  String get serviceRestartNowTitle => '现在重启？';
+
+  @override
+  String serviceRestartNowDesc(String name) {
+    return '“$name”重启后才会使用新的命令或目录。';
+  }
+
+  @override
+  String get serviceRestartLater => '稍后';
 }

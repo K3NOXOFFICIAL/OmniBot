@@ -3003,7 +3003,7 @@ abstract class AppLocalizations {
   /// No description provided for @alpineBootTasksLoadFailed.
   ///
   /// In zh, this message translates to:
-  /// **'读取自启动任务失败'**
+  /// **'加载服务失败'**
   String get alpineBootTasksLoadFailed;
 
   /// No description provided for @alpineConfigOpenFailed.
@@ -3015,19 +3015,19 @@ abstract class AppLocalizations {
   /// No description provided for @alpineBootTaskAdded.
   ///
   /// In zh, this message translates to:
-  /// **'已新增自启动任务'**
+  /// **'服务已添加'**
   String get alpineBootTaskAdded;
 
   /// No description provided for @alpineBootTaskUpdated.
   ///
   /// In zh, this message translates to:
-  /// **'已更新自启动任务'**
+  /// **'服务已更新'**
   String get alpineBootTaskUpdated;
 
   /// No description provided for @alpineBootTaskSaveFailed.
   ///
   /// In zh, this message translates to:
-  /// **'保存自启动任务失败'**
+  /// **'保存服务失败'**
   String get alpineBootTaskSaveFailed;
 
   /// No description provided for @alpineBootEnabled.
@@ -3045,13 +3045,13 @@ abstract class AppLocalizations {
   /// No description provided for @alpineBootTaskUpdateFailed.
   ///
   /// In zh, this message translates to:
-  /// **'更新任务失败'**
+  /// **'更新服务失败'**
   String get alpineBootTaskUpdateFailed;
 
   /// No description provided for @alpineDeleteBootTask.
   ///
   /// In zh, this message translates to:
-  /// **'删除自启动任务'**
+  /// **'删除服务'**
   String get alpineDeleteBootTask;
 
   /// No description provided for @alpineDeleteBootTaskMsg.
@@ -3063,13 +3063,13 @@ abstract class AppLocalizations {
   /// No description provided for @alpineBootTaskDeleted.
   ///
   /// In zh, this message translates to:
-  /// **'已删除自启动任务'**
+  /// **'服务已删除'**
   String get alpineBootTaskDeleted;
 
   /// No description provided for @alpineBootTaskDeleteFailed.
   ///
   /// In zh, this message translates to:
-  /// **'删除任务失败'**
+  /// **'删除服务失败'**
   String get alpineBootTaskDeleteFailed;
 
   /// No description provided for @alpineCommandSent.
@@ -3081,7 +3081,7 @@ abstract class AppLocalizations {
   /// No description provided for @alpineStartFailed.
   ///
   /// In zh, this message translates to:
-  /// **'启动任务失败'**
+  /// **'启动服务失败'**
   String get alpineStartFailed;
 
   /// No description provided for @alpineDetecting.
@@ -3117,19 +3117,19 @@ abstract class AppLocalizations {
   /// No description provided for @alpineBootTasks.
   ///
   /// In zh, this message translates to:
-  /// **'自启动任务'**
+  /// **'服务'**
   String get alpineBootTasks;
 
   /// No description provided for @alpineBootTasksDesc.
   ///
   /// In zh, this message translates to:
-  /// **'打开 Omnibot 时会在后台检查已启用的任务，并在对应 ReTerminal 会话内启动命令，适合常驻服务。'**
+  /// **'在终端中持续运行的命令。打开 Omnibot 时会启动已启用的服务。'**
   String get alpineBootTasksDesc;
 
   /// No description provided for @alpineAddTask.
   ///
   /// In zh, this message translates to:
-  /// **'新增任务'**
+  /// **'新增服务'**
   String get alpineAddTask;
 
   /// No description provided for @alpineOpenTerminal.
@@ -3141,13 +3141,13 @@ abstract class AppLocalizations {
   /// No description provided for @alpineNoTasksDesc.
   ///
   /// In zh, this message translates to:
-  /// **'暂无任务。你可以添加例如 `python app.py`、`node server.js`、`./start.sh` 之类的常驻命令。'**
+  /// **'暂无服务。你可以添加需要持续运行的命令，例如 `python app.py` 或 `node server.js`。'**
   String get alpineNoTasksDesc;
 
   /// No description provided for @alpineBootOnAppOpen.
   ///
   /// In zh, this message translates to:
-  /// **'开机打开 app 后启动'**
+  /// **'随应用启动'**
   String get alpineBootOnAppOpen;
 
   /// No description provided for @alpineNotEnabled.
@@ -3159,13 +3159,13 @@ abstract class AppLocalizations {
   /// No description provided for @alpineRunning.
   ///
   /// In zh, this message translates to:
-  /// **'已在运行'**
+  /// **'运行中'**
   String get alpineRunning;
 
   /// No description provided for @alpineStartNow.
   ///
   /// In zh, this message translates to:
-  /// **'立即启动'**
+  /// **'启动'**
   String get alpineStartNow;
 
   /// No description provided for @alpineEdit.
@@ -3189,7 +3189,7 @@ abstract class AppLocalizations {
   /// No description provided for @alpineTaskNameHint.
   ///
   /// In zh, this message translates to:
-  /// **'请输入任务名称'**
+  /// **'请输入服务名称'**
   String get alpineTaskNameHint;
 
   /// No description provided for @alpineCommandHint.
@@ -3201,19 +3201,19 @@ abstract class AppLocalizations {
   /// No description provided for @alpineEditBootTask.
   ///
   /// In zh, this message translates to:
-  /// **'编辑自启动任务'**
+  /// **'编辑服务'**
   String get alpineEditBootTask;
 
   /// No description provided for @alpineAddBootTask.
   ///
   /// In zh, this message translates to:
-  /// **'新增自启动任务'**
+  /// **'新增服务'**
   String get alpineAddBootTask;
 
   /// No description provided for @alpineTaskName.
   ///
   /// In zh, this message translates to:
-  /// **'任务名称'**
+  /// **'服务名称'**
   String get alpineTaskName;
 
   /// No description provided for @alpineTaskNameExample.
@@ -3797,6 +3797,240 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'Android GUI 无障碍权限'**
   String get permissionAccessibilityAndroidGui;
+
+  /// No description provided for @serviceStateStopped.
+  ///
+  /// In zh, this message translates to:
+  /// **'已停止'**
+  String get serviceStateStopped;
+
+  /// No description provided for @serviceStateUnhealthy.
+  ///
+  /// In zh, this message translates to:
+  /// **'异常'**
+  String get serviceStateUnhealthy;
+
+  /// No description provided for @serviceStateRestarting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在重启'**
+  String get serviceStateRestarting;
+
+  /// No description provided for @serviceStateGaveUp.
+  ///
+  /// In zh, this message translates to:
+  /// **'已放弃重启'**
+  String get serviceStateGaveUp;
+
+  /// No description provided for @serviceRestartCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'重启次数：{count}'**
+  String serviceRestartCount(int count);
+
+  /// No description provided for @serviceStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止'**
+  String get serviceStop;
+
+  /// No description provided for @serviceRestart.
+  ///
+  /// In zh, this message translates to:
+  /// **'重启'**
+  String get serviceRestart;
+
+  /// No description provided for @serviceStopFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止服务失败'**
+  String get serviceStopFailed;
+
+  /// No description provided for @serviceRestartFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'重启服务失败'**
+  String get serviceRestartFailed;
+
+  /// No description provided for @serviceGaveUpDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'重启次数过多，守护已停止。'**
+  String get serviceGaveUpDesc;
+
+  /// No description provided for @serviceExitCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出码 {code}。'**
+  String serviceExitCode(int code);
+
+  /// No description provided for @serviceStartAfterReboot.
+  ///
+  /// In zh, this message translates to:
+  /// **'重启设备后启动'**
+  String get serviceStartAfterReboot;
+
+  /// No description provided for @serviceStartAfterRebootDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'适用于已启用且开启守护的服务。'**
+  String get serviceStartAfterRebootDesc;
+
+  /// No description provided for @serviceStartAfterRebootFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'更改重启设置失败'**
+  String get serviceStartAfterRebootFailed;
+
+  /// No description provided for @serviceWatchdog.
+  ///
+  /// In zh, this message translates to:
+  /// **'守护'**
+  String get serviceWatchdog;
+
+  /// No description provided for @serviceWatchdogDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务崩溃或健康检查失败时自动重启。正常结束的服务保持停止。'**
+  String get serviceWatchdogDesc;
+
+  /// No description provided for @serviceRestartDelay.
+  ///
+  /// In zh, this message translates to:
+  /// **'重启延迟（秒）'**
+  String get serviceRestartDelay;
+
+  /// No description provided for @serviceRestartDelayHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'首次重启前的等待时间，之后会逐渐延长。'**
+  String get serviceRestartDelayHelp;
+
+  /// No description provided for @serviceMaxRestarts.
+  ///
+  /// In zh, this message translates to:
+  /// **'最大重启次数'**
+  String get serviceMaxRestarts;
+
+  /// No description provided for @serviceWindowMinutes.
+  ///
+  /// In zh, this message translates to:
+  /// **'时间窗口（分钟）'**
+  String get serviceWindowMinutes;
+
+  /// No description provided for @serviceMaxRestartsHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'在该时间内超过此次数后，守护将放弃重启。'**
+  String get serviceMaxRestartsHelp;
+
+  /// No description provided for @serviceHealthCheck.
+  ///
+  /// In zh, this message translates to:
+  /// **'健康检查'**
+  String get serviceHealthCheck;
+
+  /// No description provided for @serviceHealthNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'无'**
+  String get serviceHealthNone;
+
+  /// No description provided for @serviceHealthTcp.
+  ///
+  /// In zh, this message translates to:
+  /// **'端口'**
+  String get serviceHealthTcp;
+
+  /// No description provided for @serviceHealthHttp.
+  ///
+  /// In zh, this message translates to:
+  /// **'URL'**
+  String get serviceHealthHttp;
+
+  /// No description provided for @serviceHealthCommand.
+  ///
+  /// In zh, this message translates to:
+  /// **'命令'**
+  String get serviceHealthCommand;
+
+  /// No description provided for @serviceHealthTcpHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'设备上的该端口可连接即为正常。'**
+  String get serviceHealthTcpHelp;
+
+  /// No description provided for @serviceHealthHttpHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'该地址正常响应即为正常。'**
+  String get serviceHealthHttpHelp;
+
+  /// No description provided for @serviceHealthCheckCommand.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查命令'**
+  String get serviceHealthCheckCommand;
+
+  /// No description provided for @serviceHealthCommandHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'命令以退出码 0 结束即为正常。'**
+  String get serviceHealthCommandHelp;
+
+  /// No description provided for @serviceHealthInterval.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查间隔（秒）'**
+  String get serviceHealthInterval;
+
+  /// No description provided for @serviceHealthFailures.
+  ///
+  /// In zh, this message translates to:
+  /// **'重启前的失败次数'**
+  String get serviceHealthFailures;
+
+  /// No description provided for @serviceHealthFailuresHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'连续失败达到此次数后重启。'**
+  String get serviceHealthFailuresHelp;
+
+  /// No description provided for @serviceRangeError.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入 {min} 到 {max} 之间的数字'**
+  String serviceRangeError(int min, int max);
+
+  /// No description provided for @serviceUrlError.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入有效的 http 或 https 地址'**
+  String get serviceUrlError;
+
+  /// No description provided for @serviceHealthCommandError.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入检查命令'**
+  String get serviceHealthCommandError;
+
+  /// No description provided for @serviceRestartNowTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'现在重启？'**
+  String get serviceRestartNowTitle;
+
+  /// No description provided for @serviceRestartNowDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'“{name}”重启后才会使用新的命令或目录。'**
+  String serviceRestartNowDesc(String name);
+
+  /// No description provided for @serviceRestartLater.
+  ///
+  /// In zh, this message translates to:
+  /// **'稍后'**
+  String get serviceRestartLater;
 }
 
 class _AppLocalizationsDelegate

@@ -5,6 +5,7 @@ import com.rk.libcommons.OmnibotTerminalEnvironment
 import com.rk.libcommons.localBinDir
 import com.rk.libcommons.localLibDir
 import com.rk.libcommons.terminalTempDir
+import com.rk.settings.Settings
 import java.io.File
 
 /** Shared by PTYs and direct processes. A null distribution selects the Android shell. */
@@ -60,6 +61,8 @@ object TerminalProcessEnvironment {
             if (key.isNotBlank()) env[key.trim()] = value
         }
         if (distribution != null) {
+            env["OMNIBOT_MOUNT_SDCARD"] = if (Settings.mount_sdcard) "1" else "0"
+            env["OMNIBOT_MOUNT_STORAGE"] = if (Settings.mount_storage) "1" else "0"
             ProotSeccompCompatibility.applyEnvironment(
                 env, ProotSeccompCompatibility.isSeccompCompatEnabled(context, distribution)
             )

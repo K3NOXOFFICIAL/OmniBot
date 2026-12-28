@@ -83,4 +83,14 @@
     <string name="music_state_completed">Completed</string>
     <string name="music_state_error">Playback Failed</string>
     <string name="music_state_stopped">Stopped</string>
+    <string name="service_watchdog_channel">Service watchdog</string>
+    <string name="service_watchdog_alert_channel">Service watchdog alerts</string>
+    <string name="service_watchdog_stop">Stop</string>
+    <string name="service_watchdog_restart">Restart</string>
+    <string name="service_watchdog_gave_up_title">%1$s keeps stopping</string>
+    <string name="service_watchdog_gave_up_text">The watchdog gave up after too many restarts.</string>
+    <plurals name="service_watchdog_count">
+        <item quantity="one">Watching %1$d service</item>
+        <item quantity="other">Watching %1$d services</item>
+    </plurals>
 </resources>

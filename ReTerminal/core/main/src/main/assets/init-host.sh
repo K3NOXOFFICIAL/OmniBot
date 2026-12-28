@@ -233,6 +233,11 @@ if [ -n "$OMNIBOT_HOST_WORKSPACE" ]; then
     mkdir -p "$ROOTFS_DIR/workspace"
 fi
 
+# /mnt/mt and /mt are aliases of shared storage, so they follow /sdcard.
+if [ "${OMNIBOT_MOUNT_SDCARD:-1}" = "0" ]; then
+    unset OMNIBOT_MT_STORAGE_HOST OMNIBOT_MT_STORAGE_LEGACY_HOST OMNIBOT_MT_STORAGE MT_STORAGE
+fi
+
 if [ -n "$OMNIBOT_MT_STORAGE_HOST" ] && [ -d "$OMNIBOT_MT_STORAGE_HOST" ]; then
     mkdir -p "$ROOTFS_DIR/mnt/mt" "$ROOTFS_DIR/mt"
 fi
@@ -252,8 +257,10 @@ for system_mnt in /apex /odm /product /system /system_ext /vendor \
 done
 unset system_mnt
 
-ARGS="$ARGS -b /sdcard"
-ARGS="$ARGS -b /storage"
+# User settings choose which phone folders are visible. This is a convenience,
+# not a security boundary: PRoot does not isolate the guest from the app's access.
+[ "${OMNIBOT_MOUNT_SDCARD:-1}" = "0" ] || ARGS="$ARGS -b /sdcard"
+[ "${OMNIBOT_MOUNT_STORAGE:-1}" = "0" ] || ARGS="$ARGS -b /storage"
 ARGS="$ARGS -b /dev"
 ARGS="$ARGS -b /data"
 ARGS="$ARGS -b /dev/urandom:/dev/random"
@@ -293,8 +300,6 @@ if [ -e "/proc/self/fd/2" ]; then
   ARGS="$ARGS -b /proc/self/fd/2:/dev/stderr"
 fi
 
-
-ARGS="$ARGS -b $PREFIX"
 ARGS="$ARGS -b /sys"
 
 if [ ! -d "$ROOTFS_DIR/tmp" ]; then

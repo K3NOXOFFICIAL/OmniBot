@@ -49,8 +49,32 @@ class SessionService : Service() {
         // lookups must neither start a service nor retain a binding to an empty one.
         private var running = WeakReference<SessionBinder>(null)
 
+        var headlessSessionListener: HeadlessSessionListener? = null
+
+        /** Set while the host binds this service and holds a foreground service of its own. */
+        var hostKeepsForeground = false
+
         @MainThread
         fun runningBinder(): SessionBinder? = running.get()
+
+        /** The host is about to unbind, so sessions that relied on it need their own foreground. */
+        @MainThread
+        fun releaseHost() {
+            hostKeepsForeground = false
+            running.get()?.retryForeground()
+        }
+    }
+
+    /** Main-thread events of headless sessions that close when their process ends. */
+    interface HeadlessSessionListener {
+        /** The process ended by itself. Its transcript and exit status are still readable. */
+        fun onExited(id: String, session: TerminalSession)
+
+        /** The session was closed on request, or together with the service. */
+        fun onClosed(id: String)
+
+        /** Every session was closed on request, also when there was none. */
+        fun onAllClosed() = Unit
     }
 
     data class HeadlessSessionAccess(
@@ -80,6 +104,9 @@ class SessionService : Service() {
     private val state = MutableStateFlow(SessionState())
     private val sessions get() = state.value.sessions
     private val binder = SessionBinder()
+
+    /** False while only the binding of the host keeps this service alive. */
+    private var foreground = false
     private val notificationManager by lazy {
         getSystemService(NotificationManager::class.java)
     }
@@ -173,10 +200,33 @@ class SessionService : Service() {
             val id = sessions.entries.firstOrNull {
                 it.value.closeOnDetachedExit && it.value.terminal === session
             }?.key ?: return
-            terminateSession(id)
+            removeSession(id)
+            headlessSessionListener?.onExited(id, session)
         }
 
         fun terminateSession(id: String) {
+            if (id !in sessions) return
+            removeSession(id)
+            headlessSessionListener?.onClosed(id)
+        }
+
+        /** Drops a session whose launch failed. Its creator reports that, so the listener hears nothing. */
+        fun discardSession(target: HeadlessSessionAccess) {
+            if (target.created && getSession(target.sessionId) === target.session) {
+                removeSession(target.sessionId)
+            }
+        }
+
+        internal fun retryForeground() {
+            if (foreground || sessions.isEmpty()) return
+            try {
+                startSessionService()
+            } catch (failure: RuntimeException) {
+                Log.w(TAG, "Terminal sessions still have no foreground service", failure)
+            }
+        }
+
+        private fun removeSession(id: String) {
             val removed = sessions[id] ?: return
             val previousIndex = sessions.filterValues { it.kind == SessionKind.INTERACTIVE }.keys
                 .indexOf(id).coerceAtLeast(0)
@@ -191,8 +241,11 @@ class SessionService : Service() {
         }
 
         fun terminateAllSessions() {
+            val closed = sessions.keys
             releaseAll()
             stopEmptyService()
+            closed.forEach { headlessSessionListener?.onClosed(it) }
+            headlessSessionListener?.onAllClosed()
         }
     }
 
@@ -208,16 +261,25 @@ class SessionService : Service() {
             // Replace a dead or incompatible shell without transiently stopping
             // the service, or selecting a background task in the visible view.
             release(previous.terminal)
+            binder.retryForeground()
         } else if (first) {
             try {
                 startSessionService()
                 running = WeakReference(binder)
             } catch (failure: RuntimeException) {
-                binder.terminateAllSessions()
+                if (hostKeepsForeground) {
+                    Log.w(TAG, "Terminal sessions rely on the host foreground service", failure)
+                    running = WeakReference(binder)
+                    return
+                }
+                releaseAll()
+                stopEmptyService()
                 throw failure
             }
-        } else {
+        } else if (foreground) {
             updateNotification()
+        } else {
+            binder.retryForeground()
         }
     }
 
@@ -236,6 +298,7 @@ class SessionService : Service() {
 
     private fun stopEmptyService() {
         if (running.get() === binder) running.clear()
+        foreground = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -249,7 +312,9 @@ class SessionService : Service() {
 
     override fun onDestroy() {
         if (running.get() === binder) running.clear()
+        val closed = sessions.keys
         releaseAll()
+        closed.forEach { headlessSessionListener?.onClosed(it) }
         super.onDestroy()
     }
 
@@ -264,6 +329,7 @@ class SessionService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        foreground = true
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -363,6 +429,7 @@ class SessionService : Service() {
     }
 
     private fun updateNotification() {
+        if (!foreground) return
         val notification = createNotification()
         notificationManager.notify(NOTIFICATION_ID, notification)
     }

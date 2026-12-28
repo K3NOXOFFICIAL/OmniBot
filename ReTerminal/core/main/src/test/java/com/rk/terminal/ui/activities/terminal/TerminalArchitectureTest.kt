@@ -103,6 +103,19 @@ class TerminalArchitectureTest {
     }
 
     @Test
+    fun phoneFolderSettingsReachLinuxLaunchesAndDefaultToVisible() {
+        fun mounts(distribution: TerminalDistribution.Spec?) =
+            TerminalProcessEnvironment.build(application, "shell", distribution)
+                .let { it["OMNIBOT_MOUNT_SDCARD"] to it["OMNIBOT_MOUNT_STORAGE"] }
+        assertEquals("1" to "1", mounts(TerminalDistribution.alpine))
+        Settings.mount_sdcard = false
+        assertEquals("0" to "1", mounts(TerminalDistribution.alpine))
+        Settings.mount_storage = false
+        assertEquals("0" to "0", mounts(TerminalDistribution.ubuntu))
+        assertEquals(null to null, mounts(null))
+    }
+
+    @Test
     fun sessionsInheritHomeAndNoLongerReceiveTheLegacyVariables() {
         fun environment(workingMode: Int): List<String> {
             val session = TerminalSessionFactory.createSession(

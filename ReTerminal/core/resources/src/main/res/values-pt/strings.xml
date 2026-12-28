@@ -12,6 +12,11 @@
     <string name="proot_mode_compatibility">Compatibilidade (sem aceleração seccomp)</string>
     <string name="all_file_access">Acesso total a arquivos</string>
     <string name="all_file_access_desc">Habilitar acesso a /sdcard e /storage</string>
+    <string name="section_sandbox_folders">Pastas do telefone no Linux</string>
+    <string name="mount_sdcard">Mostrar /sdcard</string>
+    <string name="mount_sdcard_desc">Também controla /mnt/mt e /mt. Vale para novas sessões.</string>
+    <string name="mount_storage">Mostrar /storage</string>
+    <string name="mount_storage_desc">Inclui cartões SD e o armazenamento compartilhado em /storage/emulated/0. Vale para novas sessões. Estas opções não são uma barreira de segurança.</string>
     <string name="text_size">Tamanho do texto</string>
     <string name="font_hint">Apenas fontes monoespaçadas são suportadas. Fontes proporcionais podem não renderizar corretamente.</string>
     <string name="no_font_selected">Nenhuma fonte selecionada</string>

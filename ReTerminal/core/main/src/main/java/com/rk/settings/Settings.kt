@@ -50,6 +50,14 @@ object Settings {
         )
         set(value) = Preference.setInt(key = "ubuntu_package_mirror", value)
 
+    var mount_sdcard
+        get() = Preference.getBoolean(key = "mount_sdcard", default = true)
+        set(value) = Preference.setBoolean(key = "mount_sdcard", value)
+
+    var mount_storage
+        get() = Preference.getBoolean(key = "mount_storage", default = true)
+        set(value) = Preference.setBoolean(key = "mount_storage", value)
+
     var custom_background_name
         get() = Preference.getString(key = "custom_bg_name", default = "No Image Selected")
         set(value) = Preference.setString(key = "custom_bg_name", value)

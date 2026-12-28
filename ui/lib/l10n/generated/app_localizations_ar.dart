@@ -1648,19 +1648,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get alpineDetectFailed => 'فشل فحص بيئة الطرفية';
 
   @override
-  String get alpineBootTasksLoadFailed => 'فشل تحميل مهام بدء التشغيل';
+  String get alpineBootTasksLoadFailed => 'تعذر تحميل الخدمات';
 
   @override
   String get alpineConfigOpenFailed => 'فشل فتح إعدادات بيئة الطرفية';
 
   @override
-  String get alpineBootTaskAdded => 'تمت إضافة مهمة بدء التشغيل';
+  String get alpineBootTaskAdded => 'تمت إضافة الخدمة';
 
   @override
-  String get alpineBootTaskUpdated => 'تم تحديث مهمة بدء التشغيل';
+  String get alpineBootTaskUpdated => 'تم تحديث الخدمة';
 
   @override
-  String get alpineBootTaskSaveFailed => 'فشل حفظ مهمة بدء التشغيل';
+  String get alpineBootTaskSaveFailed => 'تعذر حفظ الخدمة';
 
   @override
   String get alpineBootEnabled => 'تم تفعيل التشغيل التلقائي عند فتح التطبيق';
@@ -1669,10 +1669,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get alpineBootDisabled => 'تم تعطيل التشغيل التلقائي';
 
   @override
-  String get alpineBootTaskUpdateFailed => 'فشل تحديث المهمة';
+  String get alpineBootTaskUpdateFailed => 'تعذر تحديث الخدمة';
 
   @override
-  String get alpineDeleteBootTask => 'حذف مهمة بدء التشغيل';
+  String get alpineDeleteBootTask => 'حذف الخدمة';
 
   @override
   String alpineDeleteBootTaskMsg(Object name) {
@@ -1680,16 +1680,16 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get alpineBootTaskDeleted => 'تم حذف مهمة بدء التشغيل';
+  String get alpineBootTaskDeleted => 'تم حذف الخدمة';
 
   @override
-  String get alpineBootTaskDeleteFailed => 'فشل حذف المهمة';
+  String get alpineBootTaskDeleteFailed => 'تعذر حذف الخدمة';
 
   @override
   String get alpineCommandSent => 'تم إرسال أمر البدء';
 
   @override
-  String get alpineStartFailed => 'فشل بدء المهمة';
+  String get alpineStartFailed => 'تعذر بدء الخدمة';
 
   @override
   String get alpineDetecting => 'جارٍ فحص البيئة';
@@ -1712,24 +1712,24 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get alpineBootTasks => 'مهام بدء التشغيل';
+  String get alpineBootTasks => 'الخدمات';
 
   @override
   String get alpineBootTasksDesc =>
-      'عند فتح Omnibot، يتم فحص المهام المفعلة في الخلفية وتُبدأ الأوامر في جلسة ReTerminal المقابلة. مناسبة للخدمات المستمرة.';
+      'أوامر تستمر في العمل داخل الطرفية. تبدأ الخدمات المفعلة عند فتح Omnibot.';
 
   @override
-  String get alpineAddTask => 'إضافة مهمة';
+  String get alpineAddTask => 'إضافة خدمة';
 
   @override
   String get alpineOpenTerminal => 'فتح الطرفية';
 
   @override
   String get alpineNoTasksDesc =>
-      'لا توجد مهام. يمكنك إضافة أوامر مستمرة مثل `python app.py` أو `node server.js` أو `./start.sh`.';
+      'لا توجد خدمات بعد. أضف أمرا يجب أن يستمر في العمل، مثل `python app.py` أو `node server.js`.';
 
   @override
-  String get alpineBootOnAppOpen => 'البدء بعد فتح التطبيق عند التشغيل';
+  String get alpineBootOnAppOpen => 'تبدأ مع التطبيق';
 
   @override
   String get alpineNotEnabled => 'غير مفعل';
@@ -1738,7 +1738,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get alpineRunning => 'قيد التشغيل';
 
   @override
-  String get alpineStartNow => 'ابدأ الآن';
+  String get alpineStartNow => 'بدء';
 
   @override
   String get alpineEdit => 'تعديل';
@@ -1750,19 +1750,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get alpineVersionNotFound => 'غير مكتشف';
 
   @override
-  String get alpineTaskNameHint => 'أدخل اسم المهمة';
+  String get alpineTaskNameHint => 'أدخل اسم الخدمة';
 
   @override
   String get alpineCommandHint => 'أدخل أمر البدء';
 
   @override
-  String get alpineEditBootTask => 'تعديل مهمة بدء التشغيل';
+  String get alpineEditBootTask => 'تعديل الخدمة';
 
   @override
-  String get alpineAddBootTask => 'إضافة مهمة بدء التشغيل';
+  String get alpineAddBootTask => 'إضافة خدمة';
 
   @override
-  String get alpineTaskName => 'اسم المهمة';
+  String get alpineTaskName => 'اسم الخدمة';
 
   @override
   String get alpineTaskNameExample => 'مثال: خدمة API محلية';
@@ -2071,4 +2071,137 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'إذن إمكانية الوصول لواجهة Android';
+
+  @override
+  String get serviceStateStopped => 'متوقفة';
+
+  @override
+  String get serviceStateUnhealthy => 'غير سليمة';
+
+  @override
+  String get serviceStateRestarting => 'تتم إعادة التشغيل';
+
+  @override
+  String get serviceStateGaveUp => 'توقفت المحاولات';
+
+  @override
+  String serviceRestartCount(int count) {
+    return 'مرات إعادة التشغيل: $count';
+  }
+
+  @override
+  String get serviceStop => 'إيقاف';
+
+  @override
+  String get serviceRestart => 'إعادة التشغيل';
+
+  @override
+  String get serviceStopFailed => 'تعذر إيقاف الخدمة';
+
+  @override
+  String get serviceRestartFailed => 'تعذرت إعادة تشغيل الخدمة';
+
+  @override
+  String get serviceGaveUpDesc =>
+      'توقفت المراقبة بعد محاولات إعادة تشغيل كثيرة.';
+
+  @override
+  String serviceExitCode(int code) {
+    return 'رمز الخروج $code.';
+  }
+
+  @override
+  String get serviceStartAfterReboot => 'البدء بعد إعادة تشغيل الجهاز';
+
+  @override
+  String get serviceStartAfterRebootDesc =>
+      'يشمل الخدمات المفعلة التي تعمل مراقبتها.';
+
+  @override
+  String get serviceStartAfterRebootFailed => 'تعذر تغيير إعداد إعادة التشغيل';
+
+  @override
+  String get serviceWatchdog => 'المراقبة';
+
+  @override
+  String get serviceWatchdogDesc =>
+      'تعيد تشغيل الخدمة عند تعطلها أو فشل فحص سلامتها. الخدمة التي تنتهي بشكل طبيعي تبقى متوقفة.';
+
+  @override
+  String get serviceRestartDelay => 'مهلة إعادة التشغيل (بالثواني)';
+
+  @override
+  String get serviceRestartDelayHelp =>
+      'الانتظار قبل أول إعادة تشغيل، ثم تطول المدة لاحقا.';
+
+  @override
+  String get serviceMaxRestarts => 'أقصى عدد للمرات';
+
+  @override
+  String get serviceWindowMinutes => 'خلال (بالدقائق)';
+
+  @override
+  String get serviceMaxRestartsHelp =>
+      'إذا زاد العدد عن ذلك خلال هذه المدة، تتوقف المراقبة عن المحاولة.';
+
+  @override
+  String get serviceHealthCheck => 'فحص السلامة';
+
+  @override
+  String get serviceHealthNone => 'بدون';
+
+  @override
+  String get serviceHealthTcp => 'المنفذ';
+
+  @override
+  String get serviceHealthHttp => 'URL';
+
+  @override
+  String get serviceHealthCommand => 'أمر';
+
+  @override
+  String get serviceHealthTcpHelp =>
+      'سليمة عندما يقبل هذا المنفذ على الجهاز الاتصال.';
+
+  @override
+  String get serviceHealthHttpHelp => 'سليمة عندما يستجيب العنوان دون خطأ.';
+
+  @override
+  String get serviceHealthCheckCommand => 'أمر الفحص';
+
+  @override
+  String get serviceHealthCommandHelp =>
+      'سليمة عندما ينتهي الأمر برمز الخروج 0.';
+
+  @override
+  String get serviceHealthInterval => 'الفحص كل (بالثواني)';
+
+  @override
+  String get serviceHealthFailures => 'مرات الفشل قبل إعادة التشغيل';
+
+  @override
+  String get serviceHealthFailuresHelp =>
+      'عدد مرات الفشل المتتالية التي تؤدي إلى إعادة التشغيل.';
+
+  @override
+  String serviceRangeError(int min, int max) {
+    return 'أدخل رقما من $min إلى $max';
+  }
+
+  @override
+  String get serviceUrlError => 'أدخل عنوان http أو https صالحا';
+
+  @override
+  String get serviceHealthCommandError => 'أدخل أمر الفحص';
+
+  @override
+  String get serviceRestartNowTitle => 'إعادة التشغيل الآن؟';
+
+  @override
+  String serviceRestartNowDesc(String name) {
+    return 'ستستخدم \"$name\" الأمر أو المجلد الجديد بعد إعادة التشغيل.';
+  }
+
+  @override
+  String get serviceRestartLater => 'لاحقا';
 }

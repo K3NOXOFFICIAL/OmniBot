@@ -1689,22 +1689,20 @@ class AppLocalizationsPt extends AppLocalizations {
   String get alpineDetectFailed => 'Falha ao detectar o ambiente de terminal';
 
   @override
-  String get alpineBootTasksLoadFailed =>
-      'Falha ao carregar tarefas de inicialização';
+  String get alpineBootTasksLoadFailed => 'Falha ao carregar os serviços';
 
   @override
   String get alpineConfigOpenFailed =>
       'Falha ao abrir a configuração do ambiente de terminal';
 
   @override
-  String get alpineBootTaskAdded => 'Tarefa de inicialização adicionada';
+  String get alpineBootTaskAdded => 'Serviço adicionado';
 
   @override
-  String get alpineBootTaskUpdated => 'Tarefa de inicialização atualizada';
+  String get alpineBootTaskUpdated => 'Serviço atualizado';
 
   @override
-  String get alpineBootTaskSaveFailed =>
-      'Falha ao salvar tarefa de inicialização';
+  String get alpineBootTaskSaveFailed => 'Falha ao salvar o serviço';
 
   @override
   String get alpineBootEnabled => 'Início automático ativado ao abrir o app';
@@ -1713,10 +1711,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get alpineBootDisabled => 'Início automático desativado';
 
   @override
-  String get alpineBootTaskUpdateFailed => 'Falha ao atualizar tarefa';
+  String get alpineBootTaskUpdateFailed => 'Falha ao atualizar o serviço';
 
   @override
-  String get alpineDeleteBootTask => 'Excluir tarefa de inicialização';
+  String get alpineDeleteBootTask => 'Excluir serviço';
 
   @override
   String alpineDeleteBootTaskMsg(Object name) {
@@ -1724,16 +1722,16 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get alpineBootTaskDeleted => 'Tarefa de inicialização excluída';
+  String get alpineBootTaskDeleted => 'Serviço excluído';
 
   @override
-  String get alpineBootTaskDeleteFailed => 'Falha ao excluir tarefa';
+  String get alpineBootTaskDeleteFailed => 'Falha ao excluir o serviço';
 
   @override
   String get alpineCommandSent => 'Comando de inicialização enviado';
 
   @override
-  String get alpineStartFailed => 'Falha ao iniciar tarefa';
+  String get alpineStartFailed => 'Falha ao iniciar o serviço';
 
   @override
   String get alpineDetecting => 'Detectando ambiente';
@@ -1756,24 +1754,24 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get alpineBootTasks => 'Tarefas de inicialização';
+  String get alpineBootTasks => 'Serviços';
 
   @override
   String get alpineBootTasksDesc =>
-      'Ao abrir o Omnibot, as tarefas ativadas são verificadas em segundo plano e iniciadas na sessão correspondente do ReTerminal. Ideal para serviços contínuos.';
+      'Comandos que continuam em execução no terminal. Os serviços ativados iniciam quando o Omnibot abre.';
 
   @override
-  String get alpineAddTask => 'Adicionar tarefa';
+  String get alpineAddTask => 'Adicionar serviço';
 
   @override
   String get alpineOpenTerminal => 'Abrir terminal';
 
   @override
   String get alpineNoTasksDesc =>
-      'Nenhuma tarefa. Você pode adicionar comandos persistentes como `python app.py`, `node server.js` ou `./start.sh`.';
+      'Nenhum serviço ainda. Adicione um comando que deve continuar em execução, como `python app.py` ou `node server.js`.';
 
   @override
-  String get alpineBootOnAppOpen => 'Iniciar ao abrir o app';
+  String get alpineBootOnAppOpen => 'Inicia com o app';
 
   @override
   String get alpineNotEnabled => 'Desativado';
@@ -1782,7 +1780,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get alpineRunning => 'Em execução';
 
   @override
-  String get alpineStartNow => 'Iniciar agora';
+  String get alpineStartNow => 'Iniciar';
 
   @override
   String get alpineEdit => 'Editar';
@@ -1794,19 +1792,19 @@ class AppLocalizationsPt extends AppLocalizations {
   String get alpineVersionNotFound => 'Não detectado';
 
   @override
-  String get alpineTaskNameHint => 'Insira o nome da tarefa';
+  String get alpineTaskNameHint => 'Digite o nome do serviço';
 
   @override
   String get alpineCommandHint => 'Insira o comando de inicialização';
 
   @override
-  String get alpineEditBootTask => 'Editar tarefa de inicialização';
+  String get alpineEditBootTask => 'Editar serviço';
 
   @override
-  String get alpineAddBootTask => 'Adicionar tarefa de inicialização';
+  String get alpineAddBootTask => 'Adicionar serviço';
 
   @override
-  String get alpineTaskName => 'Nome da tarefa';
+  String get alpineTaskName => 'Nome do serviço';
 
   @override
   String get alpineTaskNameExample => 'ex.: Serviço de API local';
@@ -2119,4 +2117,138 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'Permissão de acessibilidade GUI do Android';
+
+  @override
+  String get serviceStateStopped => 'Parado';
+
+  @override
+  String get serviceStateUnhealthy => 'Com falha';
+
+  @override
+  String get serviceStateRestarting => 'Reiniciando';
+
+  @override
+  String get serviceStateGaveUp => 'Desistiu';
+
+  @override
+  String serviceRestartCount(int count) {
+    return 'Reinícios: $count';
+  }
+
+  @override
+  String get serviceStop => 'Parar';
+
+  @override
+  String get serviceRestart => 'Reiniciar';
+
+  @override
+  String get serviceStopFailed => 'Falha ao parar o serviço';
+
+  @override
+  String get serviceRestartFailed => 'Falha ao reiniciar o serviço';
+
+  @override
+  String get serviceGaveUpDesc => 'O monitor parou após muitos reinícios.';
+
+  @override
+  String serviceExitCode(int code) {
+    return 'Código de saída $code.';
+  }
+
+  @override
+  String get serviceStartAfterReboot => 'Iniciar após reinicialização';
+
+  @override
+  String get serviceStartAfterRebootDesc =>
+      'Vale para serviços ativados com o monitor ligado.';
+
+  @override
+  String get serviceStartAfterRebootFailed =>
+      'Falha ao alterar a opção de reinicialização';
+
+  @override
+  String get serviceWatchdog => 'Monitor';
+
+  @override
+  String get serviceWatchdogDesc =>
+      'Reinicia o serviço quando ele trava ou falha na verificação. Um serviço que termina normalmente continua parado.';
+
+  @override
+  String get serviceRestartDelay => 'Espera para reiniciar (segundos)';
+
+  @override
+  String get serviceRestartDelayHelp =>
+      'Espera antes do primeiro reinício. As próximas são maiores.';
+
+  @override
+  String get serviceMaxRestarts => 'Máx. de reinícios';
+
+  @override
+  String get serviceWindowMinutes => 'Em (minutos)';
+
+  @override
+  String get serviceMaxRestartsHelp =>
+      'Se passar desse número nesse período, o monitor desiste.';
+
+  @override
+  String get serviceHealthCheck => 'Verificação de saúde';
+
+  @override
+  String get serviceHealthNone => 'Nenhuma';
+
+  @override
+  String get serviceHealthTcp => 'Porta';
+
+  @override
+  String get serviceHealthHttp => 'URL';
+
+  @override
+  String get serviceHealthCommand => 'Comando';
+
+  @override
+  String get serviceHealthTcpHelp =>
+      'Saudável quando esta porta do aparelho aceita conexão.';
+
+  @override
+  String get serviceHealthHttpHelp =>
+      'Saudável quando a URL responde sem erro.';
+
+  @override
+  String get serviceHealthCheckCommand => 'Comando de verificação';
+
+  @override
+  String get serviceHealthCommandHelp =>
+      'Saudável quando o comando termina com código 0.';
+
+  @override
+  String get serviceHealthInterval => 'Verificar a cada (segundos)';
+
+  @override
+  String get serviceHealthFailures => 'Falhas antes de reiniciar';
+
+  @override
+  String get serviceHealthFailuresHelp =>
+      'Falhas seguidas que causam um reinício.';
+
+  @override
+  String serviceRangeError(int min, int max) {
+    return 'Digite um número de $min a $max';
+  }
+
+  @override
+  String get serviceUrlError => 'Digite uma URL http ou https válida';
+
+  @override
+  String get serviceHealthCommandError => 'Digite o comando de verificação';
+
+  @override
+  String get serviceRestartNowTitle => 'Reiniciar agora?';
+
+  @override
+  String serviceRestartNowDesc(String name) {
+    return '\"$name\" usará o novo comando ou pasta após reiniciar.';
+  }
+
+  @override
+  String get serviceRestartLater => 'Mais tarde';
 }

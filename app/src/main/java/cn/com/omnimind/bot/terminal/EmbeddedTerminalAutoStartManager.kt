@@ -1,36 +1,12 @@
 package cn.com.omnimind.bot.terminal
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
-import cn.com.omnimind.baselib.util.OmniLog
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import java.util.UUID
 
 class EmbeddedTerminalAutoStartManager(
     private val context: Context
 ) {
-    data class AutoStartTaskSnapshot(
-        val id: String,
-        val name: String,
-        val command: String,
-        val workingDirectory: String?,
-        val enabled: Boolean,
-        val running: Boolean,
-        val sessionId: String
-    ) {
-        fun toMap(): Map<String, Any?> = mapOf(
-            "id" to id,
-            "name" to name,
-            "command" to command,
-            "workingDirectory" to workingDirectory,
-            "enabled" to enabled,
-            "running" to running,
-            "sessionId" to sessionId
-        )
-    }
-
     data class TaskRunResult(
         val taskId: String,
         val started: Boolean,
@@ -47,168 +23,94 @@ class EmbeddedTerminalAutoStartManager(
         )
     }
 
-    @Serializable
-    private data class StoredAutoStartTask(
-        val id: String,
-        val name: String,
-        val command: String,
-        val workingDirectory: String? = null,
-        val enabled: Boolean = true
-    )
+    private val store = AutoStartTaskStore(context)
+    private val runtime get() = ServiceWatchdogRuntime.get(context)
 
-    companion object {
-        private const val TAG = "EmbeddedTerminalAutoStart"
-        private const val PREFS_NAME = "embedded_terminal_auto_start"
-        private const val KEY_TASKS_JSON = "tasks_json"
-    }
+    var startAfterReboot: Boolean by store::startAfterReboot
 
-    private val prefs by lazy {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    }
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
+    suspend fun listTasks(): List<Map<String, Any?>> = store.load().map { snapshot(it) }
 
-    suspend fun listTasks(): List<AutoStartTaskSnapshot> {
-        return loadTasks().map { task ->
-            task.toSnapshot(
-                running = ReTerminalSessionBridge.getSession(context, task.sessionId())?.isRunning == true
-            )
-        }
-    }
-
-    suspend fun saveTask(
-        id: String?,
-        name: String,
-        command: String,
-        workingDirectory: String?,
-        enabled: Boolean
-    ): AutoStartTaskSnapshot {
-        val normalizedName = name.trim()
-        val normalizedCommand = command.trim()
-        val normalizedWorkingDirectory = workingDirectory?.trim()?.takeIf { it.isNotEmpty() }
-        require(normalizedName.isNotEmpty()) { "名称不能为空" }
-        require(normalizedCommand.isNotEmpty()) { "命令不能为空" }
-
-        val tasks = loadTasks().toMutableList()
-        val existingIndex = id?.trim()?.takeIf { it.isNotEmpty() }?.let { taskId ->
-            tasks.indexOfFirst { it.id == taskId }
-        } ?: -1
-
-        val storedTask = StoredAutoStartTask(
-            id = if (existingIndex >= 0) tasks[existingIndex].id else UUID.randomUUID().toString(),
-            name = normalizedName,
-            command = normalizedCommand,
-            workingDirectory = normalizedWorkingDirectory,
-            enabled = enabled
-        )
-
-        if (existingIndex >= 0) {
-            tasks[existingIndex] = storedTask
-        } else {
-            tasks.add(storedTask)
-        }
-        persistTasks(tasks)
-        return storedTask.toSnapshot(
-            running = ReTerminalSessionBridge.getSession(context, storedTask.sessionId())?.isRunning == true
-        )
+    /** Reads the task fields of a channel call. An absent field keeps its default. */
+    suspend fun saveTask(fields: Map<String, Any?>): Map<String, Any?> {
+        fun int(key: String, default: Int) = (fields[key] as? Number)?.toInt() ?: default
+        val tasks = store.load()
+        val requestedId = (fields["id"] as? String)?.trim()
+        val existing = tasks.firstOrNull { it.id == requestedId }
+        val defaults = existing ?: StoredAutoStartTask(UUID.randomUUID().toString(), "", "")
+        val task = StoredAutoStartTask(
+            id = defaults.id,
+            name = (fields["name"] as? String).orEmpty(),
+            command = (fields["command"] as? String).orEmpty(),
+            workingDirectory = fields["workingDirectory"] as? String,
+            enabled = fields["enabled"] != false,
+            watchdog = fields["watchdog"] as? Boolean ?: defaults.watchdog,
+            restartDelaySeconds = int("restartDelaySeconds", defaults.restartDelaySeconds),
+            maxRestarts = int("maxRestarts", defaults.maxRestarts),
+            windowMinutes = int("windowMinutes", defaults.windowMinutes),
+            healthType = fields["healthType"] as? String ?: defaults.healthType,
+            healthTarget = fields["healthTarget"] as? String ?: defaults.healthTarget,
+            healthIntervalSeconds = int("healthIntervalSeconds", defaults.healthIntervalSeconds),
+            healthFailureThreshold = int("healthFailureThreshold", defaults.healthFailureThreshold)
+        ).validated()
+        store.save(if (existing == null) tasks + task else tasks.map { if (it.id == task.id) task else it })
+        runtime.onTaskSaved(task)
+        return snapshot(task)
     }
 
     suspend fun deleteTask(taskId: String) {
-        val normalizedTaskId = taskId.trim()
-        if (normalizedTaskId.isEmpty()) {
-            return
-        }
-        val tasks = loadTasks()
-        val task = tasks.firstOrNull { it.id == normalizedTaskId } ?: return
-        persistTasks(tasks.filterNot { it.id == normalizedTaskId })
-        runCatching {
-            ReTerminalSessionBridge.stopSession(context, task.sessionId())
-        }
+        val task = find(taskId) ?: return
+        store.save(store.load().filterNot { it.id == task.id })
+        runtime.delete(task)
     }
 
-    suspend fun runTaskNow(taskId: String): TaskRunResult {
-        val normalizedTaskId = taskId.trim()
-        val task = loadTasks().firstOrNull { it.id == normalizedTaskId }
-            ?: return TaskRunResult(
-                taskId = normalizedTaskId,
-                started = false,
-                alreadyRunning = false,
-                message = "未找到对应的自启动任务。",
-                sessionId = ""
-            )
-        return launchTask(task)
+    suspend fun runTaskNow(taskId: String): TaskRunResult =
+        find(taskId)?.let { runtime.start(it) } ?: notFound(taskId)
+
+    suspend fun restartTask(taskId: String): TaskRunResult =
+        find(taskId)?.let { runtime.restart(it) } ?: notFound(taskId)
+
+    suspend fun stopTask(taskId: String) {
+        find(taskId)?.let { runtime.stop(it) }
     }
 
-    suspend fun runEnabledTasksOnAppOpen() {
-        loadTasks()
-            .asSequence()
-            .filter { it.enabled }
-            .forEach { task ->
-                runCatching {
-                    launchTask(task)
-                }.onFailure { error ->
-                    OmniLog.e(
-                        TAG,
-                        "Failed to start terminal auto-start task: ${task.name}",
-                        error
-                    )
-                }
-            }
-    }
+    suspend fun runEnabledTasksOnAppOpen() = runtime.startEnabled()
 
-    private suspend fun launchTask(task: StoredAutoStartTask): TaskRunResult {
-        val sessionId = task.sessionId()
-        val result = EmbeddedTerminalRuntime.launchBackgroundServiceSession(
-            context = context,
-            sessionId = sessionId,
-            command = task.command,
-            workingDirectory = task.workingDirectory
+    private fun find(taskId: String) = store.load().firstOrNull { it.id == taskId.trim() }
+
+    private fun notFound(taskId: String) = TaskRunResult(
+        taskId = taskId.trim(),
+        started = false,
+        alreadyRunning = false,
+        message = t("未找到对应的自启动任务。", "The auto-start task was not found."),
+        sessionId = ""
+    )
+
+    private suspend fun snapshot(task: StoredAutoStartTask): Map<String, Any?> {
+        val (status, lastOutput) = runtime.status(task.id)
+        return mapOf(
+            "id" to task.id,
+            "name" to task.name,
+            "command" to task.command,
+            "workingDirectory" to task.workingDirectory,
+            "enabled" to task.enabled,
+            "watchdog" to task.watchdog,
+            "restartDelaySeconds" to task.restartDelaySeconds,
+            "maxRestarts" to task.maxRestarts,
+            "windowMinutes" to task.windowMinutes,
+            "healthType" to task.healthType,
+            "healthTarget" to task.healthTarget,
+            "healthIntervalSeconds" to task.healthIntervalSeconds,
+            "healthFailureThreshold" to task.healthFailureThreshold,
+            "running" to (ReTerminalSessionBridge.getSession(context, task.sessionId)?.isRunning == true),
+            "sessionId" to task.sessionId,
+            "state" to status.state.wire,
+            "restartCount" to status.restartCount,
+            "lastExitAt" to status.lastExitAt,
+            "lastExitCode" to status.lastExitCode,
+            "lastHealthError" to status.lastHealthError,
+            "lastOutput" to lastOutput
         )
-        return TaskRunResult(
-            taskId = task.id,
-            started = result.started,
-            alreadyRunning = result.alreadyRunning,
-            message = result.message,
-            sessionId = sessionId
-        )
-    }
-
-    private fun loadTasks(): List<StoredAutoStartTask> {
-        val raw = prefs.getString(KEY_TASKS_JSON, null)?.trim().orEmpty()
-        if (raw.isEmpty()) {
-            return emptyList()
-        }
-        return runCatching {
-            json.decodeFromString<List<StoredAutoStartTask>>(raw)
-        }.getOrElse {
-            OmniLog.e(TAG, "Failed to parse terminal auto-start tasks", it)
-            emptyList()
-        }
-    }
-
-    private fun persistTasks(tasks: List<StoredAutoStartTask>) {
-        prefs.edit().putString(KEY_TASKS_JSON, json.encodeToString(tasks)).apply()
-    }
-
-    private fun StoredAutoStartTask.toSnapshot(running: Boolean): AutoStartTaskSnapshot {
-        return AutoStartTaskSnapshot(
-            id = id,
-            name = name,
-            command = command,
-            workingDirectory = workingDirectory,
-            enabled = enabled,
-            running = running,
-            sessionId = sessionId()
-        )
-    }
-
-    private fun StoredAutoStartTask.sessionId(): String {
-        val normalizedId = id.lowercase()
-            .replace(Regex("[^a-z0-9]+"), "")
-            .take(24)
-            .ifEmpty { "task" }
-        return "autostart_$normalizedId"
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

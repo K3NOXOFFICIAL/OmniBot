@@ -1666,20 +1666,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alpineDetectFailed => 'Failed to detect terminal environment';
 
   @override
-  String get alpineBootTasksLoadFailed => 'Failed to load boot tasks';
+  String get alpineBootTasksLoadFailed => 'Failed to load services';
 
   @override
   String get alpineConfigOpenFailed =>
       'Failed to open terminal environment config';
 
   @override
-  String get alpineBootTaskAdded => 'Boot task added';
+  String get alpineBootTaskAdded => 'Service added';
 
   @override
-  String get alpineBootTaskUpdated => 'Boot task updated';
+  String get alpineBootTaskUpdated => 'Service updated';
 
   @override
-  String get alpineBootTaskSaveFailed => 'Failed to save boot task';
+  String get alpineBootTaskSaveFailed => 'Failed to save the service';
 
   @override
   String get alpineBootEnabled => 'Enabled auto-start on app launch';
@@ -1688,10 +1688,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alpineBootDisabled => 'Disabled auto-start';
 
   @override
-  String get alpineBootTaskUpdateFailed => 'Failed to update task';
+  String get alpineBootTaskUpdateFailed => 'Failed to update the service';
 
   @override
-  String get alpineDeleteBootTask => 'Delete Boot Task';
+  String get alpineDeleteBootTask => 'Delete service';
 
   @override
   String alpineDeleteBootTaskMsg(Object name) {
@@ -1699,16 +1699,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get alpineBootTaskDeleted => 'Boot task deleted';
+  String get alpineBootTaskDeleted => 'Service deleted';
 
   @override
-  String get alpineBootTaskDeleteFailed => 'Failed to delete task';
+  String get alpineBootTaskDeleteFailed => 'Failed to delete the service';
 
   @override
   String get alpineCommandSent => 'Start command sent';
 
   @override
-  String get alpineStartFailed => 'Failed to start task';
+  String get alpineStartFailed => 'Failed to start the service';
 
   @override
   String get alpineDetecting => 'Detecting environment';
@@ -1731,24 +1731,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get alpineBootTasks => 'Boot Tasks';
+  String get alpineBootTasks => 'Services';
 
   @override
   String get alpineBootTasksDesc =>
-      'When Omnibot opens, enabled tasks are checked in the background and commands are started in the corresponding ReTerminal session. Suitable for persistent services.';
+      'Commands that keep running in the terminal. Enabled services start when Omnibot opens.';
 
   @override
-  String get alpineAddTask => 'Add Task';
+  String get alpineAddTask => 'Add service';
 
   @override
   String get alpineOpenTerminal => 'Open Terminal';
 
   @override
   String get alpineNoTasksDesc =>
-      'No tasks. You can add persistent commands like `python app.py`, `node server.js`, or `./start.sh`.';
+      'No services yet. Add a command that should keep running, such as `python app.py` or `node server.js`.';
 
   @override
-  String get alpineBootOnAppOpen => 'Start after app opens on boot';
+  String get alpineBootOnAppOpen => 'Starts with the app';
 
   @override
   String get alpineNotEnabled => 'Not enabled';
@@ -1757,7 +1757,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alpineRunning => 'Running';
 
   @override
-  String get alpineStartNow => 'Start Now';
+  String get alpineStartNow => 'Start';
 
   @override
   String get alpineEdit => 'Edit';
@@ -1769,19 +1769,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alpineVersionNotFound => 'Not detected';
 
   @override
-  String get alpineTaskNameHint => 'Enter task name';
+  String get alpineTaskNameHint => 'Enter a service name';
 
   @override
   String get alpineCommandHint => 'Enter start command';
 
   @override
-  String get alpineEditBootTask => 'Edit Boot Task';
+  String get alpineEditBootTask => 'Edit service';
 
   @override
-  String get alpineAddBootTask => 'Add Boot Task';
+  String get alpineAddBootTask => 'Add service';
 
   @override
-  String get alpineTaskName => 'Task Name';
+  String get alpineTaskName => 'Service name';
 
   @override
   String get alpineTaskNameExample => 'e.g., Local API service';
@@ -2091,4 +2091,139 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'Android GUI Accessibility permission';
+
+  @override
+  String get serviceStateStopped => 'Stopped';
+
+  @override
+  String get serviceStateUnhealthy => 'Unhealthy';
+
+  @override
+  String get serviceStateRestarting => 'Restarting';
+
+  @override
+  String get serviceStateGaveUp => 'Gave up';
+
+  @override
+  String serviceRestartCount(int count) {
+    return 'Restarts: $count';
+  }
+
+  @override
+  String get serviceStop => 'Stop';
+
+  @override
+  String get serviceRestart => 'Restart';
+
+  @override
+  String get serviceStopFailed => 'Failed to stop the service';
+
+  @override
+  String get serviceRestartFailed => 'Failed to restart the service';
+
+  @override
+  String get serviceGaveUpDesc =>
+      'The watchdog stopped after too many restarts.';
+
+  @override
+  String serviceExitCode(int code) {
+    return 'Exit code $code.';
+  }
+
+  @override
+  String get serviceStartAfterReboot => 'Start after reboot';
+
+  @override
+  String get serviceStartAfterRebootDesc =>
+      'Covers enabled services with the watchdog on.';
+
+  @override
+  String get serviceStartAfterRebootFailed =>
+      'Failed to change the reboot setting';
+
+  @override
+  String get serviceWatchdog => 'Watchdog';
+
+  @override
+  String get serviceWatchdogDesc =>
+      'Restarts the service when it crashes or fails its health check. A service that ends normally stays stopped.';
+
+  @override
+  String get serviceRestartDelay => 'Restart delay (seconds)';
+
+  @override
+  String get serviceRestartDelayHelp =>
+      'Wait before the first restart. Later waits get longer.';
+
+  @override
+  String get serviceMaxRestarts => 'Max restarts';
+
+  @override
+  String get serviceWindowMinutes => 'Within (minutes)';
+
+  @override
+  String get serviceMaxRestartsHelp =>
+      'After more restarts than this in that time, the watchdog gives up.';
+
+  @override
+  String get serviceHealthCheck => 'Health check';
+
+  @override
+  String get serviceHealthNone => 'None';
+
+  @override
+  String get serviceHealthTcp => 'Port';
+
+  @override
+  String get serviceHealthHttp => 'URL';
+
+  @override
+  String get serviceHealthCommand => 'Command';
+
+  @override
+  String get serviceHealthTcpHelp =>
+      'Healthy when this port on the device accepts a connection.';
+
+  @override
+  String get serviceHealthHttpHelp =>
+      'Healthy when the URL answers without an error.';
+
+  @override
+  String get serviceHealthCheckCommand => 'Check command';
+
+  @override
+  String get serviceHealthCommandHelp =>
+      'Healthy when the command ends with exit code 0.';
+
+  @override
+  String get serviceHealthInterval => 'Check every (seconds)';
+
+  @override
+  String get serviceHealthFailures => 'Failures before restart';
+
+  @override
+  String get serviceHealthFailuresHelp =>
+      'Failed checks in a row that trigger a restart.';
+
+  @override
+  String serviceRangeError(int min, int max) {
+    return 'Enter a number from $min to $max';
+  }
+
+  @override
+  String get serviceUrlError => 'Enter a valid http or https URL';
+
+  @override
+  String get serviceHealthCommandError => 'Enter a check command';
+
+  @override
+  String get serviceRestartNowTitle => 'Restart now?';
+
+  @override
+  String serviceRestartNowDesc(String name) {
+    return '\"$name\" uses the new command or folder after a restart.';
+  }
+
+  @override
+  String get serviceRestartLater => 'Later';
 }

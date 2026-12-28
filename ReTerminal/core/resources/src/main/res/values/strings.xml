@@ -12,6 +12,11 @@
     <string name="proot_mode_compatibility">Compatibility</string>
     <string name="all_file_access">All files access</string>
     <string name="all_file_access_desc">Allow access to /sdcard and /storage</string>
+    <string name="section_sandbox_folders">Phone folders in Linux</string>
+    <string name="mount_sdcard">Show /sdcard</string>
+    <string name="mount_sdcard_desc">Also controls /mnt/mt and /mt. Applies to new sessions.</string>
+    <string name="mount_storage">Show /storage</string>
+    <string name="mount_storage_desc">Includes SD cards and shared storage at /storage/emulated/0. Applies to new sessions. These switches are not a security boundary.</string>
     <string name="text_size">Text size</string>
     <string name="font_hint">Only monospaced fonts are supported. Non-monospaced fonts may not render correctly.</string>
     <string name="no_font_selected">No font selected</string>

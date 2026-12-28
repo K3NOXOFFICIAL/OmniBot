@@ -260,7 +260,10 @@ void main() {
         ),
         glass ? findsOneWidget : findsNothing,
       );
-      final toggle = find.byType(OmniSettingsSwitch);
+      final toggle = find.descendant(
+        of: find.widgetWithText(OmniSettingsTile, l10n.alpineBootAutoStart),
+        matching: find.byType(OmniSettingsSwitch),
+      );
       expect(tester.widget<OmniSettingsSwitch>(toggle).value, isTrue);
       await tester.tap(find.text(l10n.alpineBootAutoStart));
       await tester.pump();
