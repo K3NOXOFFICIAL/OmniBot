@@ -9,6 +9,9 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.Display
+import android.view.Surface
+import android.view.SurfaceHolder
 import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
@@ -27,6 +30,7 @@ import cn.com.omnimind.bot.update.AppUpdateManager
 import cn.com.omnimind.bot.util.SchemeUtil
 import cn.com.omnimind.bot.util.TaskRuntimeSettings
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterSurfaceView
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.platform.PlatformPlugin
 import kotlinx.coroutines.launch
@@ -81,6 +85,7 @@ class MainActivity : FlutterActivity() {
             splashScreen.setOnExitAnimationListener { splashView -> splashView.remove() }
         }
         applyEdgeToEdgeWindow()
+        preferSmoothestDisplayMode()
         AppIconManager.applyTaskDescription(this)
         TaskRuntimeSettings.attachActivity(this)
         TaskRuntimeSettings.consumeTaskCompletionNotificationIntent(this, intent)
@@ -151,6 +156,42 @@ class MainActivity : FlutterActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
+    }
+
+    /**
+     * An adaptive display may run an animation that no finger drives, as a tab change after a tap,
+     * at a lower rate than a scroll. Battery saver still overrules this wish.
+     */
+    private fun preferSmoothestDisplayMode() {
+        val mode = smoothestDisplayMode() ?: return
+        window.attributes = window.attributes.apply { preferredDisplayModeId = mode.modeId }
+    }
+
+    private fun smoothestDisplayMode(): Display.Mode? {
+        @Suppress("DEPRECATION")
+        val screen = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay
+        val current = screen?.mode ?: return null
+        return screen.supportedModes
+            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            .maxByOrNull { it.refreshRate }
+    }
+
+    /** Flutter draws into a surface of its own, which does not take over the window's wish. */
+    override fun onFlutterSurfaceViewCreated(flutterSurfaceView: FlutterSurfaceView) {
+        super.onFlutterSurfaceViewCreated(flutterSurfaceView)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        flutterSurfaceView.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) = Unit
+
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                val rate = smoothestDisplayMode()?.refreshRate ?: return
+                if (holder.surface.isValid) {
+                    holder.surface.setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
+                }
+            }
+
+            override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
+        })
     }
 
     override fun onNewIntent(intent: Intent) {

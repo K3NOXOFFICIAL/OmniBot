@@ -8,6 +8,7 @@ import 'package:ui/features/home/pages/command_overlay/widgets/cards/bot_status.
     show ShimmeringStatusText;
 import 'package:ui/theme/theme_context.dart';
 import 'package:ui/widgets/agent_brand_icon.dart';
+import 'package:ui/utils/visible_periodic_timer.dart';
 
 /// The single header rendered above every agent turn.
 ///
@@ -88,13 +89,19 @@ class _AgentRunHeaderState extends State<AgentRunHeader> {
       _elapsedTimer = null;
       return;
     }
-    _elapsedTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+    _elapsedTimer = VisiblePeriodicTimer(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {
         _elapsedSeconds = math.max(
           _elapsedSeconds + 1,
           _resolveElapsedSeconds(),
         );
+      });
+    }, onShow: () {
+      // Returning to the app is not an elapsed second: catch up to the clock.
+      if (!mounted) return;
+      setState(() {
+        _elapsedSeconds = math.max(_elapsedSeconds, _resolveElapsedSeconds());
       });
     });
   }

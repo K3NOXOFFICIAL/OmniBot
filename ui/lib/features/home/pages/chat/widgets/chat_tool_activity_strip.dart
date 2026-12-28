@@ -18,6 +18,8 @@ import 'package:ui/models/chat_message_model.dart';
 import 'package:ui/services/agent_browser_session_service.dart';
 import 'package:ui/theme/app_colors.dart';
 import 'package:ui/theme/theme_context.dart';
+import 'package:ui/widgets/image_preview_overlay.dart';
+import 'package:ui/utils/visible_periodic_timer.dart';
 
 const ValueKey<String> kChatToolActivityBarKey = ValueKey<String>(
   'chat-tool-activity-bar',
@@ -1444,7 +1446,7 @@ class _BrowserThumbnailState extends State<_BrowserThumbnail> {
       return;
     }
     _refreshPreview();
-    _refreshTimer = Timer.periodic(_refreshInterval, (_) => _refreshPreview());
+    _refreshTimer = VisiblePeriodicTimer(_refreshInterval, (_) => _refreshPreview());
   }
 
   void _primeFromCard() {
@@ -1582,8 +1584,15 @@ class _BrowserThumbnailState extends State<_BrowserThumbnail> {
               fit: StackFit.expand,
               children: [
                 if (_previewBytes != null)
-                  Image.memory(
-                    _previewBytes!,
+                  Image(
+                    image: coverThumbnail(
+                      context,
+                      MemoryImage(_previewBytes!),
+                      const Size(
+                        _kToolActivityPreviewWidth,
+                        _kToolActivityPreviewHeight,
+                      ),
+                    ),
                     fit: BoxFit.cover,
                     alignment: Alignment.topCenter,
                     gaplessPlayback: true,

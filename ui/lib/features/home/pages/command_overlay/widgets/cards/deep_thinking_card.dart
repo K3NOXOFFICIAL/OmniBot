@@ -6,6 +6,7 @@ import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/theme/app_colors.dart';
 import 'package:ui/theme/theme_context.dart';
 import 'package:ui/widgets/streaming_text.dart';
+import 'package:ui/utils/visible_periodic_timer.dart';
 import './bot_status.dart';
 
 /// 深度思考卡片组件
@@ -207,7 +208,7 @@ class _DeepThinkingCardState extends State<DeepThinkingCard>
 
   void _startTimer() {
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+    _timer = VisiblePeriodicTimer(const Duration(seconds: 1), (timer) {
       _updateElapsedTime();
     });
   }

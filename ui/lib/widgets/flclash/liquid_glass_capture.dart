@@ -24,6 +24,13 @@ const double _atlasStep = 32;
 // one painted there does not raise it a level.
 const double _levelReach = 2.5;
 const double _heldFrostShare = 0.9;
+// The room a capture leaves round a pane in motion without a hold, so that it
+// serves the frames it takes the pane to cross it.
+const double _motionRoom = 128;
+// While what lies behind the glass keeps changing, as in a scroll, it is
+// captured on one frame in this many, or once the last capture is this old.
+const int _captureEvery = 3;
+const Duration _captureAge = Duration(milliseconds: 50);
 // Offsets into a pane's mapping, in the order of the shader's uniforms.
 const _hazeSample = 10;
 const _hazeShare = 18;
@@ -75,6 +82,7 @@ class LiquidGlassHost extends StatelessWidget {
       enabled: enabled,
       devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
       quality: LiquidGlassScope.qualityOf(context),
+      theme: Theme.of(context),
       child: child,
     );
   }
@@ -199,6 +207,41 @@ class LiquidGlassPauseCaptureLayer extends ContainerLayer {
   bool paused = false;
 }
 
+/// Marks [child] as the still ground a page lies on, as its wallpaper: glass
+/// shows a change of it at once, where it may wait a frame or two for the rest.
+class LiquidGlassGround extends SingleChildRenderObjectWidget {
+  const LiquidGlassGround({super.key, super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) {
+    return _RenderLiquidGlassGround();
+  }
+}
+
+class _RenderLiquidGlassGround extends RenderProxyBox {
+  final _layer = LayerHandle<_LiquidGlassGroundLayer>();
+
+  @override
+  bool get alwaysNeedsCompositing => child != null;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    context.pushLayer(
+      _layer.layer ??= _LiquidGlassGroundLayer(),
+      super.paint,
+      offset,
+    );
+  }
+
+  @override
+  void dispose() {
+    _layer.layer = null;
+    super.dispose();
+  }
+}
+
+class _LiquidGlassGroundLayer extends ContainerLayer {}
+
 /// Dims what it covers by [color], under [child], as a modal barrier does. An
 /// even scrim blurs to itself, so a pane above takes it from the shader rather
 /// than its capture, and a scrim fading renews none.
@@ -288,12 +331,14 @@ class _LiquidGlassHostBox extends SingleChildRenderObjectWidget {
     required this.enabled,
     required this.devicePixelRatio,
     required this.quality,
+    required this.theme,
     super.child,
   });
 
   final bool enabled;
   final double devicePixelRatio;
   final LiquidGlassQuality quality;
+  final ThemeData theme;
 
   @override
   _RenderLiquidGlassHost createRenderObject(BuildContext context) {
@@ -301,6 +346,7 @@ class _LiquidGlassHostBox extends SingleChildRenderObjectWidget {
       enabled: enabled,
       devicePixelRatio: devicePixelRatio,
       quality: quality,
+      theme: theme,
     );
   }
 
@@ -312,7 +358,8 @@ class _LiquidGlassHostBox extends SingleChildRenderObjectWidget {
     renderObject
       ..enabled = enabled
       ..devicePixelRatio = devicePixelRatio
-      ..quality = quality;
+      ..quality = quality
+      ..theme = theme;
   }
 }
 
@@ -321,9 +368,11 @@ class _RenderLiquidGlassHost extends RenderProxyBox {
     required bool enabled,
     required double devicePixelRatio,
     required LiquidGlassQuality quality,
+    required ThemeData theme,
   }) : _enabled = enabled,
        _devicePixelRatio = devicePixelRatio,
-       _quality = quality;
+       _quality = quality,
+       _theme = theme;
 
   final _layer = LayerHandle<_LiquidGlassHostLayer>();
 
@@ -352,6 +401,16 @@ class _RenderLiquidGlassHost extends RenderProxyBox {
       return;
     }
     _quality = value;
+    markNeedsPaint();
+  }
+
+  ThemeData _theme;
+  set theme(ThemeData value) {
+    if (value == _theme) {
+      return;
+    }
+    _theme = value;
+    _layer.layer?._overdue = true;
     markNeedsPaint();
   }
 
@@ -401,6 +460,42 @@ class _LiquidGlassHostLayer extends ContainerLayer {
   // would hold the atlas it last drew from until it painted again.
   var _panes = <_LiquidGlassLayer>{};
 
+  // Everything behind the glass changes at once, as with the theme.
+  bool _overdue = false;
+  bool _mayWait = false;
+  bool _waits = false;
+  int _scenes = 0;
+  Duration _capturedAt = Duration.zero;
+  int _pauses = 0;
+
+  /// Whether a change behind the glass may show a frame or two late. A scene
+  /// built outside a frame, as for an image of the page, is always exact.
+  bool _isEarly(int pauses) {
+    final scheduler = SchedulerBinding.instance;
+    final age = scheduler.currentSystemFrameTimeStamp - _capturedAt;
+    final early =
+        !_overdue &&
+        pauses == _pauses &&
+        scheduler.schedulerPhase == SchedulerPhase.persistentCallbacks &&
+        ++_scenes < _captureEvery &&
+        age > Duration.zero &&
+        age < _captureAge;
+    _overdue = false;
+    _pauses = pauses;
+    return early;
+  }
+
+  // The change that waits may be the last one, and nothing else would then ask
+  // for the frame that shows it.
+  void _comeBack() {
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (attached) {
+        markNeedsAddToScene();
+        SchedulerBinding.instance.scheduleFrame();
+      }
+    });
+  }
+
   @override
   void addToScene(ui.SceneBuilder builder) {
     _capture();
@@ -426,7 +521,16 @@ class _LiquidGlassHostLayer extends ContainerLayer {
   void _capture() {
     _pass++;
     final found = <_Behind>[];
-    _gather(this, Matrix4.identity(), this, Matrix4.identity(), [], found);
+    final pauses = _gather(
+      this,
+      Matrix4.identity(),
+      this,
+      Matrix4.identity(),
+      [],
+      found,
+    );
+    _mayWait = _isEarly(pauses);
+    _waits = false;
     final panes = {for (final entry in found) entry.pane};
     for (final pane in _panes.difference(panes)) {
       pane._dropCaptured();
@@ -478,6 +582,12 @@ class _LiquidGlassHostLayer extends ContainerLayer {
         _publish(entry, atlas);
       }
     }
+    if (_waits) {
+      _comeBack();
+    } else if (snapshots > 0) {
+      _scenes = 0;
+      _capturedAt = SchedulerBinding.instance.currentSystemFrameTimeStamp;
+    }
     while (_atlases.length > levels) {
       _atlases.removeLast().image.dispose();
     }
@@ -501,7 +611,8 @@ class _LiquidGlassHostLayer extends ContainerLayer {
     }());
   }
 
-  void _gather(
+  /// Finds the panes below [layer], answering how many routes pause theirs.
+  int _gather(
     ContainerLayer layer,
     Matrix4 toHost,
     ContainerLayer root,
@@ -510,6 +621,7 @@ class _LiquidGlassHostLayer extends ContainerLayer {
     List<_Behind> found,
   ) {
     chain.add(layer);
+    var pauses = 0;
     for (Layer? child = layer.firstChild; child != null;) {
       switch (child) {
         case final _LiquidGlassLayer pane:
@@ -534,10 +646,10 @@ class _LiquidGlassHostLayer extends ContainerLayer {
         case final LiquidGlassPauseCaptureLayer pause when pause.paused:
           // Panes inside a moving/fading route skip live backdrop recapture
           // and draw via their cached zero-cost frost finish until settled.
-          break;
+          pauses++;
         case final ContainerLayer container:
           final offscreen = _drawsOffscreen(container);
-          _gather(
+          pauses += _gather(
             container,
             _within(container, toHost),
             offscreen ? container : root,
@@ -549,12 +661,15 @@ class _LiquidGlassHostLayer extends ContainerLayer {
       child = child.nextSibling;
     }
     chain.removeLast();
+    return pauses;
   }
 
   /// Snaps the slot to the capture's pixels, so that content holding still
   /// lands on the same ones while the pane moves. A pane with a hold keeps
   /// its slot while it fits inside at no more frost, nor much less, as a
-  /// spring settling past its card would need, rather than glass fading.
+  /// spring settling past its card would need, rather than glass fading. One
+  /// without keeps a roomier slot only while it moves or resizes, as a composer
+  /// rising with the keyboard, and takes its exact slot once it holds still.
   bool _place(_Behind entry) {
     final pane = entry.pane;
     final style = entry.style;
@@ -564,10 +679,21 @@ class _LiquidGlassHostLayer extends ContainerLayer {
     final stretch = math.max(storage[0].abs(), storage[5].abs());
     final device = entry.device;
     if (stretch == 0 || device.isEmpty || !device.overlaps(bounds)) {
-      pane._held = null;
+      pane
+        .._held = null
+        .._placedAt = null;
       return false;
     }
     final hold = hazed ? null : pane.hold;
+    final moving =
+        !hazed &&
+        hold == null &&
+        pane._placedAt != null &&
+        pane._placedAt != device;
+    if (!hazed) {
+      pane._placedAt = device;
+    }
+    final keeps = hold != null || moving;
     final sweep = hold == null
         ? device
         : device.expandToInclude(MatrixUtils.transformRect(entry.toHost, hold));
@@ -600,7 +726,7 @@ class _LiquidGlassHostLayer extends ContainerLayer {
         : 0.0;
     final held = pane._held;
     final _Placement placement;
-    if (hold != null &&
+    if (keeps &&
         held != null &&
         held.texelsPerDp == scale &&
         held.blurSigma >= blurSigma &&
@@ -608,10 +734,13 @@ class _LiquidGlassHostLayer extends ContainerLayer {
         _encloses(held.slot, needed)) {
       placement = held;
     } else {
-      final left = (covered.left * scale).floorToDouble();
-      final top = (covered.top * scale).floorToDouble();
-      final right = (covered.right * scale).ceilToDouble();
-      final bottom = (covered.bottom * scale).ceilToDouble();
+      final taken = moving
+          ? covered.inflate(_motionRoom).intersect(bounds)
+          : covered;
+      final left = (taken.left * scale).floorToDouble();
+      final top = (taken.top * scale).floorToDouble();
+      final right = (taken.right * scale).ceilToDouble();
+      final bottom = (taken.bottom * scale).ceilToDouble();
       placement = (
         slot: Rect.fromLTRB(
           left / scale,
@@ -626,7 +755,7 @@ class _LiquidGlassHostLayer extends ContainerLayer {
       );
     }
     if (!hazed) {
-      pane._held = hold == null ? null : placement;
+      pane._held = keeps ? placement : null;
     }
     entry
       ..texelsPerDp = placement.texelsPerDp
@@ -664,6 +793,7 @@ class _LiquidGlassHostLayer extends ContainerLayer {
       final rect = Rect.fromLTWH(0, top, step(width), step(bottom));
       final sigma = entries.first.blurSigma;
       final drawn = <Object?>[sigma, rect.size];
+      final placed = <Object?>[];
       final recorder = ui.PictureRecorder();
       // Impeller scales a wide blur to what its layer covers (architecture.md).
       final canvas = Canvas(recorder)
@@ -686,10 +816,18 @@ class _LiquidGlassHostLayer extends ContainerLayer {
           ..scale(entry.texelsPerDp)
           ..translate(-entry.slot.left, -entry.slot.top)
           ..transform(entry.rootToHost.storage);
-        entry.veil = _Replay(canvas, drawn, entry).run();
+        entry.veil = _Replay(canvas, drawn, placed, entry).run();
+        placed
+          ..add(place)
+          ..add(entry.slot)
+          ..add(entry.root)
+          ..addAll(entry.rootToHost.storage)
+          // The shader lays the veil on this frame, so the capture may not
+          // still hold it, nor lack one the shader leaves out.
+          ..add(entry.veil.a > 0);
         canvas.restore();
       }
-      bands.add((rect: rect, sigma: sigma, drawn: drawn));
+      bands.add((rect: rect, sigma: sigma, drawn: drawn, placed: placed));
       pictures.add(recorder.endRecording());
       top = rect.bottom;
     }
@@ -699,19 +837,29 @@ class _LiquidGlassHostLayer extends ContainerLayer {
     );
     final previous = level < _atlases.length ? _atlases[level] : null;
     final last = previous?.bands ?? const <_Band>[];
-    if (previous != null &&
+    bool serves(bool Function(_Band band, _Band last) matches) =>
+        previous != null &&
         previous.image.width == size.width &&
         previous.image.height == size.height &&
         last.length == bands.length &&
         bands.indexed.every(
           (band) =>
               band.$2.rect == last[band.$1].rect &&
-              listEquals(band.$2.drawn, last[band.$1].drawn),
-        )) {
+              matches(band.$2, last[band.$1]),
+        );
+    final current = serves((band, last) => listEquals(band.drawn, last.drawn));
+    if (current ||
+        _mayWait &&
+            serves(
+              (band, last) =>
+                  band.sigma == last.sigma &&
+                  listEquals(band.placed, last.placed),
+            )) {
+      _waits |= !current;
       for (final picture in pictures) {
         picture.dispose();
       }
-      return (atlas: previous.image, taken: false, kept: 0);
+      return (atlas: previous!.image, taken: false, kept: 0);
     }
     // Skia keeps what an image was drawn from for as long as the image lives,
     // so a capture copied from the last would hold every one before it.
@@ -835,7 +983,14 @@ typedef _Placement = ({
   double blurSigma,
 });
 
-typedef _Band = ({Rect rect, double sigma, List<Object?> drawn});
+/// What a capture drew, and of that [placed], which may not wait: where it lies
+/// and the ground below it.
+typedef _Band = ({
+  Rect rect,
+  double sigma,
+  List<Object?> drawn,
+  List<Object?> placed,
+});
 
 bool _encloses(Rect outer, Rect inner) =>
     outer.left <= inner.left &&
@@ -942,10 +1097,12 @@ bool _drawsOffscreen(Layer layer) {
 /// engine composites it, but for the root's own effect, which the engine
 /// applies to the glass as well.
 class _Replay {
-  _Replay(this.canvas, this.drawn, this.entry) : _toHost = [entry.rootToHost];
+  _Replay(this.canvas, this.drawn, this.placed, this.entry)
+    : _toHost = [entry.rootToHost];
 
   final Canvas canvas;
   final List<Object?> drawn;
+  final List<Object?> placed;
   final _Behind entry;
   final List<Matrix4> _toHost;
 
@@ -1056,6 +1213,9 @@ class _Replay {
       ..drawPicture(picture)
       ..restore();
     drawn.add(picture);
+    if (_entered.any((entered) => entered.$1 is _LiquidGlassGroundLayer)) {
+      placed.add(picture);
+    }
   }
 
   Offset _wholeTexelShift() {

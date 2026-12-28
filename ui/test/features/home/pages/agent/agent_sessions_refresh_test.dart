@@ -86,4 +86,33 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets('session list stops reading while hidden and reads once on return', (tester) async {
+    var reads = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'status') return {'ready':true,'connected':true,'runtime':'local'};
+      if (call.method == 'session/list') {
+        reads++;
+        return {'sessions':[]};
+      }
+      return <String,dynamic>{};
+    });
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(page(agentId: 'xiaowan-acp'));
+    await tester.pumpAndSettle();
+    expect(reads, 1);
+    for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(const Duration(minutes: 10));
+    expect(reads, 1);
+    for (final state in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(reads, 2);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(reads, 3);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

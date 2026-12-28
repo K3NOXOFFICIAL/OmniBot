@@ -145,6 +145,17 @@ class MemoryCenterPageState extends State<MemoryCenterPage>
       return;
     }
     setState(fn);
+    _syncShimmerAnimation();
+  }
+
+  // The shimmer only needs a ticker while something is loading.
+  void _syncShimmerAnimation() {
+    final animate = _isLoading || _isSuggestionLoading;
+    if (animate && !_shimmerController.isAnimating) {
+      _shimmerController.repeat();
+    } else if (!animate) {
+      _shimmerController.stop();
+    }
   }
 
   // ignore: unused_element
@@ -171,9 +182,10 @@ class MemoryCenterPageState extends State<MemoryCenterPage>
     _shimmerController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
-    )..repeat();
+    );
     _memoryPageController = PageController(initialPage: _currentMemoryTab);
 
+    _syncShimmerAnimation();
     _loadData();
   }
 

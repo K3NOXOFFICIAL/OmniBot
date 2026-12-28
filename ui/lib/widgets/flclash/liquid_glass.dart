@@ -10,6 +10,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/material.dart';
 import 'package:material_color_utilities/material_color_utilities.dart'
     show Hct;
@@ -1393,6 +1394,9 @@ class _LiquidGlassLayer extends Layer {
   LiquidGlassRim? rim;
   Object? group;
   _Placement? _held;
+
+  /// Where the last capture found the pane, to tell one in motion.
+  Rect? _placedAt;
 
   ui.Picture? _frost;
   (Rect, BorderRadius, Path?, LiquidGlassStyle, LiquidGlassRim?)? _frostKey;

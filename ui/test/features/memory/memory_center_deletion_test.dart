@@ -78,6 +78,22 @@ void main() {
     expect(route.animation?.status, AnimationStatus.completed);
   }
 
+  testWidgets('shimmer ticks only while the memory page is loading', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(theme: AppTheme.lightTheme, home: const MemoryCenterPage()),
+    );
+    expect(find.byType(MemoryCardList), findsNothing);
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(MemoryCardList), findsOneWidget);
+    expect(tester.binding.transientCallbackCount, 0);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final batch in [false, true]) {
     testWidgets(
       '${batch ? 'batch' : 'single'} deletion confirms and refreshes persisted list',

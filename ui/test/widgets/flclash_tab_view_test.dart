@@ -361,6 +361,39 @@ void main() {
       }
     });
   }
+
+  testWidgets('a tab change builds only the two tabs that change, on landing', (
+    tester,
+  ) async {
+    final builds = <int, int>{};
+    Widget page(BuildContext context, int index, bool active) => Builder(
+      builder: (_) {
+        builds[index] = (builds[index] ?? 0) + 1;
+        return Text('page $index');
+      },
+    );
+    Future<void> start(int index) => tester.pumpWidget(
+      MaterialApp(
+        home: FlClashTabView(selectedIndex: index, itemCount: 3, builder: page),
+      ),
+    );
+    Future<void> select(int index) async {
+      await start(index);
+      await tester.pumpAndSettle();
+    }
+
+    for (final index in [0, 1, 2]) {
+      await select(index);
+    }
+    builds.clear();
+    await start(1);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(builds, isEmpty, reason: 'a moving page is not built');
+    await tester.pumpAndSettle();
+    expect(builds[0], isNull);
+    expect(builds[1], 1);
+    expect(builds[2], 1);
+  });
 }
 
 double _start(Rect rect, Axis axis) =>

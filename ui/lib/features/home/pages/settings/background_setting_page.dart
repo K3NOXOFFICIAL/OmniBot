@@ -32,6 +32,7 @@ import 'package:ui/widgets/omni_slider.dart';
 import 'package:ui/widgets/settings_ui.dart';
 import 'package:ui/theme/app_theme_controller.dart';
 import 'package:ui/theme/app_theme_mode.dart';
+import 'package:ui/utils/visible_periodic_timer.dart';
 
 import 'app_icon_setting.dart';
 
@@ -202,7 +203,7 @@ class _BackgroundSettingPageState extends State<BackgroundSettingPage>
     _scheduleDraftVisualProfileRefresh();
     if (_showPetAppearanceSettings) {
       unawaited(_loadPetSettings());
-      _petRefreshTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      _petRefreshTimer = VisiblePeriodicTimer(const Duration(seconds: 4), (_) {
         if (!mounted || !_petExpanded || _petBusy) return;
         unawaited(_loadPetSettings());
       });

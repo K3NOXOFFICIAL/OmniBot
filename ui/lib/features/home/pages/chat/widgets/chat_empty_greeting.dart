@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:ui/features/home/widgets/home_quick_prompt_icon.dart';
 import 'package:ui/services/home_greeting_settings_service.dart';
 import 'package:ui/theme/theme_context.dart';
+import 'package:ui/utils/visible_periodic_timer.dart';
 
 const List<String> _kChatGreetingWordsZh = <String>[
   '聊天',
@@ -486,7 +487,7 @@ class _SlotWordRotatorState extends State<_SlotWordRotator>
     if (widget.words.length <= 1) {
       return;
     }
-    _timer = Timer.periodic(_rotationInterval, (_) => _advance());
+    _timer = VisiblePeriodicTimer(_rotationInterval, (_) => _advance());
   }
 
   void _advance() {
@@ -543,29 +544,34 @@ class _SlotWordRotatorState extends State<_SlotWordRotator>
     return SizedBox(
       width: maxWordWidth,
       height: slotHeight,
-      child: ClipRect(
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            final slideValue = Curves.easeOutCubic.transform(_controller.value);
-            final fadeIn = Curves.easeOut.transform(_controller.value);
-            final fadeOut = Curves.easeIn.transform(1 - _controller.value);
-            return Stack(
-              clipBehavior: Clip.hardEdge,
-              children: [
-                _buildWord(
-                  widget.words[_previousIndex!],
-                  dy: -slotHeight * slideValue,
-                  opacity: fadeOut,
-                ),
-                _buildWord(
-                  widget.words[_currentIndex],
-                  dy: slotHeight * (1 - slideValue),
-                  opacity: fadeIn,
-                ),
-              ],
-            );
-          },
+      // The words move often: the rest of the page need not repaint with them.
+      child: RepaintBoundary(
+        child: ClipRect(
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) {
+              final slideValue = Curves.easeOutCubic.transform(
+                _controller.value,
+              );
+              final fadeIn = Curves.easeOut.transform(_controller.value);
+              final fadeOut = Curves.easeIn.transform(1 - _controller.value);
+              return Stack(
+                clipBehavior: Clip.hardEdge,
+                children: [
+                  _buildWord(
+                    widget.words[_previousIndex!],
+                    dy: -slotHeight * slideValue,
+                    opacity: fadeOut,
+                  ),
+                  _buildWord(
+                    widget.words[_currentIndex],
+                    dy: slotHeight * (1 - slideValue),
+                    opacity: fadeIn,
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
