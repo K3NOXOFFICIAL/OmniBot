@@ -3797,6 +3797,312 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'Android GUI 无障碍权限'**
   String get permissionAccessibilityAndroidGui;
+
+  /// No description provided for @speechTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'语音'**
+  String get speechTitle;
+
+  /// No description provided for @speechSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'听写与朗读回复'**
+  String get speechSubtitle;
+
+  /// No description provided for @speechDictation.
+  ///
+  /// In zh, this message translates to:
+  /// **'语音输入'**
+  String get speechDictation;
+
+  /// No description provided for @speechDictationHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击听写或长按说话'**
+  String get speechDictationHint;
+
+  /// No description provided for @speechDictationPrivacy.
+  ///
+  /// In zh, this message translates to:
+  /// **'结束听写后，录音会发送给 {name} 转写。'**
+  String speechDictationPrivacy(String name);
+
+  /// No description provided for @speechProvider.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务商'**
+  String get speechProvider;
+
+  /// No description provided for @speechModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型'**
+  String get speechModel;
+
+  /// No description provided for @speechLanguage.
+  ///
+  /// In zh, this message translates to:
+  /// **'语言'**
+  String get speechLanguage;
+
+  /// No description provided for @speechLanguageAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动'**
+  String get speechLanguageAuto;
+
+  /// No description provided for @speechLanguageChinese.
+  ///
+  /// In zh, this message translates to:
+  /// **'中文'**
+  String get speechLanguageChinese;
+
+  /// No description provided for @speechLanguageJapanese.
+  ///
+  /// In zh, this message translates to:
+  /// **'日语'**
+  String get speechLanguageJapanese;
+
+  /// No description provided for @speechReadAloud.
+  ///
+  /// In zh, this message translates to:
+  /// **'朗读'**
+  String get speechReadAloud;
+
+  /// No description provided for @speechSceneModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'场景模型'**
+  String get speechSceneModel;
+
+  /// No description provided for @speechCustomCurl.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义 cURL'**
+  String get speechCustomCurl;
+
+  /// No description provided for @speechVoice.
+  ///
+  /// In zh, this message translates to:
+  /// **'音色'**
+  String get speechVoice;
+
+  /// No description provided for @speechVoiceOther.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他音色名称'**
+  String get speechVoiceOther;
+
+  /// No description provided for @speechSpeed.
+  ///
+  /// In zh, this message translates to:
+  /// **'语速'**
+  String get speechSpeed;
+
+  /// No description provided for @speechSpeedReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置语速'**
+  String get speechSpeedReset;
+
+  /// No description provided for @speechStyle.
+  ///
+  /// In zh, this message translates to:
+  /// **'说话风格'**
+  String get speechStyle;
+
+  /// No description provided for @speechStyleHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如：平静、亲切'**
+  String get speechStyleHint;
+
+  /// No description provided for @speechSaveText.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get speechSaveText;
+
+  /// No description provided for @speechAutoPlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动朗读回复'**
+  String get speechAutoPlay;
+
+  /// No description provided for @speechAutoPlayUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'需先配置可用的语音合成服务'**
+  String get speechAutoPlayUnavailable;
+
+  /// No description provided for @speechReadAloudPrivacy.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放回复或开启自动朗读时，回复文本会发送给 {name}。'**
+  String speechReadAloudPrivacy(String name);
+
+  /// No description provided for @speechPlaybackReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'助手回复支持手动播放和自动朗读。'**
+  String get speechPlaybackReady;
+
+  /// No description provided for @speechPlaybackUnbound.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择服务商或绑定场景模型后即可播放。'**
+  String get speechPlaybackUnbound;
+
+  /// No description provided for @speechSceneLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择场景模型'**
+  String get speechSceneLink;
+
+  /// No description provided for @speechApiKey.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置模型提供商 API Key'**
+  String get speechApiKey;
+
+  /// No description provided for @speechApiKeyDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'语音能力复用已配置的模型提供商 API Key'**
+  String get speechApiKeyDesc;
+
+  /// No description provided for @speechProviderDeleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存的服务商已不存在，请重新选择。'**
+  String get speechProviderDeleted;
+
+  /// No description provided for @speechProviderNotReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} 需要 API Key。'**
+  String speechProviderNotReady(String name);
+
+  /// No description provided for @speechNotSet.
+  ///
+  /// In zh, this message translates to:
+  /// **'未设置'**
+  String get speechNotSet;
+
+  /// No description provided for @speechSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'语音设置已保存'**
+  String get speechSaved;
+
+  /// No description provided for @speechSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'语音设置保存失败：{error}'**
+  String speechSaveFailed(String error);
+
+  /// No description provided for @speechLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'语音设置加载失败。'**
+  String get speechLoadFailed;
+
+  /// No description provided for @speechRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get speechRetry;
+
+  /// No description provided for @speechModelSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索或输入模型 ID'**
+  String get speechModelSearch;
+
+  /// No description provided for @speechModelUseId.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用“{id}”'**
+  String speechModelUseId(String id);
+
+  /// No description provided for @speechModelFetch.
+  ///
+  /// In zh, this message translates to:
+  /// **'获取模型'**
+  String get speechModelFetch;
+
+  /// No description provided for @speechModelNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'此服务商没有已保存的模型'**
+  String get speechModelNone;
+
+  /// No description provided for @speechModelNoMatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'未找到模型'**
+  String get speechModelNoMatch;
+
+  /// No description provided for @speechModelLikely.
+  ///
+  /// In zh, this message translates to:
+  /// **'语音模型'**
+  String get speechModelLikely;
+
+  /// No description provided for @speechTestReadAloud.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试朗读'**
+  String get speechTestReadAloud;
+
+  /// No description provided for @speechTestDictation.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试听写'**
+  String get speechTestDictation;
+
+  /// No description provided for @speechTestStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止'**
+  String get speechTestStop;
+
+  /// No description provided for @speechTestSample.
+  ///
+  /// In zh, this message translates to:
+  /// **'这就是朗读回复时的声音。'**
+  String get speechTestSample;
+
+  /// No description provided for @speechTestListening.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在聆听… {seconds} 秒'**
+  String speechTestListening(int seconds);
+
+  /// No description provided for @speechTestTranscribing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在转写…'**
+  String get speechTestTranscribing;
+
+  /// No description provided for @speechTestNothingHeard.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有听到声音'**
+  String get speechTestNothingHeard;
+
+  /// No description provided for @speechTestPermission.
+  ///
+  /// In zh, this message translates to:
+  /// **'请允许使用麦克风以测试听写。'**
+  String get speechTestPermission;
+
+  /// No description provided for @speechTestFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试失败，请重试。'**
+  String get speechTestFailed;
 }
 
 class _AppLocalizationsDelegate

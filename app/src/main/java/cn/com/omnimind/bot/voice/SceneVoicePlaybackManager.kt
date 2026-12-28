@@ -90,6 +90,11 @@ private data class VoiceCacheEntry(
     val wavFile: File? = null
 )
 
+/** A [SpeechProviderException] carries a message for the user; other setup errors stay generic. */
+internal fun speechSetupError(error: Throwable): String =
+    (error as? SpeechProviderException)?.message
+        ?: "voice scene is not configured (${error.javaClass.simpleName})"
+
 class SceneVoicePlaybackManager(
     context: Context
 ) {
@@ -197,7 +202,7 @@ class SceneVoicePlaybackManager(
                 emitState(
                     messageId = messageId,
                     status = "error",
-                    error = "voice scene is not configured (${it.javaClass.simpleName})"
+                    error = speechSetupError(it)
                 )
             }
             .getOrNull()
@@ -316,11 +321,11 @@ class SceneVoicePlaybackManager(
         }
         val config = SceneVoiceConfigStore.getConfig()
         if (config.ttsMode == SceneVoiceConfigStore.TTS_MODE_PROVIDER) {
-            val registration = SpeechProviders.find(config.speechSynthesisProviderId.orEmpty())
+            val registration = SpeechProviders.find(config.speechSynthesisProviderId.orEmpty(), config)
             val provider = registration?.synthesis
-                ?: throw SpeechProviderException("configuration", "请先配置语音合成")
-            val voiceId = registration.voices.firstOrNull { it.id == config.speechSynthesisVoiceId }?.id
-                ?: registration.voices.firstOrNull()?.id.orEmpty()
+                ?: throw SpeechProviderException("configuration", localizedSpeechMessage("请先配置语音合成", "Set up speech synthesis first"))
+            val voiceId = registration.voiceFor(config)
+            val ownVoices = registration.voices.isNotEmpty()
             return VoicePlaybackQueueItem(
                 messageId = normalizedMessageId,
                 text = normalizedText,
@@ -330,9 +335,9 @@ class SceneVoicePlaybackManager(
                     messageId = normalizedMessageId,
                     text = normalizedText,
                     providerProfileId = registration.id,
-                    modelId = "speech_provider",
+                    modelId = if (ownVoices) "speech_provider" else config.speechSynthesisModelId.orEmpty(),
                     voiceId = voiceId,
-                    stylePayload = "",
+                    stylePayload = if (ownVoices) "" else "${config.speechSynthesisSpeed}|${config.speechSynthesisInstructions}",
                 ),
                 preferStreaming = true,
                 transport = VoiceTransport.SPEECH_PROVIDER,

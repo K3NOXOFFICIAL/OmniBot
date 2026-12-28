@@ -293,6 +293,12 @@ class _SettingsPageState extends State<SettingsPage> with FlClashPageLoadMixin {
             route: '/home/scene_model_setting',
           ),
           _SettingItem(
+            icon: LucideIcons.audioLines,
+            title: context.l10n.speechTitle,
+            subtitle: context.l10n.speechSubtitle,
+            route: '/home/speech_setting',
+          ),
+          _SettingItem(
             icon: LucideIcons.database,
             title: context.l10n.settingsWorkspaceMemoryTitle,
             subtitle: workspaceMemorySubtitle,

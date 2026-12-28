@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui/features/home/pages/agent/remote_codex_setting_page.dart';
 import 'package:ui/features/home/pages/scene_model_setting/scene_model_setting_page.dart';
@@ -335,56 +336,46 @@ void main() {
     ModelsDevCatalogService.resetForTesting();
   });
 
-  testWidgets(
-    'DeepSeek input and synthesis settings can be selected independently',
-    (tester) async {
-      voiceConfig['speechProviders'] = [
-        {
-          'id': 'deepseek',
-          'label': 'DeepSeek',
-          'ready': true,
-          'recognition': true,
-          'synthesis': true,
-          'voices': [
-            {'id': 'stella', 'label': '海星', 'englishLabel': 'Stella'},
-            {'id': 'tide', 'label': '暗潮', 'englishLabel': 'Tide'},
-          ],
-        },
-      ];
-      await pumpSceneSettings(tester);
-      await tester.pumpAndSettle();
+  testWidgets('speech settings are behind a link', (tester) async {
+    await pumpSceneSettings(tester);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('scene-speech-link')), findsOneWidget);
+    expect(find.byKey(const Key('speech-autoplay-switch')), findsNothing);
+  });
 
-      final recognitionSwitch = find.byKey(
-        const Key('scene-voice-recognition-switch'),
-      );
-      await tester.ensureVisible(recognitionSwitch);
-      await tester.tap(recognitionSwitch);
-      await tester.pumpAndSettle();
-      expect(voiceConfig['speechRecognitionProviderId'], 'deepseek');
-      expect(voiceConfig['ttsMode'], 'builtin');
-
-      final synth = find.byKey(const Key('scene-voice-synthesis-provider'));
-      await tester.ensureVisible(synth);
-      await tester.tap(synth);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('DeepSeek').last);
-      await tester.pumpAndSettle();
-      expect(voiceConfig['speechSynthesisProviderId'], 'deepseek');
-      expect(voiceConfig['speechSynthesisVoiceId'], 'stella');
-
-      final voice = find.byKey(const Key('scene-voice-synthesis-voice'));
-      await tester.ensureVisible(voice);
-      final synthRect = tester.getRect(synth);
-      final voiceRect = tester.getRect(voice);
-      expect(voiceRect.top - synthRect.bottom, greaterThanOrEqualTo(16));
-      await tester.tap(voice);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('暗潮').last);
-      await tester.pumpAndSettle();
-      expect(voiceConfig['speechSynthesisVoiceId'], 'tide');
-      expect(voiceConfig['speechRecognitionProviderId'], 'deepseek');
-    },
-  );
+  testWidgets('the speech link opens the speech settings', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const SceneModelSettingPage()),
+        GoRoute(
+          path: '/home/speech_setting',
+          builder: (_, _) => const Text('Speech page'),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      DefaultAssetBundle(
+        bundle: _SvgTestAssetBundle(),
+        child: MaterialApp.router(
+          routerConfig: router,
+          theme: AppTheme.lightTheme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final link = find.byKey(const Key('scene-speech-link'));
+    await tester.ensureVisible(link);
+    await tester.pumpAndSettle();
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(find.text('Speech page'), findsOneWidget);
+  });
 
   testWidgets(
     'title generation defaults on and can be disabled independently',

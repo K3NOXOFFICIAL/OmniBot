@@ -476,6 +476,11 @@ class AssistsCoreManager(private val context: Context) {
             "speechRecognitionProviderId" to speechRecognitionProviderId,
             "speechSynthesisProviderId" to speechSynthesisProviderId,
             "speechSynthesisVoiceId" to speechSynthesisVoiceId,
+            "speechRecognitionModelId" to speechRecognitionModelId,
+            "speechRecognitionLanguage" to speechRecognitionLanguage,
+            "speechSynthesisModelId" to speechSynthesisModelId,
+            "speechSynthesisInstructions" to speechSynthesisInstructions,
+            "speechSynthesisSpeed" to speechSynthesisSpeed,
             "speechProviders" to SpeechProviders.describe(),
             // Never expose the command itself over the Flutter bridge.
             "hasCustomCurlCommand" to customCurlCommand.isNotBlank(),
@@ -1992,6 +1997,16 @@ class AssistsCoreManager(private val context: Context) {
                         ?: current.speechSynthesisProviderId,
                     speechSynthesisVoiceId = call.argument<String>("speechSynthesisVoiceId")
                         ?: current.speechSynthesisVoiceId,
+                    speechRecognitionModelId = call.argument<String>("speechRecognitionModelId")
+                        ?: current.speechRecognitionModelId,
+                    speechRecognitionLanguage = call.argument<String>("speechRecognitionLanguage")
+                        ?: current.speechRecognitionLanguage,
+                    speechSynthesisModelId = call.argument<String>("speechSynthesisModelId")
+                        ?: current.speechSynthesisModelId,
+                    speechSynthesisInstructions = call.argument<String>("speechSynthesisInstructions")
+                        ?: current.speechSynthesisInstructions,
+                    speechSynthesisSpeed = call.argument<Number>("speechSynthesisSpeed")?.toDouble()
+                        ?: current.speechSynthesisSpeed,
                 )
                 val saved = SceneVoiceConfigStore.saveConfig(
                     config = config,

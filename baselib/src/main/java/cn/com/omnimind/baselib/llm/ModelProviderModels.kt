@@ -172,6 +172,16 @@ data class SceneVoiceConfig(
     val speechSynthesisProviderId: String? = null,
     @field:SerializedName("speechSynthesisVoiceId")
     val speechSynthesisVoiceId: String? = null,
+    @field:SerializedName("speechRecognitionModelId")
+    val speechRecognitionModelId: String? = null,
+    @field:SerializedName("speechRecognitionLanguage")
+    val speechRecognitionLanguage: String? = null,
+    @field:SerializedName("speechSynthesisModelId")
+    val speechSynthesisModelId: String? = null,
+    @field:SerializedName("speechSynthesisSpeed")
+    val speechSynthesisSpeed: Double? = null,
+    @field:SerializedName("speechSynthesisInstructions")
+    val speechSynthesisInstructions: String? = null,
 )
 
 data class SceneOperationConfig(

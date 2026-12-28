@@ -2091,4 +2091,172 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'Android GUI Accessibility permission';
+
+  @override
+  String get speechTitle => 'Speech';
+
+  @override
+  String get speechSubtitle => 'Dictation and reading replies aloud';
+
+  @override
+  String get speechDictation => 'Dictation';
+
+  @override
+  String get speechDictationHint => 'Tap to dictate or hold to talk';
+
+  @override
+  String speechDictationPrivacy(String name) {
+    return 'Your recording is sent to $name when you finish dictating.';
+  }
+
+  @override
+  String get speechProvider => 'Provider';
+
+  @override
+  String get speechModel => 'Model';
+
+  @override
+  String get speechLanguage => 'Language';
+
+  @override
+  String get speechLanguageAuto => 'Automatic';
+
+  @override
+  String get speechLanguageChinese => 'Chinese';
+
+  @override
+  String get speechLanguageJapanese => 'Japanese';
+
+  @override
+  String get speechReadAloud => 'Read aloud';
+
+  @override
+  String get speechSceneModel => 'Scene model';
+
+  @override
+  String get speechCustomCurl => 'Custom cURL';
+
+  @override
+  String get speechVoice => 'Voice';
+
+  @override
+  String get speechVoiceOther => 'Other voice name';
+
+  @override
+  String get speechSpeed => 'Speed';
+
+  @override
+  String get speechSpeedReset => 'Reset speed';
+
+  @override
+  String get speechStyle => 'Speaking style';
+
+  @override
+  String get speechStyleHint => 'For example: calm and friendly';
+
+  @override
+  String get speechSaveText => 'Save';
+
+  @override
+  String get speechAutoPlay => 'Read replies aloud automatically';
+
+  @override
+  String get speechAutoPlayUnavailable => 'Set up read aloud first';
+
+  @override
+  String speechReadAloudPrivacy(String name) {
+    return 'Text is sent to $name when you play a reply or turn on automatic reading.';
+  }
+
+  @override
+  String get speechPlaybackReady =>
+      'You can play replies or have them read automatically.';
+
+  @override
+  String get speechPlaybackUnbound =>
+      'Choose a provider here or a scene model to play replies.';
+
+  @override
+  String get speechSceneLink => 'Choose the scene model';
+
+  @override
+  String get speechApiKey => 'Set up a model provider API key';
+
+  @override
+  String get speechApiKeyDesc => 'Speech uses the keys of your model providers';
+
+  @override
+  String get speechProviderDeleted =>
+      'The saved provider no longer exists. Choose another one.';
+
+  @override
+  String speechProviderNotReady(String name) {
+    return '$name needs an API key.';
+  }
+
+  @override
+  String get speechNotSet => 'Not set';
+
+  @override
+  String get speechSaved => 'Speech settings saved';
+
+  @override
+  String speechSaveFailed(String error) {
+    return 'Speech settings could not be saved: $error';
+  }
+
+  @override
+  String get speechLoadFailed => 'Speech settings could not be loaded.';
+
+  @override
+  String get speechRetry => 'Try again';
+
+  @override
+  String get speechModelSearch => 'Search or enter a model ID';
+
+  @override
+  String speechModelUseId(String id) {
+    return 'Use \"$id\"';
+  }
+
+  @override
+  String get speechModelFetch => 'Fetch models';
+
+  @override
+  String get speechModelNone => 'No models saved for this provider';
+
+  @override
+  String get speechModelNoMatch => 'No models found';
+
+  @override
+  String get speechModelLikely => 'Speech model';
+
+  @override
+  String get speechTestReadAloud => 'Test read aloud';
+
+  @override
+  String get speechTestDictation => 'Test dictation';
+
+  @override
+  String get speechTestStop => 'Stop';
+
+  @override
+  String get speechTestSample => 'This is how your replies will sound.';
+
+  @override
+  String speechTestListening(int seconds) {
+    return 'Listening… $seconds s';
+  }
+
+  @override
+  String get speechTestTranscribing => 'Transcribing…';
+
+  @override
+  String get speechTestNothingHeard => 'Nothing heard';
+
+  @override
+  String get speechTestPermission => 'Allow the microphone to test dictation.';
+
+  @override
+  String get speechTestFailed => 'The test failed. Try again.';
 }

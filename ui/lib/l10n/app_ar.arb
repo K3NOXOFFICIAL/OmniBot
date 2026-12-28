@@ -615,5 +615,91 @@
   "authCheckingPermissions": "جارٍ فحص الأذونات...",
   "authContinueTask": "متابعة المهمة",
   "permissionAccessibility": "إذن إمكانية الوصول",
-  "permissionAccessibilityAndroidGui": "إذن إمكانية الوصول لواجهة Android"
+  "permissionAccessibilityAndroidGui": "إذن إمكانية الوصول لواجهة Android",
+  "speechTitle": "الكلام",
+  "speechSubtitle": "الإملاء وقراءة الردود بصوت عالٍ",
+  "speechDictation": "الإملاء",
+  "speechDictationHint": "انقر للإملاء أو اضغط مطولًا للتحدث",
+  "speechDictationPrivacy": "يُرسل تسجيلك إلى {name} عند انتهاء الإملاء.",
+  "@speechDictationPrivacy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "speechProvider": "المزوّد",
+  "speechModel": "النموذج",
+  "speechLanguage": "اللغة",
+  "speechLanguageAuto": "تلقائي",
+  "speechLanguageChinese": "الصينية",
+  "speechLanguageJapanese": "اليابانية",
+  "speechReadAloud": "القراءة بصوت عالٍ",
+  "speechSceneModel": "نموذج المشهد",
+  "speechCustomCurl": "cURL مخصص",
+  "speechVoice": "الصوت",
+  "speechVoiceOther": "اسم صوت آخر",
+  "speechSpeed": "السرعة",
+  "speechSpeedReset": "إعادة ضبط السرعة",
+  "speechStyle": "أسلوب التحدث",
+  "speechStyleHint": "مثال: هادئ وودود",
+  "speechSaveText": "حفظ",
+  "speechAutoPlay": "قراءة الردود تلقائيًا",
+  "speechAutoPlayUnavailable": "قم بإعداد القراءة أولًا",
+  "speechReadAloudPrivacy": "يُرسل النص إلى {name} عند تشغيل رد أو تفعيل القراءة التلقائية.",
+  "@speechReadAloudPrivacy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "speechPlaybackReady": "يمكنك تشغيل الردود أو قراءتها تلقائيًا.",
+  "speechPlaybackUnbound": "اختر مزوّدًا هنا أو نموذج مشهد لتشغيل الردود.",
+  "speechSceneLink": "اختيار نموذج المشهد",
+  "speechApiKey": "إعداد مفتاح API لمزوّد النماذج",
+  "speechApiKeyDesc": "يستخدم الكلام مفاتيح مزوّدي النماذج لديك",
+  "speechProviderDeleted": "المزوّد المحفوظ لم يعد موجودًا. اختر مزوّدًا آخر.",
+  "speechProviderNotReady": "يحتاج {name} إلى مفتاح API.",
+  "@speechProviderNotReady": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "speechNotSet": "غير محدد",
+  "speechSaved": "تم حفظ إعدادات الكلام",
+  "speechSaveFailed": "تعذّر حفظ إعدادات الكلام: {error}",
+  "@speechSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "speechLoadFailed": "تعذّر تحميل إعدادات الكلام.",
+  "speechRetry": "إعادة المحاولة",
+  "speechModelSearch": "ابحث أو أدخل معرّف نموذج",
+  "speechModelUseId": "استخدام \"{id}\"",
+  "@speechModelUseId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "speechModelFetch": "جلب النماذج",
+  "speechModelNone": "لا توجد نماذج محفوظة لهذا المزوّد",
+  "speechModelNoMatch": "لم يُعثر على نماذج",
+  "speechModelLikely": "نموذج كلام",
+  "speechTestReadAloud": "اختبار القراءة بصوت عالٍ",
+  "speechTestDictation": "اختبار الإملاء",
+  "speechTestStop": "إيقاف",
+  "speechTestSample": "هكذا ستبدو ردودك عند قراءتها.",
+  "speechTestListening": "جارٍ الاستماع… {seconds} ث",
+  "speechTestTranscribing": "جارٍ التحويل إلى نص…",
+  "speechTestNothingHeard": "لم يُسمع شيء",
+  "speechTestPermission": "اسمح باستخدام الميكروفون لاختبار الإملاء.",
+  "speechTestFailed": "فشل الاختبار. حاول مرة أخرى."
 }

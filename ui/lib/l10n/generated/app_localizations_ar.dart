@@ -2071,4 +2071,172 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'إذن إمكانية الوصول لواجهة Android';
+
+  @override
+  String get speechTitle => 'الكلام';
+
+  @override
+  String get speechSubtitle => 'الإملاء وقراءة الردود بصوت عالٍ';
+
+  @override
+  String get speechDictation => 'الإملاء';
+
+  @override
+  String get speechDictationHint => 'انقر للإملاء أو اضغط مطولًا للتحدث';
+
+  @override
+  String speechDictationPrivacy(String name) {
+    return 'يُرسل تسجيلك إلى $name عند انتهاء الإملاء.';
+  }
+
+  @override
+  String get speechProvider => 'المزوّد';
+
+  @override
+  String get speechModel => 'النموذج';
+
+  @override
+  String get speechLanguage => 'اللغة';
+
+  @override
+  String get speechLanguageAuto => 'تلقائي';
+
+  @override
+  String get speechLanguageChinese => 'الصينية';
+
+  @override
+  String get speechLanguageJapanese => 'اليابانية';
+
+  @override
+  String get speechReadAloud => 'القراءة بصوت عالٍ';
+
+  @override
+  String get speechSceneModel => 'نموذج المشهد';
+
+  @override
+  String get speechCustomCurl => 'cURL مخصص';
+
+  @override
+  String get speechVoice => 'الصوت';
+
+  @override
+  String get speechVoiceOther => 'اسم صوت آخر';
+
+  @override
+  String get speechSpeed => 'السرعة';
+
+  @override
+  String get speechSpeedReset => 'إعادة ضبط السرعة';
+
+  @override
+  String get speechStyle => 'أسلوب التحدث';
+
+  @override
+  String get speechStyleHint => 'مثال: هادئ وودود';
+
+  @override
+  String get speechSaveText => 'حفظ';
+
+  @override
+  String get speechAutoPlay => 'قراءة الردود تلقائيًا';
+
+  @override
+  String get speechAutoPlayUnavailable => 'قم بإعداد القراءة أولًا';
+
+  @override
+  String speechReadAloudPrivacy(String name) {
+    return 'يُرسل النص إلى $name عند تشغيل رد أو تفعيل القراءة التلقائية.';
+  }
+
+  @override
+  String get speechPlaybackReady => 'يمكنك تشغيل الردود أو قراءتها تلقائيًا.';
+
+  @override
+  String get speechPlaybackUnbound =>
+      'اختر مزوّدًا هنا أو نموذج مشهد لتشغيل الردود.';
+
+  @override
+  String get speechSceneLink => 'اختيار نموذج المشهد';
+
+  @override
+  String get speechApiKey => 'إعداد مفتاح API لمزوّد النماذج';
+
+  @override
+  String get speechApiKeyDesc => 'يستخدم الكلام مفاتيح مزوّدي النماذج لديك';
+
+  @override
+  String get speechProviderDeleted =>
+      'المزوّد المحفوظ لم يعد موجودًا. اختر مزوّدًا آخر.';
+
+  @override
+  String speechProviderNotReady(String name) {
+    return 'يحتاج $name إلى مفتاح API.';
+  }
+
+  @override
+  String get speechNotSet => 'غير محدد';
+
+  @override
+  String get speechSaved => 'تم حفظ إعدادات الكلام';
+
+  @override
+  String speechSaveFailed(String error) {
+    return 'تعذّر حفظ إعدادات الكلام: $error';
+  }
+
+  @override
+  String get speechLoadFailed => 'تعذّر تحميل إعدادات الكلام.';
+
+  @override
+  String get speechRetry => 'إعادة المحاولة';
+
+  @override
+  String get speechModelSearch => 'ابحث أو أدخل معرّف نموذج';
+
+  @override
+  String speechModelUseId(String id) {
+    return 'استخدام \"$id\"';
+  }
+
+  @override
+  String get speechModelFetch => 'جلب النماذج';
+
+  @override
+  String get speechModelNone => 'لا توجد نماذج محفوظة لهذا المزوّد';
+
+  @override
+  String get speechModelNoMatch => 'لم يُعثر على نماذج';
+
+  @override
+  String get speechModelLikely => 'نموذج كلام';
+
+  @override
+  String get speechTestReadAloud => 'اختبار القراءة بصوت عالٍ';
+
+  @override
+  String get speechTestDictation => 'اختبار الإملاء';
+
+  @override
+  String get speechTestStop => 'إيقاف';
+
+  @override
+  String get speechTestSample => 'هكذا ستبدو ردودك عند قراءتها.';
+
+  @override
+  String speechTestListening(int seconds) {
+    return 'جارٍ الاستماع… $seconds ث';
+  }
+
+  @override
+  String get speechTestTranscribing => 'جارٍ التحويل إلى نص…';
+
+  @override
+  String get speechTestNothingHeard => 'لم يُسمع شيء';
+
+  @override
+  String get speechTestPermission =>
+      'اسمح باستخدام الميكروفون لاختبار الإملاء.';
+
+  @override
+  String get speechTestFailed => 'فشل الاختبار. حاول مرة أخرى.';
 }

@@ -1974,4 +1974,169 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get permissionAccessibilityAndroidGui => 'Android GUI 无障碍权限';
+
+  @override
+  String get speechTitle => '语音';
+
+  @override
+  String get speechSubtitle => '听写与朗读回复';
+
+  @override
+  String get speechDictation => '语音输入';
+
+  @override
+  String get speechDictationHint => '点击听写或长按说话';
+
+  @override
+  String speechDictationPrivacy(String name) {
+    return '结束听写后，录音会发送给 $name 转写。';
+  }
+
+  @override
+  String get speechProvider => '服务商';
+
+  @override
+  String get speechModel => '模型';
+
+  @override
+  String get speechLanguage => '语言';
+
+  @override
+  String get speechLanguageAuto => '自动';
+
+  @override
+  String get speechLanguageChinese => '中文';
+
+  @override
+  String get speechLanguageJapanese => '日语';
+
+  @override
+  String get speechReadAloud => '朗读';
+
+  @override
+  String get speechSceneModel => '场景模型';
+
+  @override
+  String get speechCustomCurl => '自定义 cURL';
+
+  @override
+  String get speechVoice => '音色';
+
+  @override
+  String get speechVoiceOther => '其他音色名称';
+
+  @override
+  String get speechSpeed => '语速';
+
+  @override
+  String get speechSpeedReset => '重置语速';
+
+  @override
+  String get speechStyle => '说话风格';
+
+  @override
+  String get speechStyleHint => '例如：平静、亲切';
+
+  @override
+  String get speechSaveText => '保存';
+
+  @override
+  String get speechAutoPlay => '自动朗读回复';
+
+  @override
+  String get speechAutoPlayUnavailable => '需先配置可用的语音合成服务';
+
+  @override
+  String speechReadAloudPrivacy(String name) {
+    return '播放回复或开启自动朗读时，回复文本会发送给 $name。';
+  }
+
+  @override
+  String get speechPlaybackReady => '助手回复支持手动播放和自动朗读。';
+
+  @override
+  String get speechPlaybackUnbound => '选择服务商或绑定场景模型后即可播放。';
+
+  @override
+  String get speechSceneLink => '选择场景模型';
+
+  @override
+  String get speechApiKey => '配置模型提供商 API Key';
+
+  @override
+  String get speechApiKeyDesc => '语音能力复用已配置的模型提供商 API Key';
+
+  @override
+  String get speechProviderDeleted => '已保存的服务商已不存在，请重新选择。';
+
+  @override
+  String speechProviderNotReady(String name) {
+    return '$name 需要 API Key。';
+  }
+
+  @override
+  String get speechNotSet => '未设置';
+
+  @override
+  String get speechSaved => '语音设置已保存';
+
+  @override
+  String speechSaveFailed(String error) {
+    return '语音设置保存失败：$error';
+  }
+
+  @override
+  String get speechLoadFailed => '语音设置加载失败。';
+
+  @override
+  String get speechRetry => '重试';
+
+  @override
+  String get speechModelSearch => '搜索或输入模型 ID';
+
+  @override
+  String speechModelUseId(String id) {
+    return '使用“$id”';
+  }
+
+  @override
+  String get speechModelFetch => '获取模型';
+
+  @override
+  String get speechModelNone => '此服务商没有已保存的模型';
+
+  @override
+  String get speechModelNoMatch => '未找到模型';
+
+  @override
+  String get speechModelLikely => '语音模型';
+
+  @override
+  String get speechTestReadAloud => '测试朗读';
+
+  @override
+  String get speechTestDictation => '测试听写';
+
+  @override
+  String get speechTestStop => '停止';
+
+  @override
+  String get speechTestSample => '这就是朗读回复时的声音。';
+
+  @override
+  String speechTestListening(int seconds) {
+    return '正在聆听… $seconds 秒';
+  }
+
+  @override
+  String get speechTestTranscribing => '正在转写…';
+
+  @override
+  String get speechTestNothingHeard => '没有听到声音';
+
+  @override
+  String get speechTestPermission => '请允许使用麦克风以测试听写。';
+
+  @override
+  String get speechTestFailed => '测试失败，请重试。';
 }

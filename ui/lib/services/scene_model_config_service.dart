@@ -170,6 +170,15 @@ class SceneVoiceConfig {
   final String speechRecognitionProviderId;
   final String speechSynthesisProviderId;
   final String speechSynthesisVoiceId;
+  final String speechRecognitionModelId;
+
+  /// Empty means that the speech service detects the language.
+  final String speechRecognitionLanguage;
+  final String speechSynthesisModelId;
+
+  /// Null means the normal speed of the speech service.
+  final double? speechSynthesisSpeed;
+  final String speechSynthesisInstructions;
   final List<SpeechProviderOption> speechProviders;
 
   const SceneVoiceConfig({
@@ -183,6 +192,11 @@ class SceneVoiceConfig {
     this.speechRecognitionProviderId = '',
     this.speechSynthesisProviderId = '',
     this.speechSynthesisVoiceId = '',
+    this.speechRecognitionModelId = '',
+    this.speechRecognitionLanguage = '',
+    this.speechSynthesisModelId = '',
+    this.speechSynthesisSpeed,
+    this.speechSynthesisInstructions = '',
     this.speechProviders = const [],
   });
 
@@ -220,6 +234,14 @@ class SceneVoiceConfig {
       speechSynthesisProviderId: (map?['speechSynthesisProviderId'] ?? '')
           .toString(),
       speechSynthesisVoiceId: (map?['speechSynthesisVoiceId'] ?? '').toString(),
+      speechRecognitionModelId: (map?['speechRecognitionModelId'] ?? '')
+          .toString(),
+      speechRecognitionLanguage: (map?['speechRecognitionLanguage'] ?? '')
+          .toString(),
+      speechSynthesisModelId: (map?['speechSynthesisModelId'] ?? '').toString(),
+      speechSynthesisSpeed: (map?['speechSynthesisSpeed'] as num?)?.toDouble(),
+      speechSynthesisInstructions: (map?['speechSynthesisInstructions'] ?? '')
+          .toString(),
       speechProviders: [
         for (final provider
             in (map?['speechProviders'] as List? ?? const []).whereType<Map>())
@@ -228,6 +250,7 @@ class SceneVoiceConfig {
     );
   }
 
+  /// Set [resetSpeechSynthesisSpeed] to go back to the normal speed.
   SceneVoiceConfig copyWith({
     bool? autoPlay,
     String? voiceId,
@@ -239,6 +262,13 @@ class SceneVoiceConfig {
     String? speechRecognitionProviderId,
     String? speechSynthesisProviderId,
     String? speechSynthesisVoiceId,
+    String? speechRecognitionModelId,
+    String? speechRecognitionLanguage,
+    String? speechSynthesisModelId,
+    double? speechSynthesisSpeed,
+    bool resetSpeechSynthesisSpeed = false,
+    String? speechSynthesisInstructions,
+    List<SpeechProviderOption>? speechProviders,
   }) {
     return SceneVoiceConfig(
       autoPlay: autoPlay ?? this.autoPlay,
@@ -254,7 +284,18 @@ class SceneVoiceConfig {
           speechSynthesisProviderId ?? this.speechSynthesisProviderId,
       speechSynthesisVoiceId:
           speechSynthesisVoiceId ?? this.speechSynthesisVoiceId,
-      speechProviders: speechProviders,
+      speechRecognitionModelId:
+          speechRecognitionModelId ?? this.speechRecognitionModelId,
+      speechRecognitionLanguage:
+          speechRecognitionLanguage ?? this.speechRecognitionLanguage,
+      speechSynthesisModelId:
+          speechSynthesisModelId ?? this.speechSynthesisModelId,
+      speechSynthesisSpeed: resetSpeechSynthesisSpeed
+          ? null
+          : speechSynthesisSpeed ?? this.speechSynthesisSpeed,
+      speechSynthesisInstructions:
+          speechSynthesisInstructions ?? this.speechSynthesisInstructions,
+      speechProviders: speechProviders ?? this.speechProviders,
     );
   }
 
@@ -271,6 +312,11 @@ class SceneVoiceConfig {
         other.speechRecognitionProviderId == speechRecognitionProviderId &&
         other.speechSynthesisProviderId == speechSynthesisProviderId &&
         other.speechSynthesisVoiceId == speechSynthesisVoiceId &&
+        other.speechRecognitionModelId == speechRecognitionModelId &&
+        other.speechRecognitionLanguage == speechRecognitionLanguage &&
+        other.speechSynthesisModelId == speechSynthesisModelId &&
+        other.speechSynthesisSpeed == speechSynthesisSpeed &&
+        other.speechSynthesisInstructions == speechSynthesisInstructions &&
         listEquals(other.speechProviders, speechProviders);
   }
 
@@ -286,6 +332,11 @@ class SceneVoiceConfig {
     speechRecognitionProviderId,
     speechSynthesisProviderId,
     speechSynthesisVoiceId,
+    speechRecognitionModelId,
+    speechRecognitionLanguage,
+    speechSynthesisModelId,
+    speechSynthesisSpeed,
+    speechSynthesisInstructions,
     Object.hashAll(speechProviders),
   );
 }
@@ -448,10 +499,42 @@ class SceneModelConfigService {
     try {
       final result = await AssistsMessageService.assistCore
           .invokeMethod<Map<dynamic, dynamic>>('getSceneVoiceConfig');
-      return SceneVoiceConfig.fromMap(result);
+      return await _withProfileProviders(SceneVoiceConfig.fromMap(result));
     } on PlatformException {
       return const SceneVoiceConfig();
     }
+  }
+
+  /// The native list holds only the built-in speech services. Every
+  /// OpenAI-compatible provider profile can also be used, by its id.
+  static Future<SceneVoiceConfig> _withProfileProviders(
+    SceneVoiceConfig config,
+  ) async {
+    final ModelProviderProfilesPayload payload;
+    try {
+      payload = await ModelProviderConfigService.listProfiles();
+    } catch (error) {
+      // The saved voice settings stay usable without the extra choices.
+      debugPrint('Speech provider profiles not loaded: $error');
+      return config;
+    }
+    return config.copyWith(
+      speechProviders: [
+        ...config.speechProviders,
+        for (final profile in payload.profiles)
+          if (profile.protocolType == 'openai_compatible' &&
+              profile.sourceType != 'omnibot_official' &&
+              profile.baseUrl.isNotEmpty)
+            SpeechProviderOption(
+              id: profile.id,
+              label: profile.name,
+              ready: profile.configured && !profile.needsPresetCredentials,
+              recognition: true,
+              synthesis: true,
+              voices: const [],
+            ),
+      ],
+    );
   }
 
   static Future<SceneVoiceConfig> saveSceneVoiceConfig(
@@ -469,13 +552,19 @@ class SceneModelConfigService {
           'speechRecognitionProviderId': config.speechRecognitionProviderId,
           'speechSynthesisProviderId': config.speechSynthesisProviderId,
           'speechSynthesisVoiceId': config.speechSynthesisVoiceId,
+          'speechRecognitionModelId': config.speechRecognitionModelId,
+          'speechRecognitionLanguage': config.speechRecognitionLanguage,
+          'speechSynthesisModelId': config.speechSynthesisModelId,
+          // The native side keeps an omitted speed; 0 resets it.
+          'speechSynthesisSpeed': config.speechSynthesisSpeed ?? 0.0,
+          'speechSynthesisInstructions': config.speechSynthesisInstructions,
           if (replacementCustomCurlCommand != null)
             'customCurlCommand': replacementCustomCurlCommand,
           if (replacementCustomCurlCommand != null)
             'replaceCustomCurlCommand': true,
           if (clearCustomCurlCommand) 'clearCustomCurlCommand': true,
         });
-    return SceneVoiceConfig.fromMap(result);
+    return _withProfileProviders(SceneVoiceConfig.fromMap(result));
   }
 
   static Future<SceneOperationConfig> getSceneOperationConfig() async {
