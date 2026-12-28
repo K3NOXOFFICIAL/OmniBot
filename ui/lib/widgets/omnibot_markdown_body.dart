@@ -14,7 +14,11 @@ import 'package:ui/utils/ui.dart';
 import 'package:ui/widgets/chat_drawer_gesture_guard.dart';
 import 'package:ui/widgets/image_preview_overlay.dart';
 import 'package:ui/widgets/omnibot_chat_sticker.dart';
+import 'package:ui/widgets/omnibot_inline_html.dart';
 import 'package:ui/widgets/omnibot_resource_widgets.dart';
+import 'package:ui/widgets/omnibot_rich_blocks.dart';
+import 'package:ui/widgets/omnibot_rich_embeds.dart';
+import 'package:ui/widgets/omnibot_rich_table.dart';
 
 // ── Module-level reusable singletons ──
 // flutter_markdown 通过 `!=` 检测 styleSheet 变化触发 _parseMarkdown()，
@@ -29,24 +33,30 @@ final OmnibotInlineLinkSyntax _kOmnibotInlineLinkSyntax =
     OmnibotInlineLinkSyntax();
 final OmnibotTrailingInlineSyntax _kOmnibotTrailingInlineSyntax =
     OmnibotTrailingInlineSyntax();
+final OmnibotInlineHtmlSyntax _kOmnibotInlineHtmlSyntax =
+    OmnibotInlineHtmlSyntax();
 final RegExp _kMarkdownTablePipeCellSeparatorPattern = RegExp(r'\s\|\s');
 
 final List<md.InlineSyntax> _kInlineSyntaxesWithoutTrailing =
     List<md.InlineSyntax>.unmodifiable(<md.InlineSyntax>[
       _kOmnibotInlineMathSyntax,
       _kOmnibotInlineLinkSyntax,
+      _kOmnibotInlineHtmlSyntax,
     ]);
 
 final List<md.InlineSyntax> _kInlineSyntaxesWithTrailing =
     List<md.InlineSyntax>.unmodifiable(<md.InlineSyntax>[
       _kOmnibotInlineMathSyntax,
       _kOmnibotInlineLinkSyntax,
+      _kOmnibotInlineHtmlSyntax,
       _kOmnibotTrailingInlineSyntax,
     ]);
 
 const List<md.BlockSyntax> _kBlockSyntaxes = <md.BlockSyntax>[
   OmnibotTableSyntax(),
   OmnibotMathBlockSyntax(),
+  OmnibotHtmlBlockSyntax(),
+  OmnibotFenceSyntax(),
 ];
 
 bool _omnibotMarkdownNeedsSafetyPreflight(String source) {
@@ -595,6 +605,12 @@ class OmnibotMarkdownBody extends StatelessWidget {
   final Widget? trailingInline;
   final OmnibotResourceOpenCallback? onResourceOpen;
 
+  /// Whether [data] is a prefix that still grows.
+  final bool streaming;
+
+  /// Number of rich blocks around this body.
+  final int nesting;
+
   const OmnibotMarkdownBody({
     super.key,
     required this.data,
@@ -603,69 +619,102 @@ class OmnibotMarkdownBody extends StatelessWidget {
     this.inlineResourcePlainStyle = false,
     this.trailingInline,
     this.onResourceOpen,
+    this.streaming = false,
+    this.nesting = 0,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final normalizedData = normalizeOmnibotMarkdown(data);
-    final segments = _splitMarkdownTableSegments(normalizedData);
-    if (segments.length > 1 ||
-        (segments.length == 1 && segments.first.tableRows != null)) {
-      final styleSheet = _resolveMarkdownStyleSheet(context, baseStyle);
-      final children = <Widget>[];
-      for (final segment in segments) {
-        final tableRows = segment.tableRows;
-        if (tableRows != null) {
-          children.add(
-            OmnibotTableBuilder(
-              baseStyle: baseStyle,
-              selectable: selectable,
-              inlineResourcePlainStyle: inlineResourcePlainStyle,
-              onResourceOpen: onResourceOpen,
-            )._buildTableFromRows(context, styleSheet, tableRows),
-          );
-          continue;
-        }
-        if (segment.text.trim().isEmpty) {
-          continue;
-        }
-        // The whole mixed prose/table column owns one SelectionArea below;
-        // nested MarkdownBody selection regions would stop drag selection at
-        // each segment boundary.
-        children.add(
-          _buildMarkdownBody(context, segment.text, selectableOverride: false),
+  Widget build(BuildContext context) => _OmnibotMarkdownSegments(body: this);
+
+  /// Untrusted text can nest blocks without end; deeper ones stay text.
+  static const int _maxNesting = 6;
+
+  Widget _buildNestedBody(String source, {required bool growing}) =>
+      nesting >= _maxNesting
+      ? Text(source, style: baseStyle)
+      : OmnibotMarkdownBody(
+          data: source,
+          baseStyle: baseStyle,
+          inlineResourcePlainStyle: inlineResourcePlainStyle,
+          onResourceOpen: onResourceOpen,
+          streaming: growing,
+          nesting: nesting + 1,
         );
-      }
-      if (children.isEmpty) {
-        return const SizedBox.shrink();
-      }
-      final child = KeyedSubtree(
-        key: const ValueKey('omnibot-markdown-table-root'),
-        child: RepaintBoundary(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: children,
-          ),
-        ),
-      );
-      return selectable ? SelectionArea(child: child) : child;
+
+  Widget _buildSegment(
+    BuildContext context,
+    MarkdownStyleSheet styleSheet,
+    _OmnibotMarkdownSegment segment, {
+    required bool isLast,
+  }) {
+    // Only the last segment can still grow.
+    final growing = streaming && isLast;
+    final tableRows = segment.tableRows;
+    if (tableRows != null) {
+      return OmnibotTableBuilder(
+        baseStyle: baseStyle,
+        selectable: selectable,
+        inlineResourcePlainStyle: inlineResourcePlainStyle,
+        onResourceOpen: onResourceOpen,
+      )._buildTableFromRows(context, styleSheet, tableRows);
     }
-    return KeyedSubtree(
-      key: const ValueKey('omnibot-markdown-plain-root'),
-      child: _buildMarkdownBody(context, normalizedData),
-    );
+    return switch (segment.block) {
+      final OmnibotAlertBlock block => OmnibotAlertCard(
+        kind: block.kind,
+        baseStyle: baseStyle,
+        child: block.body.trim().isEmpty
+            ? null
+            : _buildNestedBody(block.body, growing: growing),
+      ),
+      final OmnibotDetailsBlock block => OmnibotDetailsSection(
+        summary: block.summary.isEmpty
+            ? null
+            : TextSpan(
+                children: _omnibotMarkdownInlineSpans(
+                  context,
+                  growing
+                      ? omnibotCompleteStreamingHtml(block.summary)
+                      : block.summary,
+                  baseStyle.copyWith(fontWeight: FontWeight.w600),
+                  onResourceOpen: onResourceOpen,
+                ),
+              ),
+        baseStyle: baseStyle,
+        initiallyOpen: block.initiallyOpen,
+        child: _buildNestedBody(block.body, growing: growing),
+      ),
+      final OmnibotFenceBlock block => buildOmnibotFence(
+        OmnibotCodeBlock(
+          code: block.code,
+          language: block.language,
+          style: styleSheet.p ?? baseStyle,
+          onCopy: _kOmnibotCodeTapHandler.copy,
+          decoration: styleSheet.codeblockDecoration,
+        ),
+        closed: block.closed,
+      ),
+      // The whole column owns one SelectionArea; nested selection regions
+      // would stop drag selection at each segment boundary.
+      null => _buildMarkdownBody(
+        context,
+        segment.text,
+        selectableOverride: false,
+        withTrailing: isLast,
+      ),
+    };
   }
 
   Widget _buildMarkdownBody(
     BuildContext context,
     String source, {
     bool? selectableOverride,
+    bool withTrailing = true,
   }) {
+    final trailingInline = withTrailing ? this.trailingInline : null;
     final styleSheet = _resolveMarkdownStyleSheet(context, baseStyle);
     final resolvedSelectable = selectableOverride ?? selectable;
     final renderedSource = _linkifyBareOmnibotUris(
-      _withTrailingInlineToken(source),
+      trailingInline == null ? source : _withTrailingInlineToken(source),
     );
     if (!_omnibotMarkdownIsParseable(
       renderedSource,
@@ -678,7 +727,7 @@ class OmnibotMarkdownBody extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
-          children: [plainText, if (trailingInline != null) trailingInline!],
+          children: [plainText, ?trailingInline],
         ),
       );
     }
@@ -718,7 +767,7 @@ class OmnibotMarkdownBody extends StatelessWidget {
                   ? uri.replace(scheme: 'file').toString()
                   : uri.toString(),
             );
-            final label = alt != null && alt.isNotEmpty ? alt : '图片';
+            final label = alt != null && alt.isNotEmpty ? alt : LegacyTextLocalizer.localize('图片');
             final fallback = Icon(
               Icons.broken_image_outlined,
               semanticLabel: label,
@@ -764,9 +813,6 @@ class OmnibotMarkdownBody extends StatelessWidget {
   }
 
   String _withTrailingInlineToken(String source) {
-    if (trailingInline == null) {
-      return source;
-    }
     // 只去除尾部换行（避免 token 被推入新段落），保留原始空格，
     // 不人为添加额外空格，使 markdown 前缀与纯文本尾部无缝衔接。
     final trimmed = source.replaceFirst(RegExp(r'[\r\n]+$'), '');
@@ -828,52 +874,171 @@ MarkdownStyleSheet buildOmnibotMarkdownStyleSheet(
   );
 }
 
-class _OmnibotMarkdownSegment {
-  const _OmnibotMarkdownSegment.text(this.text) : tableRows = null;
+/// Renders the prose, tables and rich blocks of one body as a column. A
+/// segment whose text did not change keeps its widget instance, so Flutter
+/// skips the whole block while later text streams in.
+class _OmnibotMarkdownSegments extends StatefulWidget {
+  const _OmnibotMarkdownSegments({required this.body});
 
-  const _OmnibotMarkdownSegment.table(this.tableRows) : text = '';
+  final OmnibotMarkdownBody body;
 
-  final String text;
-  final List<_OmnibotTableRowSpec>? tableRows;
+  @override
+  State<_OmnibotMarkdownSegments> createState() =>
+      _OmnibotMarkdownSegmentsState();
 }
 
-List<_OmnibotMarkdownSegment> _splitMarkdownTableSegments(String source) {
+class _OmnibotMarkdownSegmentsState extends State<_OmnibotMarkdownSegments> {
+  List<(String, Widget)> _cache = const [];
+  Object? _cacheConfig;
+
+  @override
+  Widget build(BuildContext context) {
+    final body = widget.body;
+    final data = normalizeOmnibotMarkdown(body.data);
+    final segments = _splitMarkdownSegments(
+      body.streaming
+          ? omnibotCompleteStreamingHtml(omnibotHoldPartialBlockStart(data))
+          : data,
+    );
+    if (segments.length == 1 && segments.single.isText) {
+      _cache = const [];
+      return KeyedSubtree(
+        key: const ValueKey('omnibot-markdown-plain-root'),
+        child: body._buildMarkdownBody(context, segments.single.text),
+      );
+    }
+
+    final styleSheet = _resolveMarkdownStyleSheet(context, body.baseStyle);
+    final config = (
+      styleSheet,
+      body.baseStyle,
+      body.inlineResourcePlainStyle,
+      body.onResourceOpen,
+      LegacyTextLocalizer.isEnglish,
+    );
+    final previous = config == _cacheConfig ? _cache : const <(String, Widget)>[];
+    _cacheConfig = config;
+    final next = <(String, Widget)>[];
+    for (final (index, segment) in segments.indexed) {
+      final isLast = index == segments.length - 1;
+      final cached = index < previous.length ? previous[index] : null;
+      // Only the last segment can show the trailing widget or still grow.
+      if (!isLast && cached != null && cached.$1 == segment.source) {
+        next.add(cached);
+        continue;
+      }
+      next.add((
+        // Never reuse a last segment: it was built with the trailing widget.
+        isLast ? '' : segment.source,
+        body._buildSegment(context, styleSheet, segment, isLast: isLast),
+      ));
+    }
+    _cache = next;
+
+    final trailing = body.trailingInline;
+    final child = KeyedSubtree(
+      key: const ValueKey('omnibot-markdown-table-root'),
+      child: RepaintBoundary(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (_, child) in next) child,
+            if (trailing != null && !segments.last.isText) trailing,
+          ],
+        ),
+      ),
+    );
+    return body.selectable ? SelectionArea(child: child) : child;
+  }
+}
+
+class _OmnibotMarkdownSegment {
+  const _OmnibotMarkdownSegment.text(this.source)
+    : tableRows = null,
+      block = null;
+
+  const _OmnibotMarkdownSegment.table(this.source, this.tableRows)
+    : block = null;
+
+  const _OmnibotMarkdownSegment.block(this.source, this.block)
+    : tableRows = null;
+
+  /// The Markdown behind this segment; equal sources render equally.
+  final String source;
+  final List<_OmnibotTableRowSpec>? tableRows;
+  final OmnibotRichBlock? block;
+
+  bool get isText => tableRows == null && block == null;
+  String get text => source;
+}
+
+final RegExp _linkDefinitionPattern = RegExp(
+  r'^ {0,3}(\[[^\]]+\]):[ \t]*\S.*$',
+  multiLine: true,
+);
+
+List<_OmnibotMarkdownSegment> _splitMarkdownSegments(String source) {
   final lines = source.split('\n');
-  final fencedLines = _markdownFencedLines(lines);
   final segments = <_OmnibotMarkdownSegment>[];
-  final textBuffer = StringBuffer();
-  var index = 0;
+  final text = <String>[];
+  final definitions = _linkDefinitionPattern.allMatches(source).toList();
 
   void flushText() {
-    if (textBuffer.isEmpty) {
-      return;
+    var prose = text.join('\n');
+    text.clear();
+    if (prose.trim().isEmpty) return;
+    // Each prose segment is its own document, so it needs the link targets
+    // that another segment defines.
+    for (final definition in definitions) {
+      if (prose.contains(definition[1]!) && !prose.contains(definition[0]!)) {
+        prose = '$prose\n\n${definition[0]}';
+      }
     }
-    segments.add(_OmnibotMarkdownSegment.text(textBuffer.toString()));
-    textBuffer.clear();
+    segments.add(_OmnibotMarkdownSegment.text(prose));
   }
 
+  var index = 0;
   while (index < lines.length) {
-    final table = fencedLines[index]
-        ? null
-        : _tryParseMarkdownTable(lines, index);
-    if (table == null) {
-      if (textBuffer.isNotEmpty) {
-        textBuffer.writeln();
-      }
-      textBuffer.write(lines[index]);
-      index += 1;
+    final block = parseOmnibotRichBlock(lines, index);
+    if (block != null) {
+      flushText();
+      segments.add(
+        _OmnibotMarkdownSegment.block(
+          lines.sublist(index, block.nextLine).join('\n'),
+          block,
+        ),
+      );
+      index = block.nextLine;
+      if (block.remainder.trim().isNotEmpty) text.add(block.remainder);
       continue;
     }
-    flushText();
-    segments.add(_OmnibotMarkdownSegment.table(table.rows));
-    index = table.nextLineIndex;
+    // A fence inside a list item stays in the Markdown document.
+    final fenceEnd = omnibotFenceEnd(lines, index);
+    if (fenceEnd != null) {
+      text.addAll(lines.getRange(index, fenceEnd));
+      index = fenceEnd;
+      continue;
+    }
+    final table = _tryParseMarkdownTable(lines, index);
+    if (table != null) {
+      flushText();
+      segments.add(
+        _OmnibotMarkdownSegment.table(
+          lines.sublist(index, table.nextLineIndex).join('\n'),
+          table.rows,
+        ),
+      );
+      index = table.nextLineIndex;
+      continue;
+    }
+    text.add(lines[index]);
+    index += 1;
   }
-
   flushText();
-  if (segments.isEmpty) {
-    return const <_OmnibotMarkdownSegment>[_OmnibotMarkdownSegment.text('')];
-  }
-  return segments;
+  return segments.isEmpty
+      ? const <_OmnibotMarkdownSegment>[_OmnibotMarkdownSegment.text('')]
+      : segments;
 }
 
 _ParsedMarkdownTable? _tryParseMarkdownTable(List<String> lines, int index) {
@@ -1070,6 +1235,11 @@ Map<String, MarkdownElementBuilder> buildOmnibotMarkdownBuilders({
       inlineResourcePlainStyle: inlineResourcePlainStyle,
       onResourceOpen: onResourceOpen,
     ),
+    for (final tag in omnibotInlineHtmlTags)
+      tag: OmnibotInlineHtmlBuilder(
+        baseStyle: baseStyle,
+        onResourceOpen: onResourceOpen,
+      ),
     if (trailingInline != null)
       'omnibot-trailing-inline': OmnibotTrailingInlineBuilder(
         child: trailingInline,
@@ -1399,21 +1569,21 @@ class OmnibotTableBuilder extends MarkdownElementBuilder {
     MarkdownStyleSheet styleSheet,
     List<_OmnibotTableRowSpec> rowSpecs,
   ) {
-    final tableRows = _buildFlutterTableRows(styleSheet, rowSpecs);
-    if (tableRows.isEmpty) {
+    if (rowSpecs.isEmpty || rowSpecs.first.cells.isEmpty) {
       return const SizedBox.shrink();
     }
-    return Padding(
-      padding: styleSheet.tablePadding ?? EdgeInsets.zero,
-      child: _OmnibotTableScrollable(
-        thumbVisibility: styleSheet.tableScrollbarThumbVisibility ?? false,
-        child: Table(
-          border: styleSheet.tableBorder,
-          defaultColumnWidth:
-              styleSheet.tableColumnWidth ?? const IntrinsicColumnWidth(),
-          defaultVerticalAlignment: styleSheet.tableVerticalAlignment,
-          children: tableRows,
-        ),
+    return OmnibotRichTable(
+      rows: [
+        for (final row in rowSpecs)
+          [for (final cell in row.cells) (source: cell.source, align: cell.align)],
+      ],
+      headStyle: styleSheet.tableHead ?? baseStyle,
+      bodyStyle: styleSheet.tableBody ?? baseStyle,
+      cellBuilder: (source, style, textAlign) => _OmnibotMarkdownTableCell(
+        data: source,
+        baseStyle: style,
+        textAlign: textAlign,
+        onResourceOpen: onResourceOpen,
       ),
     );
   }
@@ -1432,76 +1602,6 @@ class OmnibotTableBuilder extends MarkdownElementBuilder {
         .whereType<Map<String, dynamic>>()
         .map(_OmnibotTableRowSpec.fromJson)
         .toList(growable: false);
-  }
-
-  List<TableRow> _buildFlutterTableRows(
-    MarkdownStyleSheet styleSheet,
-    List<_OmnibotTableRowSpec> rowSpecs,
-  ) {
-    final rows = <TableRow>[];
-    for (final rowSpec in rowSpecs) {
-      rows.add(TableRow(children: _buildRowCells(styleSheet, rowSpec)));
-    }
-    return rows;
-  }
-
-  List<Widget> _buildRowCells(
-    MarkdownStyleSheet styleSheet,
-    _OmnibotTableRowSpec rowSpec,
-  ) {
-    if (rowSpec.cells.isEmpty) {
-      return const <Widget>[SizedBox.shrink()];
-    }
-    return rowSpec.cells
-        .map((cell) {
-          final isHeader = rowSpec.isHeader;
-          final cellStyle =
-              (isHeader ? styleSheet.tableHead : styleSheet.tableBody) ??
-              baseStyle;
-          final textAlign = _resolveCellTextAlign(
-            cell.align,
-            fallback: isHeader
-                ? (styleSheet.tableHeadAlign ?? TextAlign.center)
-                : TextAlign.left,
-          );
-          final alignment = _alignmentForTextAlign(textAlign);
-          return DecoratedBox(
-            decoration:
-                styleSheet.tableCellsDecoration ?? const BoxDecoration(),
-            child: Padding(
-              padding: styleSheet.tableCellsPadding ?? EdgeInsets.zero,
-              child: Align(
-                alignment: alignment,
-                child: _OmnibotMarkdownTableCell(
-                  data: cell.source,
-                  baseStyle: cellStyle,
-                  textAlign: textAlign,
-                ),
-              ),
-            ),
-          );
-        })
-        .toList(growable: false);
-  }
-
-  TextAlign _resolveCellTextAlign(
-    String? align, {
-    required TextAlign fallback,
-  }) {
-    return switch (align) {
-      'left' => TextAlign.left,
-      'center' => TextAlign.center,
-      'right' => TextAlign.right,
-      _ => fallback,
-    };
-  }
-
-  Alignment _alignmentForTextAlign(TextAlign textAlign) {
-    return switch (textAlign) {
-      TextAlign.center => Alignment.center,
-      TextAlign.right || TextAlign.end => Alignment.centerRight,
-      _ => Alignment.centerLeft,
-    };
   }
 }
 
@@ -1551,68 +1651,30 @@ class _OmnibotTableCellSpec {
   }
 }
 
-class _OmnibotTableScrollable extends StatefulWidget {
-  const _OmnibotTableScrollable({
-    required this.thumbVisibility,
-    required this.child,
-  });
-
-  final bool thumbVisibility;
-  final Widget child;
-
-  @override
-  State<_OmnibotTableScrollable> createState() =>
-      _OmnibotTableScrollableState();
-}
-
-class _OmnibotTableScrollableState extends State<_OmnibotTableScrollable> {
-  late final ScrollController _scrollController;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController = ScrollController();
-  }
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ChatDrawerGestureGuard(
-      child: Scrollbar(
-        controller: _scrollController,
-        thumbVisibility: widget.thumbVisibility,
-        child: SingleChildScrollView(
-          controller: _scrollController,
-          scrollDirection: Axis.horizontal,
-          child: widget.child,
-        ),
-      ),
-    );
-  }
-}
-
 class _OmnibotMarkdownTableCell extends StatelessWidget {
   const _OmnibotMarkdownTableCell({
     required this.data,
     required this.baseStyle,
     required this.textAlign,
+    this.onResourceOpen,
   });
 
   final String data;
   final TextStyle baseStyle;
   final TextAlign textAlign;
+  final OmnibotResourceOpenCallback? onResourceOpen;
 
   @override
   Widget build(BuildContext context) {
     if (data.isEmpty) {
       return Text(data, style: baseStyle, textAlign: textAlign);
     }
-    final spans = _omnibotMarkdownInlineSpans(context, data, baseStyle);
+    final spans = _omnibotMarkdownInlineSpans(
+      context,
+      data,
+      baseStyle,
+      onResourceOpen: onResourceOpen,
+    );
     return Text.rich(
       TextSpan(style: baseStyle, children: spans),
       textAlign: textAlign,
@@ -1623,23 +1685,35 @@ class _OmnibotMarkdownTableCell extends StatelessWidget {
 List<InlineSpan> _omnibotMarkdownInlineSpans(
   BuildContext context,
   String source,
-  TextStyle baseStyle,
-) {
+  TextStyle baseStyle, {
+  OmnibotResourceOpenCallback? onResourceOpen,
+}) {
   final document = md.Document(
     encodeHtml: false,
+    // The set that prose uses.
+    extensionSet: md.ExtensionSet.gitHubFlavored,
     inlineSyntaxes: _kInlineSyntaxesWithoutTrailing,
   );
   final nodes = document.parseInline(source);
-  return _omnibotMarkdownNodesToSpans(context, nodes, baseStyle);
+  return _omnibotMarkdownNodesToSpans(
+    context,
+    nodes,
+    baseStyle,
+    onResourceOpen,
+  );
 }
 
 List<InlineSpan> _omnibotMarkdownNodesToSpans(
   BuildContext context,
   List<md.Node> nodes,
   TextStyle style,
+  OmnibotResourceOpenCallback? onResourceOpen,
 ) {
   return nodes
-      .map((node) => _omnibotMarkdownNodeToSpan(context, node, style))
+      .map(
+        (node) =>
+            _omnibotMarkdownNodeToSpan(context, node, style, onResourceOpen),
+      )
       .toList(growable: false);
 }
 
@@ -1647,6 +1721,7 @@ InlineSpan _omnibotMarkdownNodeToSpan(
   BuildContext context,
   md.Node node,
   TextStyle style,
+  OmnibotResourceOpenCallback? onResourceOpen,
 ) {
   if (node is md.Text) {
     return TextSpan(text: node.textContent, style: style);
@@ -1655,8 +1730,17 @@ InlineSpan _omnibotMarkdownNodeToSpan(
     if (node.tag == 'math-inline') {
       return _buildInlineMathSpan(context, node.textContent.trim(), style);
     }
-    var childStyle = style;
+    if (node.tag == 'br') return const TextSpan(text: '\n');
+    var childStyle = omnibotInlineHtmlStyle(node.tag, style);
     switch (node.tag) {
+      case 'a' || 'omnibot-link':
+        childStyle = style.copyWith(
+          // The colours that these links have in prose.
+          color: node.tag == 'a'
+              ? Colors.blue
+              : Theme.of(context).colorScheme.primary,
+        );
+        break;
       case 'strong':
         childStyle = style.copyWith(fontWeight: FontWeight.bold);
         break;
@@ -1677,10 +1761,28 @@ InlineSpan _omnibotMarkdownNodeToSpan(
     if (children == null || children.isEmpty) {
       return TextSpan(text: node.textContent, style: childStyle);
     }
-    return TextSpan(
+    final content = TextSpan(
       style: childStyle,
-      children: _omnibotMarkdownNodesToSpans(context, children, childStyle),
+      children: _omnibotMarkdownNodesToSpans(
+        context,
+        children,
+        childStyle,
+        onResourceOpen,
+      ),
     );
+    final href = node.attributes['href'];
+    if (href != null) {
+      return WidgetSpan(
+        alignment: PlaceholderAlignment.baseline,
+        baseline: TextBaseline.alphabetic,
+        child: GestureDetector(
+          onTap: () => _handleMarkdownLinkTap(context, href, onResourceOpen),
+          // The paragraph scales its inline children itself.
+          child: Text.rich(content, textScaler: TextScaler.noScaling),
+        ),
+      );
+    }
+    return omnibotInlineHtmlSpan(node.tag, style, content);
   }
   return const TextSpan();
 }
@@ -1774,6 +1876,9 @@ class OmnibotInlineCodeBuilder extends MarkdownElementBuilder {
 
   final OmnibotCodeCopyCallback onCopy;
 
+  /// The longest code that surely fits on one line of a phone.
+  static const _maxInlineLength = 24;
+
   @override
   Widget visitElementAfterWithContext(
     BuildContext context,
@@ -1798,15 +1903,23 @@ class OmnibotInlineCodeBuilder extends MarkdownElementBuilder {
           height: 1.2,
         );
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 1),
+    // Markdown lays a non-text child out as its own box in a Wrap, which breaks
+    // the line before and after it. A span keeps short code inside the
+    // sentence. Code that may need several lines stays a box: the paragraph's
+    // forced strut height would paint it over the lines around it.
+    final inline = code.length <= _maxInlineLength && !code.contains('\n');
+    final pill = Padding(
+      padding: EdgeInsets.symmetric(horizontal: 1, vertical: inline ? 0 : 1),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           borderRadius: borderRadius,
           onTap: () => onCopy(code),
           child: Ink(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            padding: EdgeInsets.symmetric(
+              horizontal: inline ? 5 : 7,
+              vertical: inline ? 1 : 3,
+            ),
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainerHighest.withValues(
                 alpha: 0.72,
@@ -1821,9 +1934,19 @@ class OmnibotInlineCodeBuilder extends MarkdownElementBuilder {
               code,
               style: codeStyle,
               textDirection: TextDirection.ltr,
+              maxLines: inline ? 1 : null,
+              // The paragraph scales its inline children itself.
+              textScaler: inline ? TextScaler.noScaling : null,
             ),
           ),
         ),
+      ),
+    );
+    if (!inline) return pill;
+    return Text.rich(
+      WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: FittedBox(fit: BoxFit.scaleDown, child: pill),
       ),
     );
   }
@@ -1841,41 +1964,17 @@ class OmnibotCodeBlockBuilder extends MarkdownElementBuilder {
     TextStyle? preferredStyle,
     TextStyle? parentStyle,
   ) {
-    final code = _normalizedCodeText(element.textContent);
-    final canCopy = code.trim().isNotEmpty;
-    final theme = Theme.of(context);
-    final borderRadius = BorderRadius.circular(14);
-    final codeStyle = (preferredStyle ?? parentStyle ?? const TextStyle())
-        .copyWith(
-          fontFamily: 'monospace',
-          backgroundColor: Colors.transparent,
-          color: theme.colorScheme.onSurfaceVariant,
-          fontSize:
-              ((preferredStyle?.fontSize ?? parentStyle?.fontSize ?? 14) * 0.92)
-                  .toDouble(),
-          height: 1.45,
-        );
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: borderRadius,
-          onTap: canCopy ? () => onCopy(code) : null,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: ChatDrawerGestureGuard(
-              child: Directionality(
-                textDirection: TextDirection.ltr,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Text(code, style: codeStyle, softWrap: false),
-                ),
-              ),
-            ),
-          ),
-        ),
+    final child = element.children?.firstOrNull;
+    final info = child is md.Element ? child.attributes['class'] : null;
+    return buildOmnibotFence(
+      OmnibotCodeBlock(
+        code: _normalizedCodeText(element.textContent),
+        language: info?.replaceFirst('language-', '') ?? '',
+        style: preferredStyle ?? parentStyle ?? const TextStyle(),
+        onCopy: onCopy,
+      ),
+      closed: element.attributes.containsKey(
+        OmnibotFenceSyntax.closedAttribute,
       ),
     );
   }
@@ -2063,6 +2162,36 @@ Future<void> _handleMarkdownLinkTap(
     }
   }
   await OmnibotResourceService.handleLinkTap(href);
+}
+
+class OmnibotInlineHtmlBuilder extends MarkdownElementBuilder {
+  OmnibotInlineHtmlBuilder({required this.baseStyle, this.onResourceOpen});
+
+  final TextStyle baseStyle;
+  final OmnibotResourceOpenCallback? onResourceOpen;
+
+  @override
+  Widget visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) {
+    final span = _omnibotMarkdownNodeToSpan(
+      context,
+      element,
+      parentStyle ?? baseStyle,
+      onResourceOpen,
+    );
+    return Text.rich(TextSpan(children: _leaves(span).toList()));
+  }
+
+  /// Markdown merges neighbouring text and looks only one level deep. Every
+  /// leaf already has its complete style.
+  Iterable<InlineSpan> _leaves(InlineSpan span) =>
+      span is TextSpan && span.children != null
+      ? span.children!.expand(_leaves)
+      : [span];
 }
 
 class OmnibotTrailingInlineSyntax extends md.InlineSyntax {

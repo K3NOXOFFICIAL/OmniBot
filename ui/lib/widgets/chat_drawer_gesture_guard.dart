@@ -22,17 +22,22 @@ class ChatDrawerGestureGuard extends StatelessWidget {
     super.key,
     required this.child,
     this.behavior = HitTestBehavior.translucent,
+    this.enabled = true,
   });
 
   final Widget child;
   final HitTestBehavior behavior;
+
+  /// False while [child] has nothing to scroll, so that a swipe on it opens the
+  /// drawer as it does beside it.
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     return Listener(
       behavior: behavior,
       onPointerDown: (event) {
-        ChatDrawerGestureGate.holdPointer(event.pointer);
+        if (enabled) ChatDrawerGestureGate.holdPointer(event.pointer);
       },
       onPointerUp: (event) {
         ChatDrawerGestureGate.releasePointer(event.pointer);

@@ -431,7 +431,8 @@ class _SmoothedMarkdownState extends State<_SmoothedMarkdown> {
         : !widget.isFinal;
     if (widget.style != oldWidget.style ||
         widget.trailing != oldWidget.trailing ||
-        widget.onResourceOpen != oldWidget.onResourceOpen) {
+        widget.onResourceOpen != oldWidget.onResourceOpen ||
+        widget.isFinal != oldWidget.isFinal) {
       cachedBody = null;
     }
     if (widget.text == oldWidget.text && widget.isFinal == oldWidget.isFinal) {
@@ -462,6 +463,7 @@ class _SmoothedMarkdownState extends State<_SmoothedMarkdown> {
       inlineResourcePlainStyle: true,
       onResourceOpen: widget.onResourceOpen,
       trailingInline: widget.trailing,
+      streaming: !widget.isFinal || displayed != widget.text,
     );
   }
 }

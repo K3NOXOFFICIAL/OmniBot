@@ -4943,10 +4943,21 @@ private fun capabilitiesPayload(info: AgentInfo?): Map<String, Any?> {
     )
 }
 
+internal const val ACP_RENDER_CAPABILITY_KEY = "omnibot/render"
+internal const val ACP_RENDER_CAPABILITY_VERSION = 1
+
+/** What the chat Markdown renderer shows as more than plain text. */
+internal val ACP_RENDER_FORMATS =
+    listOf("tables", "alerts", "details", "inline-html", "math", "svg", "html")
+
 /** Optional ACP client metadata negotiated by supported adapters. */
 internal val ACP_CLIENT_CAPABILITY_META: JsonObject = buildJsonObject {
     put("terminal_output", true)
     put("subagent-transcript", true)
+    put(ACP_RENDER_CAPABILITY_KEY, buildJsonObject {
+        put("version", ACP_RENDER_CAPABILITY_VERSION)
+        put("formats", JsonArray(ACP_RENDER_FORMATS.map(::JsonPrimitive)))
+    })
 }
 
 private const val MANAGED_NPM_PATH_PREFIX =

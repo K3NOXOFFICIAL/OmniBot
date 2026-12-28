@@ -239,6 +239,10 @@ void main() {
   testWidgets('right swipe inside markdown table does not open home drawer', (
     tester,
   ) async {
+    // Cells wrap, so only a narrow screen leaves this table wider than itself.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 800);
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(const _ChatContentDrawerSwipeHarness());
 
     final tableHost = find.byKey(const ValueKey('markdown-table-host'));
