@@ -2071,4 +2071,30 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'إذن إمكانية الوصول لواجهة Android';
+
+  @override
+  String modelProviderFetchingElapsed(int seconds) {
+    return 'جارٍ جلب النماذج… $seconds ث';
+  }
+
+  @override
+  String get modelProviderFetchOutdated => 'تغيّر الاتصال أثناء الجلب';
+
+  @override
+  String get modelProviderFetchAgain => 'إعادة الجلب';
+
+  @override
+  String get modelProviderListHelp => 'يعرض ما يرسله المزوّد لهذا المفتاح.';
+
+  @override
+  String modelProviderEnableManyTitle(int count) {
+    return 'تفعيل $count نموذج؟';
+  }
+
+  @override
+  String get modelProviderEnableManyMessage =>
+      'ستكون متاحة في المشاهد والدردشة.';
+
+  @override
+  String get modelProviderEnableManyConfirm => 'تفعيل';
 }

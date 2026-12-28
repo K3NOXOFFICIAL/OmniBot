@@ -776,7 +776,8 @@ class _OmniSettingsDropdownState<T> extends State<OmniSettingsDropdown<T>>
     final palette = context.omniPalette;
     final isDark = context.isDarkTheme;
     final enabled = widget.onChanged != null;
-    final selectedOption = widget.options
+    // Evaluated only when no label is given: the list can be very long.
+    late final selectedOption = widget.options
         .where((item) => item.value == widget.value)
         .firstOrNull;
     final selectedLabel =
@@ -996,7 +997,7 @@ class _OmniSettingsPopoverCardState<T>
   @override
   Widget build(BuildContext context) {
     final query = _searchController.text.trim().toLowerCase();
-    final options = widget.options.where(
+    final matches = widget.options.where(
       (option) =>
           query.isEmpty ||
           option.label.toLowerCase().contains(query) ||
@@ -1004,6 +1005,7 @@ class _OmniSettingsPopoverCardState<T>
           (option.subtitle?.toLowerCase().contains(query) ?? false) ||
           (option.searchText?.toLowerCase().contains(query) ?? false),
     );
+    final options = query.isEmpty ? widget.options : matches.toList();
     return Material(
       color: Colors.transparent,
       child: ConstrainedBox(
@@ -1017,32 +1019,37 @@ class _OmniSettingsPopoverCardState<T>
           child: widget.searchHint != null
               ? SizedBox(
                   width: widget.maxWidth,
-                  child: SingleChildScrollView(
+                  // Builds only the visible rows: a provider can have
+                  // thousands of models.
+                  child: ListView.builder(
+                    shrinkWrap: true,
                     padding: OmniMenuStyle.panelPadding,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        OmniSettingsSearchField(
-                          controller: _searchController,
-                          focusNode: _searchFocusNode,
-                          hintText: widget.searchHint!,
-                          onChanged: (_) => setState(() {}),
-                        ),
-                        const SizedBox(height: 8),
-                        if (options.isEmpty)
-                          Padding(
-                            padding: OmniMenuStyle.contentPadding,
-                            child: Text(
-                              context.trLegacy('没有匹配的选项'),
-                              style: TextStyle(
-                                color: context.omniPalette.textTertiary,
-                              ),
+                    itemCount: 1 + (options.isEmpty ? 1 : options.length),
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: OmniSettingsSearchField(
+                            controller: _searchController,
+                            focusNode: _searchFocusNode,
+                            hintText: widget.searchHint!,
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        );
+                      }
+                      if (options.isEmpty) {
+                        return Padding(
+                          padding: OmniMenuStyle.contentPadding,
+                          child: Text(
+                            context.trLegacy('没有匹配的选项'),
+                            style: TextStyle(
+                              color: context.omniPalette.textTertiary,
                             ),
                           ),
-                        for (final option in options) _buildOption(option),
-                      ],
-                    ),
+                        );
+                      }
+                      return _buildOption(options[index - 1]);
+                    },
                   ),
                 )
               : SingleChildScrollView(

@@ -2119,4 +2119,32 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'Permissão de acessibilidade GUI do Android';
+
+  @override
+  String modelProviderFetchingElapsed(int seconds) {
+    return 'Carregando modelos… $seconds s';
+  }
+
+  @override
+  String get modelProviderFetchOutdated =>
+      'A conexão mudou durante o carregamento';
+
+  @override
+  String get modelProviderFetchAgain => 'Carregar novamente';
+
+  @override
+  String get modelProviderListHelp =>
+      'Mostra o que o provedor envia para esta chave.';
+
+  @override
+  String modelProviderEnableManyTitle(int count) {
+    return 'Ativar $count modelos?';
+  }
+
+  @override
+  String get modelProviderEnableManyMessage =>
+      'Eles ficarão disponíveis em cenas e no chat.';
+
+  @override
+  String get modelProviderEnableManyConfirm => 'Ativar';
 }

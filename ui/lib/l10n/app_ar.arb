@@ -615,5 +615,12 @@
   "authCheckingPermissions": "جارٍ فحص الأذونات...",
   "authContinueTask": "متابعة المهمة",
   "permissionAccessibility": "إذن إمكانية الوصول",
-  "permissionAccessibilityAndroidGui": "إذن إمكانية الوصول لواجهة Android"
+  "permissionAccessibilityAndroidGui": "إذن إمكانية الوصول لواجهة Android",
+  "modelProviderFetchingElapsed": "جارٍ جلب النماذج… {seconds} ث",
+  "modelProviderFetchOutdated": "تغيّر الاتصال أثناء الجلب",
+  "modelProviderFetchAgain": "إعادة الجلب",
+  "modelProviderListHelp": "يعرض ما يرسله المزوّد لهذا المفتاح.",
+  "modelProviderEnableManyTitle": "تفعيل {count} نموذج؟",
+  "modelProviderEnableManyMessage": "ستكون متاحة في المشاهد والدردشة.",
+  "modelProviderEnableManyConfirm": "تفعيل"
 }
