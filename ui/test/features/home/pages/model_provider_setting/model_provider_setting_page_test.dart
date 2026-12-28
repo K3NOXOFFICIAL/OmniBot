@@ -1427,17 +1427,15 @@ void main() {
         findsOneWidget,
       );
 
-      final groupBody = find.byKey(
-        const Key('provider-model-group-body-openai'),
-      );
-      expect(tester.getSize(groupBody).height, greaterThan(0));
+      final groupRow = find.byKey(const ValueKey('provider-model-gpt-4o'));
+      expect(groupRow, findsOneWidget);
 
       await tester.tap(
         find.byKey(const ValueKey('provider-model-group-toggle-button')),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 260));
-      expect(tester.getSize(groupBody).height, 0);
+      expect(groupRow, findsNothing);
     },
   );
 

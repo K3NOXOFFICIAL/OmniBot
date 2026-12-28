@@ -1,5 +1,6 @@
 package cn.com.omnimind.assists.controller.http
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.llm.GeminiProvider
 import cn.com.omnimind.baselib.llm.ProviderProtocol
 
@@ -4609,7 +4610,8 @@ object HttpController {
             } while (token != null)
             return@withContext models.values.toList()
         }
-        val request = if (protocolType == "anthropic") {
+        val isAnthropic = protocolType == "anthropic"
+        val request = if (isAnthropic) {
             buildAnthropicRequestBuilder(
                 url = buildAnthropicModelsUrl(normalizedApiBase),
                 apiKey = apiKey,
@@ -4626,15 +4628,39 @@ object HttpController {
             "[provider models protocol=$protocolType]",
             request.headers.toMultimap().mapValues { it.value.joinToString(",") }
         )
-        providerModelsClient.newCall(request).execute().use { response ->
-            val responseBody = response.body?.string()
-            if (!response.isSuccessful) {
-                throw IllegalStateException(
-                    "获取模型列表失败 (${response.code})：${extractAvailabilityMessage(responseBody)}"
-                )
+        val models = linkedMapOf<String, ProviderModelOption>()
+        var pageRequest: Request? = request
+        while (pageRequest != null) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val responseBody = providerModelsClient.newCall(pageRequest).execute().use { response ->
+                val body = response.body?.string()
+                if (!response.isSuccessful) {
+                    throw IllegalStateException(
+                        t("获取模型列表失败 (${response.code})：${extractAvailabilityMessage(body)}", "Failed to get the model list (${response.code}): ${extractAvailabilityMessage(body)}")
+                    )
+                }
+                body
             }
-            parseProviderModelsResponse(responseBody, normalizedApiBase)
+            val payload = runCatching {
+                completionJson.parseToJsonElement(responseBody.orEmpty()) as? KxJsonObject
+            }.getOrNull()
+            check(payload != null && (payload["data"] is KxJsonArray || payload["models"] is KxJsonArray)) {
+                t("获取模型列表失败：响应不是模型列表", "Failed to get the model list: the response is not a model list")
+            }
+            val sizeBefore = models.size
+            parseProviderModelsResponse(responseBody, normalizedApiBase).forEach { models.putIfAbsent(it.id, it) }
+            // A server that ignores the cursor repeats its page: stop when nothing new arrives.
+            val cursor = (payload["last_id"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
+                ?.takeIf { it.isNotBlank() && models.size > sizeBefore &&
+                    (payload["has_more"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull == "true" }
+            pageRequest = cursor?.let {
+                request.newBuilder().url(
+                    request.url.newBuilder()
+                        .setQueryParameter(if (isAnthropic) "after_id" else "after", it).build()
+                ).build()
+            }
         }
+        models.values.toList()
     }
 
     private suspend fun checkAnthropicModelAvailability(
@@ -5074,3 +5100,5 @@ object HttpController {
 
 
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

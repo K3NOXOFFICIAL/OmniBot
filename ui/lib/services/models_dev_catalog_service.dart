@@ -59,10 +59,11 @@ class ModelsDevProviderEntry {
 
   String get logoUrl => ModelsDevCatalogService.logoUrlForProvider(id);
 
-  ModelsDevModelMetadata? findModel(String modelId) {
-    for (final candidate in ModelsDevCatalogService.modelLookupCandidates(
-      modelId,
-    )) {
+  ModelsDevModelMetadata? findModel(String modelId) =>
+      findCandidate(ModelsDevCatalogService.modelLookupCandidates(modelId));
+
+  ModelsDevModelMetadata? findCandidate(List<String> candidates) {
+    for (final candidate in candidates) {
       final match = models[candidate];
       if (match != null) return match;
     }
@@ -740,8 +741,9 @@ class ModelsDevCatalogService {
     String modelId,
   ) {
     final matches = <ModelsDevModelMatch>[];
+    final candidates = modelLookupCandidates(modelId);
     for (final provider in catalog.uniqueProviders) {
-      final metadata = provider.findModel(modelId);
+      final metadata = provider.findCandidate(candidates);
       if (metadata == null) continue;
       matches.add(ModelsDevModelMatch(provider: provider, metadata: metadata));
       if (matches.length > 1) return null;

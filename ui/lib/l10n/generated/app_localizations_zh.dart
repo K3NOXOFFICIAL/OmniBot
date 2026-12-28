@@ -1974,4 +1974,29 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get permissionAccessibilityAndroidGui => 'Android GUI 无障碍权限';
+
+  @override
+  String modelProviderFetchingElapsed(int seconds) {
+    return '正在获取模型… $seconds 秒';
+  }
+
+  @override
+  String get modelProviderFetchOutdated => '获取期间连接已更改';
+
+  @override
+  String get modelProviderFetchAgain => '重新获取';
+
+  @override
+  String get modelProviderListHelp => '显示该提供商为此密钥返回的模型。';
+
+  @override
+  String modelProviderEnableManyTitle(int count) {
+    return '启用 $count 个模型？';
+  }
+
+  @override
+  String get modelProviderEnableManyMessage => '这些模型将在场景和聊天中可用。';
+
+  @override
+  String get modelProviderEnableManyConfirm => '启用';
 }

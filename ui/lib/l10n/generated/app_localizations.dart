@@ -3797,6 +3797,48 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'Android GUI 无障碍权限'**
   String get permissionAccessibilityAndroidGui;
+
+  /// No description provided for @modelProviderFetchingElapsed.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在获取模型… {seconds} 秒'**
+  String modelProviderFetchingElapsed(int seconds);
+
+  /// No description provided for @modelProviderFetchOutdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'获取期间连接已更改'**
+  String get modelProviderFetchOutdated;
+
+  /// No description provided for @modelProviderFetchAgain.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新获取'**
+  String get modelProviderFetchAgain;
+
+  /// No description provided for @modelProviderListHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示该提供商为此密钥返回的模型。'**
+  String get modelProviderListHelp;
+
+  /// No description provided for @modelProviderEnableManyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用 {count} 个模型？'**
+  String modelProviderEnableManyTitle(int count);
+
+  /// No description provided for @modelProviderEnableManyMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'这些模型将在场景和聊天中可用。'**
+  String get modelProviderEnableManyMessage;
+
+  /// No description provided for @modelProviderEnableManyConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用'**
+  String get modelProviderEnableManyConfirm;
 }
 
 class _AppLocalizationsDelegate

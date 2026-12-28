@@ -23,6 +23,7 @@ import 'package:ui/widgets/omni_segmented_slider.dart';
 import 'package:ui/widgets/provider_vendor_icon.dart';
 
 import 'provider_connection_tab.dart';
+import 'provider_model_list.dart';
 import 'provider_models_tab.dart';
 import 'provider_setting_models.dart';
 
@@ -74,6 +75,10 @@ class ModelProviderDetailPage extends StatefulWidget {
 class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
     with FlClashPageLoadMixin {
   static const Duration _autoSaveDebounce = Duration(milliseconds: 600);
+  static const Duration _modelSearchDebounce = Duration(milliseconds: 200);
+
+  /// Smaller lists filter within a frame, so they update on every keystroke.
+  static const int _modelSearchDebounceMinItems = 200;
 
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _baseUrlController = TextEditingController();
@@ -88,14 +93,21 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
   final ScrollController _modelsScrollController = ScrollController();
 
   Timer? _autoSaveTimer;
+  Timer? _modelSearchTimer;
   Future<bool>? _profileSave;
 
   ModelProviderProfileSummary? _profile;
   late bool _isNew = widget.isNew;
   late ProviderDetailTab _currentTab;
+  bool _modelsTabOpened = false;
 
   bool _isLoading = false;
   bool _isFetchingModels = false;
+
+  /// The connection changed during the last fetch, so its result was dropped.
+  bool _isModelFetchOutdated = false;
+  Timer? _fetchElapsedTimer;
+  final ValueNotifier<int> _fetchElapsedSeconds = ValueNotifier<int>(0);
   bool _obscureApiKey = true;
   bool _isSyncingControllers = false;
   bool _isSavingProfile = false;
@@ -123,6 +135,16 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
   List<ProviderModelOption> _remoteModels = const [];
   List<String> _manualModelIds = const [];
   Set<String> _hiddenChatModelIds = <String>{};
+  String _modelSearchQuery = '';
+
+  // Derived lists, each reused until the values in its key change.
+  Object? _allModelItemsKey;
+  List<ProviderModelItem> _allModelItemsCache = const [];
+  Object? _filteredModelItemsKey;
+  List<ProviderModelItem> _filteredModelItemsCache = const [];
+  Object? _filteredModelGroupsKey;
+  List<MapEntry<String, List<ProviderModelItem>>> _filteredModelGroupsCache =
+      const [];
   final Map<String, bool> _expandedModelGroups = <String, bool>{};
   final Map<String, ModelTestState> _modelTestStates =
       <String, ModelTestState>{};
@@ -317,6 +339,9 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
   void dispose() {
     _isDisposing = true;
     _autoSaveTimer?.cancel();
+    _modelSearchTimer?.cancel();
+    _fetchElapsedTimer?.cancel();
+    _fetchElapsedSeconds.dispose();
     if (_shouldAutoSaveDraft) {
       unawaited(_persistProfileDraft(silentToast: true));
     }
@@ -344,7 +369,19 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
   }
 
   void _onModelSearchChanged() {
-    if (mounted) setState(() {});
+    _modelSearchTimer?.cancel();
+    if (_allModelItems.length < _modelSearchDebounceMinItems) {
+      _applyModelSearch();
+    } else {
+      _modelSearchTimer = Timer(_modelSearchDebounce, _applyModelSearch);
+    }
+  }
+
+  void _applyModelSearch() {
+    if (!mounted) return;
+    setState(() {
+      _modelSearchQuery = _modelSearchController.text.trim().toLowerCase();
+    });
   }
 
   void _syncController(TextEditingController controller, String value) {
@@ -1142,6 +1179,15 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
   }
 
   List<ProviderModelItem> get _allModelItems {
+    final key = (_manualModels, _manualModelIds, _remoteModels);
+    if (_allModelItemsKey != key) {
+      _allModelItemsKey = key;
+      _allModelItemsCache = _computeAllModelItems();
+    }
+    return _allModelItemsCache;
+  }
+
+  List<ProviderModelItem> _computeAllModelItems() {
     final items = <ProviderModelItem>[];
     final seen = <String>{};
     final manualModels = _manualModels.isNotEmpty || _manualModelIds.isEmpty
@@ -1178,27 +1224,73 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
   }
 
   List<ProviderModelItem> get _filteredModelItems {
-    final query = _modelSearchController.text.trim().toLowerCase();
+    final key = (
+      _allModelItems,
+      _modelSearchQuery,
+      _profile?.id,
+      _profile?.name ?? _nameController.text,
+    );
+    if (_filteredModelItemsKey != key) {
+      _filteredModelItemsKey = key;
+      _filteredModelItemsCache = _computeFilteredModelItems();
+    }
+    return _filteredModelItemsCache;
+  }
+
+  List<ProviderModelItem> _computeFilteredModelItems() {
+    final query = _modelSearchQuery;
     if (query.isEmpty) return _allModelItems;
+    final matchingGroups = {
+      for (final vendor in ModelVendorCatalog.vendors)
+        if ([
+          vendor.key,
+          vendor.label,
+          vendor.labelZh ?? '',
+        ].any((name) => name.toLowerCase().contains(query)))
+          vendor.key,
+      if (['other', '其他'].any((name) => name.contains(query)))
+        ModelVendorCatalog.otherGroupKey,
+    };
     return _allModelItems.where((item) {
       return item.id.toLowerCase().contains(query) ||
           item.model.displayName.toLowerCase().contains(query) ||
           (item.model.family?.toLowerCase().contains(query) ?? false) ||
-          (item.model.ownedBy?.toLowerCase().contains(query) ?? false);
+          (item.model.ownedBy?.toLowerCase().contains(query) ?? false) ||
+          (matchingGroups.isNotEmpty &&
+              matchingGroups.contains(_modelGroupOf(item)));
     }).toList();
   }
 
-  List<MapEntry<String, List<ProviderModelItem>>> get _filteredModelGroups {
-    final groups = <String, List<ProviderModelItem>>{};
+  String _modelGroupOf(ProviderModelItem item) {
     final current = _profile;
+    return ModelVendorCatalog.groupKeyFor(
+      item.id,
+      ownedBy: item.model.ownedBy,
+      providerId: item.model.modelsDevProviderId ?? current?.id,
+      providerName: current?.name ?? _nameController.text,
+    );
+  }
+
+  List<MapEntry<String, List<ProviderModelItem>>> get _filteredModelGroups {
+    final key = (
+      _filteredModelItems,
+      _profile?.id,
+      _profile?.name ?? _nameController.text,
+    );
+    if (_filteredModelGroupsKey != key) {
+      _filteredModelGroupsKey = key;
+      _filteredModelGroupsCache = _computeFilteredModelGroups();
+    }
+    return _filteredModelGroupsCache;
+  }
+
+  List<MapEntry<String, List<ProviderModelItem>>>
+  _computeFilteredModelGroups() {
+    final groups = <String, List<ProviderModelItem>>{};
     for (final item in _filteredModelItems) {
-      final groupKey = ModelVendorCatalog.groupKeyFor(
-        item.id,
-        ownedBy: item.model.ownedBy,
-        providerId: item.model.modelsDevProviderId ?? current?.id,
-        providerName: current?.name ?? _nameController.text,
-      );
-      groups.putIfAbsent(groupKey, () => <ProviderModelItem>[]).add(item);
+      groups
+          .putIfAbsent(_modelGroupOf(item), () => <ProviderModelItem>[])
+          .add(item);
     }
     final entries = groups.entries.toList()
       ..sort((a, b) {
@@ -1210,27 +1302,32 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
     return entries;
   }
 
-  String _modelGroupExpansionKey(String groupName) {
-    final profileKey = (_profile?.id.trim().isNotEmpty ?? false)
-        ? _profile!.id.trim()
-        : 'default';
-    return '$profileKey::$groupName';
-  }
+  String _modelGroupExpansionKey(String groupName) =>
+      providerModelGroupChoiceKey(
+        profileId: _profile?.id,
+        groupName: groupName,
+        searchQuery: _modelSearchQuery,
+      );
+
+  bool _isModelGroupExpanded(String groupName) => isProviderModelGroupExpanded(
+    _expandedModelGroups,
+    profileId: _profile?.id,
+    groupName: groupName,
+    searchQuery: _modelSearchQuery,
+    modelCount: _allModelItems.length,
+  );
 
   void _toggleModelGroup(String groupName) {
     setState(() {
-      final key = _modelGroupExpansionKey(groupName);
-      final current = _expandedModelGroups[key] ?? true;
-      _expandedModelGroups[key] = !current;
+      _expandedModelGroups[_modelGroupExpansionKey(groupName)] =
+          !_isModelGroupExpanded(groupName);
     });
   }
 
   void _toggleAllModelGroups() {
     final groups = _filteredModelGroups;
     if (groups.isEmpty) return;
-    final allCollapsed = groups.every(
-      (g) => !(_expandedModelGroups[_modelGroupExpansionKey(g.key)] ?? true),
-    );
+    final allCollapsed = groups.every((g) => !_isModelGroupExpanded(g.key));
     setState(() {
       for (final group in groups) {
         _expandedModelGroups[_modelGroupExpansionKey(group.key)] = allCollapsed;
@@ -1352,8 +1449,19 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
     final requestedDraftMutation = _draftMutationRevision;
     setState(() {
       _isFetchingModels = true;
+      _isModelFetchOutdated = false;
       _modelFetchErrorDiagnosis = null;
     });
+    _fetchElapsedSeconds.value = 0;
+    _fetchElapsedTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (timer) => _fetchElapsedSeconds.value = timer.tick,
+    );
+    bool connectionChanged() =>
+        _profile?.id != savedProfile.id ||
+        _profile?.revision != requestedRevision ||
+        _draftMutationRevision != requestedDraftMutation ||
+        _shouldAutoSaveDraft;
 
     try {
       final models = await ModelProviderConfigService.fetchModels(
@@ -1364,11 +1472,9 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
         savedProfile,
         models,
       );
-      if (!mounted ||
-          _profile?.id != savedProfile.id ||
-          _profile?.revision != requestedRevision ||
-          _draftMutationRevision != requestedDraftMutation ||
-          _shouldAutoSaveDraft) {
+      if (!mounted) return;
+      if (connectionChanged()) {
+        _showModelFetchOutdated(silentError: silentError);
         return;
       }
       setState(() {
@@ -1391,11 +1497,9 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
         );
       }
     } catch (error) {
-      if (!mounted ||
-          _profile?.id != savedProfile.id ||
-          _profile?.revision != requestedRevision ||
-          _draftMutationRevision != requestedDraftMutation ||
-          _shouldAutoSaveDraft) {
+      if (!mounted) return;
+      if (connectionChanged()) {
+        _showModelFetchOutdated(silentError: silentError);
         return;
       }
       final diagnosis = ProviderErrorDiagnosis.analyze(
@@ -1409,9 +1513,20 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
         showToast(diagnosis.summary, type: ToastType.error);
       }
     } finally {
+      _fetchElapsedTimer?.cancel();
       if (mounted) {
         setState(() => _isFetchingModels = false);
       }
+    }
+  }
+
+  void _showModelFetchOutdated({required bool silentError}) {
+    setState(() => _isModelFetchOutdated = true);
+    if (!silentError) {
+      showToast(
+        context.l10n.modelProviderFetchOutdated,
+        type: ToastType.warning,
+      );
     }
   }
 
@@ -1817,6 +1932,7 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
   }
 
   Widget _buildScaffold(OmniThemePalette palette, String modelsTabLabel) {
+    _modelsTabOpened |= _currentTab == ProviderDetailTab.models;
     return Scaffold(
       backgroundColor: palette.pageBackground,
       appBar: CommonAppBar(
@@ -1944,34 +2060,40 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
                       onChatGptAccountChanged: _refreshChatGptProfile,
                       isBusy: _isSavingProfile || _isSelectingPreset,
                     ),
-                    ProviderModelsTab(
-                      scrollController: _modelsScrollController,
-                      profile: _profile,
-                      readOnly: _readOnly,
-                      isFetchingModels: _isFetchingModels,
-                      canFetchModels:
-                          !_isChatGptProvider || (_profile?.ready == true),
-                      missingConfigItem: _missingConfigItem,
-                      fetchErrorDiagnosis: _modelFetchErrorDiagnosis,
-                      searchController: _modelSearchController,
-                      allModelItems: _allModelItems,
-                      filteredModelItems: _filteredModelItems,
-                      filteredModelGroups: _filteredModelGroups,
-                      hiddenChatModelIds: _hiddenChatModelIds,
-                      expandedModelGroups: _expandedModelGroups,
-                      modelTestStates: _modelTestStates,
-                      onFetchModels: () =>
-                          unawaited(_fetchModelsLocalized(silentError: false)),
-                      onAddManualModel: () => unawaited(_promptAddModel()),
-                      onSwitchToConnectionTab: () =>
-                          _handleTabChanged(ProviderDetailTab.connection),
-                      onSetModelVisibleInChat: _setModelVisibleInChat,
-                      onBatchSetVisibleInChat: _batchSetVisibleInChat,
-                      onDeleteManualModels: _deleteManualModels,
-                      onToggleModelGroup: _toggleModelGroup,
-                      onToggleAllModelGroups: _toggleAllModelGroups,
-                      onTestModel: _testModelAvailability,
-                    ),
+                    if (!_modelsTabOpened)
+                      const SizedBox.shrink()
+                    else
+                      ProviderModelsTab(
+                        scrollController: _modelsScrollController,
+                        profile: _profile,
+                        readOnly: _readOnly,
+                        isFetchingModels: _isFetchingModels,
+                        fetchElapsedSeconds: _fetchElapsedSeconds,
+                        isFetchOutdated: _isModelFetchOutdated,
+                        canFetchModels:
+                            !_isChatGptProvider || (_profile?.ready == true),
+                        missingConfigItem: _missingConfigItem,
+                        fetchErrorDiagnosis: _modelFetchErrorDiagnosis,
+                        searchController: _modelSearchController,
+                        searchQuery: _modelSearchQuery,
+                        allModelItems: _allModelItems,
+                        filteredModelItems: _filteredModelItems,
+                        filteredModelGroups: _filteredModelGroups,
+                        hiddenChatModelIds: _hiddenChatModelIds,
+                        expandedModelGroups: _expandedModelGroups,
+                        modelTestStates: _modelTestStates,
+                        onFetchModels: () =>
+                            unawaited(_fetchModelsLocalized(silentError: false)),
+                        onAddManualModel: () => unawaited(_promptAddModel()),
+                        onSwitchToConnectionTab: () =>
+                            _handleTabChanged(ProviderDetailTab.connection),
+                        onSetModelVisibleInChat: _setModelVisibleInChat,
+                        onBatchSetVisibleInChat: _batchSetVisibleInChat,
+                        onDeleteManualModels: _deleteManualModels,
+                        onToggleModelGroup: _toggleModelGroup,
+                        onToggleAllModelGroups: _toggleAllModelGroups,
+                        onTestModel: _testModelAvailability,
+                      ),
                   ],
                 ),
               ),

@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:ui/l10n/l10n.dart';
+import 'package:ui/services/chatgpt_oauth_service.dart';
 import 'package:ui/services/model_provider_config_service.dart';
 import 'package:ui/services/model_vendor_catalog.dart';
 import 'package:ui/theme/app_colors.dart';
@@ -16,6 +18,7 @@ import 'package:ui/widgets/omni_menu.dart';
 import 'package:ui/widgets/provider_vendor_icon.dart';
 import 'package:ui/widgets/settings_ui.dart';
 
+import 'provider_model_list.dart';
 import 'provider_setting_models.dart';
 
 class ProviderModelsTab extends StatefulWidget {
@@ -25,10 +28,13 @@ class ProviderModelsTab extends StatefulWidget {
     required this.profile,
     required this.readOnly,
     required this.isFetchingModels,
+    required this.fetchElapsedSeconds,
+    required this.isFetchOutdated,
     required this.canFetchModels,
     required this.missingConfigItem,
     required this.fetchErrorDiagnosis,
     required this.searchController,
+    required this.searchQuery,
     required this.allModelItems,
     required this.filteredModelItems,
     required this.filteredModelGroups,
@@ -50,10 +56,15 @@ class ProviderModelsTab extends StatefulWidget {
   final ModelProviderProfileSummary? profile;
   final bool readOnly;
   final bool isFetchingModels;
+  final ValueListenable<int> fetchElapsedSeconds;
+  final bool isFetchOutdated;
   final bool canFetchModels;
   final String? missingConfigItem;
   final ProviderErrorDiagnosis? fetchErrorDiagnosis;
   final TextEditingController searchController;
+
+  /// The query that [filteredModelItems] was computed for.
+  final String searchQuery;
   final List<ProviderModelItem> allModelItems;
   final List<ProviderModelItem> filteredModelItems;
   final List<MapEntry<String, List<ProviderModelItem>>> filteredModelGroups;
@@ -77,12 +88,37 @@ class ProviderModelsTab extends StatefulWidget {
   State<ProviderModelsTab> createState() => _ProviderModelsTabState();
 }
 
+/// Keeps a value until its key changes. A list or set in the key is compared by
+/// identity, so it has to be replaced, not mutated.
+class _Memo<T extends Object> {
+  Object? _key;
+  T? _value;
+
+  T call(Object key, T Function() compute) {
+    if (_value == null || _key != key) {
+      _key = key;
+      _value = compute();
+    }
+    return _value!;
+  }
+}
+
 class _ProviderModelsTabState extends State<ProviderModelsTab> {
+  /// Enabling more hidden models than this at once asks first.
+  static const int _enableWithoutConfirmLimit = 100;
+
   static const Duration _modelGroupToggleDuration = Duration(milliseconds: 240);
 
   bool _selectionMode = false;
   Set<String> _selectedModelIds = <String>{};
   bool _errorTechDetailExpanded = false;
+  List<MapEntry<String, List<ProviderModelItem>>>? _entriesGroups;
+  List<bool> _entriesExpanded = const [];
+  List<ProviderModelListEntry> _entries = const [];
+  final _enabledCountMemo = _Memo<int>();
+  final _filteredIdsMemo = _Memo<Set<String>>();
+  final _allFilteredSelectedMemo = _Memo<bool>();
+  final _selectedManualIdsMemo = _Memo<List<String>>();
 
   bool get _isEnglish => Localizations.localeOf(context).languageCode != 'zh';
 
@@ -104,15 +140,41 @@ class _ProviderModelsTabState extends State<ProviderModelsTab> {
   bool _isModelVisibleInChat(String modelId) =>
       !widget.hiddenChatModelIds.contains(modelId);
 
-  String _groupExpansionKey(String groupName) {
-    final profileKey = (widget.profile?.id.trim().isNotEmpty ?? false)
-        ? widget.profile!.id.trim()
-        : 'default';
-    return '$profileKey::$groupName';
-  }
+  int get _enabledCount => _enabledCountMemo(
+    (widget.allModelItems, widget.hiddenChatModelIds),
+    () => widget.allModelItems
+        .where((item) => _isModelVisibleInChat(item.id))
+        .length,
+  );
 
-  bool _isGroupExpanded(String groupName) =>
-      widget.expandedModelGroups[_groupExpansionKey(groupName)] ?? true;
+  Set<String> get _filteredIds => _filteredIdsMemo(
+    widget.filteredModelItems,
+    () => widget.filteredModelItems.map((m) => m.id).toSet(),
+  );
+
+  bool get _allFilteredSelected => _allFilteredSelectedMemo(
+    (_filteredIds, _selectedModelIds),
+    () =>
+        _filteredIds.isNotEmpty && _selectedModelIds.containsAll(_filteredIds),
+  );
+
+  List<String> get _selectedManualIds => _selectedManualIdsMemo(
+    (widget.allModelItems, _selectedModelIds),
+    () => [
+      for (final item in widget.allModelItems)
+        if (item.source == ProviderModelSource.manual &&
+            _selectedModelIds.contains(item.id))
+          item.id,
+    ],
+  );
+
+  bool _isGroupExpanded(String groupName) => isProviderModelGroupExpanded(
+    widget.expandedModelGroups,
+    profileId: widget.profile?.id,
+    groupName: groupName,
+    searchQuery: widget.searchQuery,
+    modelCount: widget.allModelItems.length,
+  );
 
   bool get _areAllGroupsCollapsed =>
       widget.filteredModelGroups.isNotEmpty &&
@@ -145,9 +207,8 @@ class _ProviderModelsTabState extends State<ProviderModelsTab> {
   }
 
   void _toggleSelectAllVisible() {
-    final visibleIds = widget.filteredModelItems.map((m) => m.id).toSet();
-    final allSelected =
-        visibleIds.isNotEmpty && _selectedModelIds.containsAll(visibleIds);
+    final visibleIds = _filteredIds;
+    final allSelected = _allFilteredSelected;
     setState(() {
       if (allSelected) {
         _selectedModelIds = _selectedModelIds.difference(visibleIds);
@@ -155,6 +216,23 @@ class _ProviderModelsTabState extends State<ProviderModelsTab> {
         _selectedModelIds = _selectedModelIds.union(visibleIds);
       }
     });
+  }
+
+  Future<void> _enableModels(Iterable<String> modelIds) async {
+    final hiddenCount = modelIds
+        .where(widget.hiddenChatModelIds.contains)
+        .length;
+    if (hiddenCount > _enableWithoutConfirmLimit) {
+      final confirmed = await AppDialog.confirm(
+        context,
+        title: context.l10n.modelProviderEnableManyTitle(hiddenCount),
+        content: context.l10n.modelProviderEnableManyMessage,
+        cancelText: context.l10n.dialogCancel,
+        confirmText: context.l10n.modelProviderEnableManyConfirm,
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    await widget.onBatchSetVisibleInChat(modelIds, true);
   }
 
   Future<void> _openMoreActionsMenu(BuildContext anchorContext) async {
@@ -216,10 +294,7 @@ class _ProviderModelsTabState extends State<ProviderModelsTab> {
       case 'batch':
         _enterSelectionMode();
       case 'show_all':
-        await widget.onBatchSetVisibleInChat(
-          widget.allModelItems.map((m) => m.id),
-          true,
-        );
+        await _enableModels(widget.allModelItems.map((m) => m.id).toList());
       case 'hide_all':
         await widget.onBatchSetVisibleInChat(
           widget.allModelItems.map((m) => m.id),
@@ -306,9 +381,7 @@ class _ProviderModelsTabState extends State<ProviderModelsTab> {
   Widget _buildTopToolbar(BuildContext context) {
     final palette = context.omniPalette;
     final totalCount = widget.allModelItems.length;
-    final visibleInChatCount = widget.allModelItems
-        .where((item) => _isModelVisibleInChat(item.id))
-        .length;
+    final visibleInChatCount = _enabledCount;
     final hasQuery = widget.searchController.text.trim().isNotEmpty;
     final summaryText = hasQuery
         ? _text(
@@ -340,30 +413,47 @@ class _ProviderModelsTabState extends State<ProviderModelsTab> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              Text(
-                summaryText,
-                style: TextStyle(
-                  color: palette.textSecondary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    summaryText,
+                    style: TextStyle(
+                      color: palette.textSecondary,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (_listsModelsForKey)
+                    Text(
+                      context.l10n.modelProviderListHelp,
+                      style: TextStyle(
+                        color: palette.textTertiary,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                ],
               ),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  _LabeledActionChipButton(
-                    buttonKey: const Key('provider-fetch-models-button'),
-                    icon: LucideIcons.arrowBigDown,
-                    label: widget.isFetchingModels
-                        ? _text('获取中…', 'Fetching…')
-                        : _text('获取模型', 'Fetch Models'),
-                    primary: true,
-                    loading: widget.isFetchingModels,
-                    onPressed: widget.canFetchModels && !widget.isFetchingModels
-                        ? widget.onFetchModels
-                        : null,
+                  ValueListenableBuilder<int>(
+                    valueListenable: widget.fetchElapsedSeconds,
+                    builder: (context, seconds, _) => _LabeledActionChipButton(
+                      buttonKey: const Key('provider-fetch-models-button'),
+                      icon: LucideIcons.arrowBigDown,
+                      label: widget.isFetchingModels
+                          ? context.l10n.modelProviderFetchingElapsed(seconds)
+                          : _text('获取模型', 'Fetch Models'),
+                      primary: true,
+                      loading: widget.isFetchingModels,
+                      onPressed:
+                          widget.canFetchModels && !widget.isFetchingModels
+                          ? widget.onFetchModels
+                          : null,
+                    ),
                   ),
                   _LabeledActionChipButton(
                     buttonKey: const Key('provider-add-manual-model-button'),
@@ -421,11 +511,48 @@ class _ProviderModelsTabState extends State<ProviderModelsTab> {
     );
   }
 
+  /// The official provider and the ChatGPT account have no key of the user.
+  bool get _listsModelsForKey {
+    final sourceType = widget.profile?.sourceType;
+    return sourceType != null &&
+        sourceType != 'omnibot_official' &&
+        sourceType != ChatGptOAuthService.sourceType;
+  }
+
+  Widget _buildFetchOutdatedBanner(BuildContext context) {
+    final palette = context.omniPalette;
+    return Container(
+      key: const Key('provider-model-fetch-outdated-banner'),
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: palette.surfacePrimary,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: palette.borderSubtle, width: 0.75),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              context.l10n.modelProviderFetchOutdated,
+              style: TextStyle(fontSize: 12.5, color: palette.textPrimary),
+            ),
+          ),
+          TextButton(
+            key: const Key('provider-model-fetch-again-button'),
+            onPressed: widget.canFetchModels && !widget.isFetchingModels
+                ? widget.onFetchModels
+                : null,
+            child: Text(context.l10n.modelProviderFetchAgain),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSelectionHeader(BuildContext context) {
     final palette = context.omniPalette;
-    final visibleIds = widget.filteredModelItems.map((m) => m.id).toSet();
-    final allSelected =
-        visibleIds.isNotEmpty && _selectedModelIds.containsAll(visibleIds);
+    final allSelected = _allFilteredSelected;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
@@ -449,7 +576,7 @@ class _ProviderModelsTabState extends State<ProviderModelsTab> {
             ),
           ),
           TextButton(
-            onPressed: visibleIds.isEmpty ? null : _toggleSelectAllVisible,
+            onPressed: _filteredIds.isEmpty ? null : _toggleSelectAllVisible,
             child: Text(
               allSelected
                   ? _text('取消全选', 'Deselect All')
@@ -1031,6 +1158,9 @@ class _ProviderModelsTabState extends State<ProviderModelsTab> {
                       if (chips.isNotEmpty) ...[
                         const SizedBox(height: 5),
                         SingleChildScrollView(
+                          // Without its own key the strip restores the
+                          // vertical offset saved for the whole list.
+                          key: PageStorageKey<String>('chips-${item.id}'),
                           scrollDirection: Axis.horizontal,
                           physics: const BouncingScrollPhysics(),
                           child: Row(
@@ -1087,28 +1217,6 @@ class _ProviderModelsTabState extends State<ProviderModelsTab> {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildSingleGroupModelsCard(List<ProviderModelItem> items) {
-    final palette = context.omniPalette;
-    return OmniSettingsCard(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            _buildModelRow(items[i]),
-            if (i < items.length - 1)
-              Divider(
-                height: 1,
-                thickness: 0.6,
-                color: palette.borderSubtle.withValues(alpha: 0.7),
-              ),
-          ],
-        ],
       ),
     );
   }
@@ -1250,75 +1358,39 @@ class _ProviderModelsTabState extends State<ProviderModelsTab> {
     );
   }
 
-  Widget _buildMultiGroupCard(
-    MapEntry<String, List<ProviderModelItem>> group,
-  ) {
-    final palette = context.omniPalette;
-    final expanded = _isGroupExpanded(group.key);
-    final itemsColumn = Column(
-      children: [
-        const SizedBox(height: 2),
-        for (var i = 0; i < group.value.length; i++) ...[
-          _buildModelRow(group.value[i]),
-          if (i < group.value.length - 1)
-            Divider(
-              height: 1,
-              thickness: 0.6,
-              color: palette.borderSubtle.withValues(alpha: 0.7),
-            ),
-        ],
-      ],
-    );
+  /// The rows of the list. Rebuilt only when the groups or their expansion
+  /// change, not on every build.
+  List<ProviderModelListEntry> get _listEntries {
+    final groups = widget.filteredModelGroups;
+    final expanded = [for (final g in groups) _isGroupExpanded(g.key)];
+    if (!identical(groups, _entriesGroups) ||
+        !listEquals(expanded, _entriesExpanded)) {
+      _entriesGroups = groups;
+      _entriesExpanded = expanded;
+      _entries = buildProviderModelListEntries(groups, expanded);
+    }
+    return _entries;
+  }
 
-    return OmniSettingsCard(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildModelGroupHeader(
-            group.key,
-            group.value.length,
-            expanded: expanded,
-            onTap: () => widget.onToggleModelGroup(group.key),
-          ),
-          TweenAnimationBuilder<double>(
-            tween: Tween<double>(
-              begin: expanded ? 1 : 0,
-              end: expanded ? 1 : 0,
-            ),
-            duration: _modelGroupToggleDuration,
-            curve: Curves.easeInOutCubicEmphasized,
-            builder: (context, value, child) {
-              return ClipRect(
-                child: Align(
-                  key: Key('provider-model-group-body-${group.key}'),
-                  alignment: Alignment.topCenter,
-                  heightFactor: value,
-                  child: Opacity(
-                    opacity: value.clamp(0.0, 1.0).toDouble(),
-                    child: IgnorePointer(ignoring: value < 0.99, child: child),
-                  ),
-                ),
-              );
-            },
-            child: itemsColumn,
-          ),
-        ],
-      ),
+  Widget _buildListEntry(ProviderModelListEntry entry) {
+    final item = entry.item;
+    return ProviderModelListEntryTile(
+      key: ValueKey<String>(entry.key),
+      entry: entry,
+      child: item == null
+          ? _buildModelGroupHeader(
+              entry.groupName,
+              entry.groupSize,
+              expanded: entry.groupExpanded,
+              onTap: () => widget.onToggleModelGroup(entry.groupName),
+            )
+          : _buildModelRow(item),
     );
   }
 
   Widget _buildBatchBottomBar(BuildContext context) {
     final palette = context.omniPalette;
-    final selectedManualIds = widget.allModelItems
-        .where(
-          (item) =>
-              item.source == ProviderModelSource.manual &&
-              _selectedModelIds.contains(item.id),
-        )
-        .map((item) => item.id)
-        .toList();
+    final selectedManualIds = _selectedManualIds;
     final hasSelection = _selectedModelIds.isNotEmpty;
 
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
@@ -1347,9 +1419,7 @@ class _ProviderModelsTabState extends State<ProviderModelsTab> {
           TextButton.icon(
             key: const Key('provider-batch-show-chat-button'),
             onPressed: hasSelection
-                ? () => unawaited(
-                    widget.onBatchSetVisibleInChat(_selectedModelIds, true),
-                  )
+                ? () => unawaited(_enableModels(_selectedModelIds))
                 : null,
             icon: const Icon(LucideIcons.circleCheck, size: 15),
             label: Text(_text('启用', 'Enable')),
@@ -1387,42 +1457,58 @@ class _ProviderModelsTabState extends State<ProviderModelsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final groups = widget.filteredModelGroups;
     final items = widget.filteredModelItems;
-    final singleGroup = groups.length == 1;
+    final entries = _listEntries;
+    final padding = edgeToEdgeScrollPadding(
+      context,
+      EdgeInsets.fromLTRB(18, 12, 18, _selectionMode ? 96 : 28),
+    );
 
     return Stack(
       children: [
-        ListView(
+        CustomScrollView(
           key: const PageStorageKey<String>('provider-models-tab-scroll'),
           controller: widget.scrollController,
-          padding: edgeToEdgeScrollPadding(
-            context,
-            EdgeInsets.fromLTRB(18, 12, 18, _selectionMode ? 96 : 28),
-          ),
-          children: [
-            _buildTopToolbar(context),
-            if (widget.fetchErrorDiagnosis != null &&
-                widget.allModelItems.isNotEmpty)
-              _buildFetchErrorBanner(context, widget.fetchErrorDiagnosis!),
-            const SizedBox(height: 12),
-            if (items.isEmpty) ...[
-              if (widget.fetchErrorDiagnosis != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _buildFetchErrorBanner(
-                    context,
-                    widget.fetchErrorDiagnosis!,
-                  ),
+          slivers: [
+            SliverPadding(
+              padding: padding.copyWith(bottom: 0),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildTopToolbar(context),
+                    if (widget.isFetchOutdated)
+                      _buildFetchOutdatedBanner(context),
+                    if (widget.fetchErrorDiagnosis != null &&
+                        widget.allModelItems.isNotEmpty)
+                      _buildFetchErrorBanner(
+                        context,
+                        widget.fetchErrorDiagnosis!,
+                      ),
+                    const SizedBox(height: 12),
+                    if (items.isEmpty) ...[
+                      if (widget.fetchErrorDiagnosis != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _buildFetchErrorBanner(
+                            context,
+                            widget.fetchErrorDiagnosis!,
+                          ),
+                        ),
+                      _buildEmptyModelsState(context),
+                    ],
+                  ],
                 ),
-              _buildEmptyModelsState(context),
-            ] else if (singleGroup)
-              _buildSingleGroupModelsCard(groups.first.value)
-            else
-              for (var i = 0; i < groups.length; i++) ...[
-                _buildMultiGroupCard(groups[i]),
-                if (i < groups.length - 1) const SizedBox(height: 12),
-              ],
+              ),
+            ),
+            SliverPadding(
+              padding: padding.copyWith(top: 0),
+              sliver: SliverList.builder(
+                itemCount: entries.length,
+                itemBuilder: (context, index) =>
+                    _buildListEntry(entries[index]),
+              ),
+            ),
           ],
         ),
         if (_selectionMode)

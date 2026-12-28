@@ -96,10 +96,26 @@ class _ConversationModelSelectorContentState
   static const double _kModelRowExtent = 43.0;
   static const double _kProfileGapExtent = 6.0;
 
+  /// Above this total, only the current provider starts expanded.
+  static const int _kExpandAllMaxModels = 100;
+  static const Duration _searchDebounce = Duration(milliseconds: 200);
+
+  /// Smaller lists filter within a frame, so they update on every keystroke.
+  static const int _searchDebounceMinItems = 200;
+
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _listScrollController = ScrollController();
   final GlobalKey _selectedModelRowKey = GlobalKey();
+  final GlobalKey _rowPrototypeKey = GlobalKey();
+  Timer? _searchTimer;
+  String _searchQuery = '';
   late final Set<String> _expandedProfileIds;
+
+  /// Whether live providers all start expanded; null until enough of them have
+  /// loaded to tell. Decided once, so open groups never collapse by themselves.
+  bool? _expandAll;
+  final Map<String, bool> _toggledProfiles = {};
+  final Map<String, (Object, List<ProviderModelOption>)> _filteredCache = {};
   List<ModelProviderProfileSummary> _liveProfiles = [];
   final Map<String, List<ProviderModelOption>> _liveModels = {};
   final Set<String> _loadingProviders = {};
@@ -122,7 +138,7 @@ class _ConversationModelSelectorContentState
         _liveProfiles = payload.profiles
             .where((p) => p.configured && !p.needsPresetCredentials)
             .toList();
-        _expandedProfileIds.addAll(_liveProfiles.map((p) => p.id));
+        _expandDefaultProfile();
         _loadingProfiles = false;
       });
       for (final profile in _liveProfiles) {
@@ -169,12 +185,58 @@ class _ConversationModelSelectorContentState
           });
       }
     } finally {
-      if (mounted) setState(() => _loadingProviders.remove(profile.id));
+      if (mounted) {
+        setState(() {
+          _loadingProviders.remove(profile.id);
+          _decideExpandAll();
+        });
+      }
     }
   }
 
-  bool get _hasSearchQuery =>
-      widget.showSearchField && _searchController.text.trim().isNotEmpty;
+  /// Opens the current provider, or the first one if it no longer exists.
+  void _expandDefaultProfile() {
+    final profiles = _configuredProfiles;
+    if (profiles.isEmpty) return;
+    _expandedProfileIds
+      ..clear()
+      ..add(profiles.first.id);
+  }
+
+  void _decideExpandAll() {
+    if (_expandAll != null) return;
+    final total = _liveModels.values.fold(0, (sum, m) => sum + m.length);
+    if (total > _kExpandAllMaxModels) {
+      _expandAll = false;
+    } else if (_loadingProviders.every(_expandedProfileIds.contains)) {
+      // The default provider is open either way, so a slow one does not keep
+      // the others closed.
+      _expandAll = true;
+    }
+  }
+
+  bool get _hasSearchQuery => widget.showSearchField && _searchQuery.isNotEmpty;
+
+  void _onSearchChanged() {
+    _searchTimer?.cancel();
+    final models = widget.loadLiveProviders
+        ? _liveModels
+        : widget.providerModelsByProfileId;
+    final itemCount =
+        widget.options?.length ??
+        models.values.fold<int>(0, (sum, m) => sum + m.length);
+    if (itemCount < _searchDebounceMinItems) {
+      _applySearch();
+    } else {
+      _searchTimer = Timer(_searchDebounce, _applySearch);
+    }
+  }
+
+  void _applySearch() {
+    setState(() {
+      _searchQuery = _searchController.text.trim().toLowerCase();
+    });
+  }
 
   @override
   void initState() {
@@ -183,12 +245,8 @@ class _ConversationModelSelectorContentState
       if (widget.currentSelection != null)
         widget.currentSelection!.providerProfileId,
     };
-    if (_expandedProfileIds.isEmpty && widget.profiles.isNotEmpty) {
-      _expandedProfileIds.add(widget.profiles.first.id);
-    }
-    _searchController.addListener(() {
-      setState(() {});
-    });
+    _expandDefaultProfile();
+    _searchController.addListener(_onSearchChanged);
     if (widget.loadLiveProviders) unawaited(_loadProfiles());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -199,6 +257,7 @@ class _ConversationModelSelectorContentState
 
   @override
   void dispose() {
+    _searchTimer?.cancel();
     _searchController.dispose();
     _listScrollController.dispose();
     super.dispose();
@@ -210,6 +269,8 @@ class _ConversationModelSelectorContentState
       return;
     }
     final profiles = _visibleProfiles;
+    final rowExtent =
+        _rowPrototypeKey.currentContext?.size?.height ?? _kModelRowExtent;
     var offset = 0.0;
     var found = false;
     for (final profile in profiles) {
@@ -224,10 +285,10 @@ class _ConversationModelSelectorContentState
             ? models.indexWhere((m) => m.id == selection.modelId)
             : -1;
         if (index >= 0) {
-          offset += index * _kModelRowExtent;
+          offset += index * rowExtent;
           found = true;
         } else {
-          offset += models.length * _kModelRowExtent;
+          offset += models.length * rowExtent;
         }
       }
       if (found || isTargetProfile) {
@@ -263,23 +324,37 @@ class _ConversationModelSelectorContentState
   }
 
   List<ProviderModelOption> _filteredModels(String profileId) {
-    final query = _searchController.text.trim().toLowerCase();
-    final models =
-        (widget.loadLiveProviders
-            ? _liveModels[profileId]
-            : widget.providerModelsByProfileId[profileId]) ??
-        const <ProviderModelOption>[];
-    if (query.isEmpty) {
+    return _filterModels(
+      profileId,
+      (widget.loadLiveProviders
+              ? _liveModels[profileId]
+              : widget.providerModelsByProfileId[profileId]) ??
+          const <ProviderModelOption>[],
+    );
+  }
+
+  List<ProviderModelOption> _filterModels(
+    String cacheId,
+    List<ProviderModelOption> models,
+  ) {
+    final query = _searchQuery;
+    if (!_hasSearchQuery) {
       return models;
     }
-    return models.where((item) {
+    final key = (models, query);
+    final cached = _filteredCache[cacheId];
+    if (cached != null && cached.$1 == key) return cached.$2;
+    final filtered = models.where((item) {
       final modelId = item.id.toLowerCase();
       final displayName = item.displayName.toLowerCase();
       return modelId.contains(query) || displayName.contains(query);
     }).toList();
+    _filteredCache[cacheId] = (key, filtered);
+    return filtered;
   }
 
-  List<ModelProviderProfileSummary> get _visibleProfiles {
+  /// The configured providers, current one first.
+  List<ModelProviderProfileSummary> get _configuredProfiles {
     final configuredProfiles = _profiles
         .where(
           (profile) => profile.configured && !profile.needsPresetCredentials,
@@ -294,6 +369,11 @@ class _ConversationModelSelectorContentState
         configuredProfiles.insert(0, configuredProfiles.removeAt(index));
       }
     }
+    return configuredProfiles;
+  }
+
+  List<ModelProviderProfileSummary> get _visibleProfiles {
+    final configuredProfiles = _configuredProfiles;
     if (!_hasSearchQuery) {
       return configuredProfiles;
     }
@@ -316,7 +396,8 @@ class _ConversationModelSelectorContentState
   bool _isExpanded(String profileId) {
     if (!widget.allowProfileCollapse) return true;
     if (_hasSearchQuery) return true;
-    return _expandedProfileIds.contains(profileId);
+    return _toggledProfiles[profileId] ??
+        (_expandedProfileIds.contains(profileId) || (_expandAll ?? false));
   }
 
   Widget _buildSearchRow() {
@@ -381,13 +462,7 @@ class _ConversationModelSelectorContentState
       onTap: !widget.allowProfileCollapse || _hasSearchQuery
           ? null
           : () {
-              setState(() {
-                if (expanded) {
-                  _expandedProfileIds.remove(profile.id);
-                } else {
-                  _expandedProfileIds.add(profile.id);
-                }
-              });
+              setState(() => _toggledProfiles[profile.id] = !expanded);
             },
       selected: isSelectedProvider,
       child: Row(
@@ -489,6 +564,56 @@ class _ConversationModelSelectorContentState
     );
   }
 
+  List<Widget> _buildProfileSlivers(
+    ModelProviderProfileSummary profile, {
+    required bool isFirst,
+  }) {
+    final expanded = _isExpanded(profile.id);
+    final models = _filteredModels(profile.id);
+    return [
+      SliverToBoxAdapter(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (widget.showProfileHeaders) _buildProfileHeader(profile),
+            if (_loadingProviders.contains(profile.id))
+              const LinearProgressIndicator(),
+            if (_failedProviders.contains(profile.id))
+              OmniMenuItem(
+                onTap: () => _loadProvider(profile),
+                leading: const Icon(Icons.refresh_rounded),
+                label: '模型加载失败，重试',
+              ),
+            if (_failedProviders.contains(profile.id))
+              _buildMutedMessage(_providerErrors[profile.id]),
+            if (expanded &&
+                models.isEmpty &&
+                !_failedProviders.contains(profile.id) &&
+                !_loadingProviders.contains(profile.id) &&
+                !(widget.loadLiveProviders && profile.needsPresetCredentials))
+              _buildMutedMessage(widget.emptyModelsLabel),
+          ],
+        ),
+      ),
+      if (expanded && models.isNotEmpty)
+        // Every row is one line high, so a shared extent lets the list jump to
+        // a selected model far down without building the rows before it.
+        SliverPrototypeExtentList.builder(
+          prototypeItem: OmniMenuItem(
+            key: isFirst ? _rowPrototypeKey : null,
+            onTap: null,
+            label: '',
+            leading: widget.showVendorIcons
+                ? const SizedBox.square(dimension: OmniMenuStyle.iconSize)
+                : null,
+          ),
+          itemCount: models.length,
+          itemBuilder: (context, index) =>
+              _buildModelRow(profile: profile, model: models[index]),
+        ),
+    ];
+  }
+
   Widget _buildMutedMessage(String? label) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
@@ -513,16 +638,8 @@ class _ConversationModelSelectorContentState
         )
         .toList();
     final visibleProfiles = _visibleProfiles;
-    final query = _searchController.text.trim().toLowerCase();
-    final choices = widget.options
-        ?.where(
-          (item) =>
-              !widget.showSearchField ||
-              query.isEmpty ||
-              item.id.toLowerCase().contains(query) ||
-              item.displayName.toLowerCase().contains(query),
-        )
-        .toList();
+    final options = widget.options;
+    final choices = options == null ? null : _filterModels('', options);
     return SizedBox(
       width: widget.width,
       child: OmniMenuSurface(
@@ -545,18 +662,16 @@ class _ConversationModelSelectorContentState
                   ),
                 if (choices != null)
                   Flexible(
-                    child: ListView(
+                    child: ListView.builder(
                       shrinkWrap: true,
                       controller: _listScrollController,
                       padding: EdgeInsets.zero,
-                      children: [
-                        if (choices.isEmpty)
-                          _buildMutedMessage(
-                            widget.emptyMatchesLabel ?? '没有匹配的选项',
-                          ),
-                        for (final model in choices)
-                          _buildModelRow(model: model),
-                      ],
+                      itemCount: choices.isEmpty ? 1 : choices.length,
+                      itemBuilder: (context, index) => choices.isEmpty
+                          ? _buildMutedMessage(
+                              widget.emptyMatchesLabel ?? '没有匹配的选项',
+                            )
+                          : _buildModelRow(model: choices[index]),
                     ),
                   )
                 else if (configuredProfiles.isEmpty &&
@@ -593,52 +708,18 @@ class _ConversationModelSelectorContentState
                   Flexible(
                     child: Scrollbar(
                       controller: _listScrollController,
-                      child: ListView.builder(
+                      child: CustomScrollView(
                         controller: _listScrollController,
-                        padding: EdgeInsets.zero,
-                        itemCount: visibleProfiles.length,
-                        itemBuilder: (context, index) {
-                          final profile = visibleProfiles[index];
-                          final expanded = _isExpanded(profile.id);
-                          final models = _filteredModels(profile.id);
-                          return Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (widget.showProfileHeaders)
-                                _buildProfileHeader(profile),
-                              if (_loadingProviders.contains(profile.id))
-                                const LinearProgressIndicator(),
-                              if (_failedProviders.contains(profile.id))
-                                OmniMenuItem(
-                                  onTap: () => _loadProvider(profile),
-                                  leading: const Icon(Icons.refresh_rounded),
-                                  label: '模型加载失败，重试',
-                                ),
-                              if (_failedProviders.contains(profile.id))
-                                _buildMutedMessage(_providerErrors[profile.id]),
-                              if (expanded)
-                                if (models.isEmpty &&
-                                    !_failedProviders.contains(profile.id) &&
-                                    !_loadingProviders.contains(profile.id) &&
-                                    !(widget.loadLiveProviders &&
-                                        profile.needsPresetCredentials))
-                                  _buildMutedMessage(widget.emptyModelsLabel)
-                                else if (models.isNotEmpty)
-                                  Column(
-                                    children: models
-                                        .map(
-                                          (item) => _buildModelRow(
-                                            profile: profile,
-                                            model: item,
-                                          ),
-                                        )
-                                        .toList(),
-                                  ),
-                              if (index != visibleProfiles.length - 1)
-                                const SizedBox(height: 6),
-                            ],
-                          );
-                        },
+                        slivers: [
+                          for (final (index, profile)
+                              in visibleProfiles.indexed) ...[
+                            ..._buildProfileSlivers(profile, isFirst: index == 0),
+                            if (index != visibleProfiles.length - 1)
+                              const SliverToBoxAdapter(
+                                child: SizedBox(height: 6),
+                              ),
+                          ],
+                        ],
                       ),
                     ),
                   ),

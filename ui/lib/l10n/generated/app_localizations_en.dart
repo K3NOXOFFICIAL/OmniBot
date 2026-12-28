@@ -2091,4 +2091,32 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'Android GUI Accessibility permission';
+
+  @override
+  String modelProviderFetchingElapsed(int seconds) {
+    return 'Fetching models… $seconds s';
+  }
+
+  @override
+  String get modelProviderFetchOutdated =>
+      'The connection changed while fetching';
+
+  @override
+  String get modelProviderFetchAgain => 'Fetch again';
+
+  @override
+  String get modelProviderListHelp =>
+      'Shows what the provider sends for this key.';
+
+  @override
+  String modelProviderEnableManyTitle(int count) {
+    return 'Enable $count models?';
+  }
+
+  @override
+  String get modelProviderEnableManyMessage =>
+      'They will be available in scenes and chat.';
+
+  @override
+  String get modelProviderEnableManyConfirm => 'Enable';
 }

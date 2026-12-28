@@ -163,6 +163,9 @@ class _SceneModelSettingPageState extends State<SceneModelSettingPage>
   bool _isOfficialProfile(ModelProviderProfileSummary profile) =>
       profile.sourceType == _officialSourceType;
 
+  final _sceneOptionCache =
+      Expando<List<OmniSettingsOption<_SceneModelChoice>>>();
+
   Map<String, List<ProviderModelOption>> _modelsForScene(
     SceneCatalogItem scene,
   ) {
@@ -614,6 +617,32 @@ class _SceneModelSettingPageState extends State<SceneModelSettingPage>
     );
   }
 
+  /// Every scene shares these; the icon is resolved only for a visible row.
+  List<OmniSettingsOption<_SceneModelChoice>> _sceneOptions(
+    ModelProviderProfileSummary profile,
+    List<ProviderModelOption> models,
+  ) => _sceneOptionCache[models] ??= [
+    for (final model in models)
+      OmniSettingsOption(
+        value: (providerProfileId: profile.id, modelId: model.id),
+        label: model.id,
+        leading: Builder(
+          builder: (context) => ProviderVendorIcon(
+            vendor: ModelVendorCatalog.resolve(
+              model.id,
+              ownedBy: model.ownedBy,
+              providerId: model.modelsDevProviderId,
+            ),
+            size: OmniMenuStyle.iconSize,
+            forceMonochrome: true,
+            monochromeColor: context.omniPalette.textPrimary,
+          ),
+        ),
+        trailingLabel: profile.name,
+        searchText: model.displayName,
+      ),
+  ];
+
   Widget _buildSceneSelectorField(
     SceneCatalogItem scene, {
     required bool isSaving,
@@ -639,25 +668,10 @@ class _SceneModelSettingPageState extends State<SceneModelSettingPage>
         options: [
           for (final profile in _profiles)
             if (profile.configured && !profile.needsPresetCredentials)
-              for (final model
-                  in modelsByProfile[profile.id] ??
-                      const <ProviderModelOption>[])
-                OmniSettingsOption(
-                  value: (providerProfileId: profile.id, modelId: model.id),
-                  label: model.id,
-                  leading: ProviderVendorIcon(
-                    vendor: ModelVendorCatalog.resolve(
-                      model.id,
-                      ownedBy: model.ownedBy,
-                      providerId: model.modelsDevProviderId,
-                    ),
-                    size: OmniMenuStyle.iconSize,
-                    forceMonochrome: true,
-                    monochromeColor: _primaryTextColor,
-                  ),
-                  trailingLabel: profile.name,
-                  searchText: model.displayName,
-                ),
+              ..._sceneOptions(
+                profile,
+                modelsByProfile[profile.id] ?? const <ProviderModelOption>[],
+              ),
         ],
         onChanged: isSaving
             ? null
