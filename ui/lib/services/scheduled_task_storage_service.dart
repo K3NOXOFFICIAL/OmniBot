@@ -34,39 +34,55 @@ class ScheduledTaskStorageService {
 
   /// 加载所有定时任务
   static Future<List<ScheduledTask>> loadScheduledTasks() async {
-    return loadScheduledTasksSync();
-  }
-
-  /// 同步读取已缓存的定时任务，用于页面首帧恢复。
-  static List<ScheduledTask> loadScheduledTasksSync() {
     try {
-      final jsonList = StorageService.getStringList(_scheduledTasksKey);
-
-      if (jsonList == null || jsonList.isEmpty) {
-        return [];
-      }
-
-      return jsonList
-          .map((jsonStr) {
-            final json = jsonDecode(jsonStr) as Map<String, dynamic>;
-            return ScheduledTask.fromJson(json);
-          })
-          .where(
-            (task) =>
-                task.targetKind == 'subagent' &&
-                (task.subagentPrompt?.trim().isNotEmpty ?? false),
-          )
-          .toList();
+      return await loadScheduledTasksOrThrow();
     } catch (e) {
       print('加载定时任务失败: $e');
       return [];
     }
   }
 
+  /// 读取失败时抛出异常，避免把“读取失败”当成“没有任务”写回或同步到原生端。
+  static Future<List<ScheduledTask>> loadScheduledTasksOrThrow() async {
+    // 原生端（Agent 工具、闹钟触发）会直接改写该列表，先刷新 Dart 侧缓存。
+    await StorageService.reload();
+    return _readScheduledTasks();
+  }
+
+  /// 同步读取已缓存的定时任务，用于页面首帧恢复。
+  static List<ScheduledTask> loadScheduledTasksSync() {
+    try {
+      return _readScheduledTasks();
+    } catch (e) {
+      print('加载定时任务失败: $e');
+      return [];
+    }
+  }
+
+  static List<ScheduledTask> _readScheduledTasks() {
+    final jsonList = StorageService.getStringList(_scheduledTasksKey);
+
+    if (jsonList == null || jsonList.isEmpty) {
+      return [];
+    }
+
+    return jsonList
+        .map((jsonStr) {
+          final json = jsonDecode(jsonStr) as Map<String, dynamic>;
+          return ScheduledTask.fromJson(json);
+        })
+        .where(
+          (task) =>
+              task.targetKind == 'subagent' &&
+              (task.subagentPrompt?.trim().isNotEmpty ?? false),
+        )
+        .toList();
+  }
+
   /// 添加定时任务
   static Future<bool> addScheduledTask(ScheduledTask task) async {
     try {
-      final tasks = await loadScheduledTasks();
+      final tasks = await loadScheduledTasksOrThrow();
 
       // 检查是否已存在相同的任务
       final existingIndex = tasks.indexWhere((t) => t.id == task.id);
@@ -86,7 +102,7 @@ class ScheduledTaskStorageService {
   /// 更新定时任务
   static Future<bool> updateScheduledTask(ScheduledTask task) async {
     try {
-      final tasks = await loadScheduledTasks();
+      final tasks = await loadScheduledTasksOrThrow();
       final index = tasks.indexWhere((t) => t.id == task.id);
 
       if (index == -1) {
@@ -104,7 +120,7 @@ class ScheduledTaskStorageService {
   /// 删除定时任务
   static Future<bool> deleteScheduledTask(String taskId) async {
     try {
-      final tasks = await loadScheduledTasks();
+      final tasks = await loadScheduledTasksOrThrow();
       tasks.removeWhere((task) => task.id == taskId);
       return await saveScheduledTasks(tasks);
     } catch (e) {

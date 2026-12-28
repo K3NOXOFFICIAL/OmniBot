@@ -59,6 +59,7 @@ internal data class AcpAgentProfile(
             ),
             "discoveryCommand" to runtime?.discoveryCommand,
             "managedAdapter" to (runtime?.isManagedAdapter == true),
+            "asksForApproval" to (acpAskingModes(this) != null),
             "uninstallable" to (builtIn && runtime?.managedUninstallStrategy != null),
         )
     }

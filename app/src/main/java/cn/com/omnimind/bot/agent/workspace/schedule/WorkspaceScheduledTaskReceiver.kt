@@ -4,9 +4,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import cn.com.omnimind.baselib.util.OmniLog
+import cn.com.omnimind.bot.task.runtime.TaskRuntime
+import cn.com.omnimind.bot.util.TaskRuntimeSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 class WorkspaceScheduledTaskReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -19,17 +22,28 @@ class WorkspaceScheduledTaskReceiver : BroadcastReceiver() {
         if (taskId.isEmpty()) {
             return
         }
-        val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.Default).launch {
+        // The run lasts a whole Agent turn and may wait for an approval, far longer than a
+        // broadcast may. The foreground service keeps the process alive instead; the alarm
+        // only permits its start from here.
+        // The id is unique per trigger: one that overlaps a run must not end the run's protection.
+        val runtimeId = "schedule_${taskId}_${UUID.randomUUID()}"
+        TaskRuntimeSettings.onTaskStarted(context)
+        if (!TaskRuntime.start(context, runtimeId)) {
+            OmniLog.w("WorkspaceTaskReceiver", "no foreground runtime for taskId=$taskId")
+        }
+        val runNow = intent.getBooleanExtra(WorkspaceScheduledTaskScheduler.EXTRA_RUN_NOW, false)
+        val scheduler = WorkspaceScheduledTaskScheduler(context)
+        CoroutineScope(Dispatchers.IO).launch {
             try {
-                WorkspaceScheduledTaskScheduler(context).onAlarmTriggered(taskId)
+                scheduler.onAlarmTriggered(taskId, runNow)
             } catch (t: Throwable) {
                 OmniLog.e(
                     "WorkspaceTaskReceiver",
                     "trigger failed taskId=$taskId message=${t.message}"
                 )
             } finally {
-                pendingResult.finish()
+                TaskRuntime.finish(context, runtimeId)
+                TaskRuntimeSettings.onTaskFinished(context)
             }
         }
     }

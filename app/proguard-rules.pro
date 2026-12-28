@@ -65,6 +65,10 @@
     <init>(...);
     <fields>;
 }
+-keep class cn.com.omnimind.bot.agent.ScheduledTaskRunStore$Run {
+    <init>(...);
+    <fields>;
+}
 -keep class cn.com.omnimind.bot.agent.MemoryIndexEntry {
     <init>(...);
     <fields>;

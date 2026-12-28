@@ -743,6 +743,11 @@ class AcpAgentProfile {
     this.discoveryCommand,
     this.managedAdapter = false,
     this.uninstallable = false,
+    this.baseHarnessId,
+    this.duplicable = false,
+    this.ownLogin = false,
+    this.ownLoginAvailable = false,
+    this.asksForApproval = false,
     this.packageVersion,
     bool? configurationAvailable,
   }) : configurationAvailable = configurationAvailable ?? id != 'na-cloud';
@@ -765,6 +770,21 @@ class AcpAgentProfile {
   final String? discoveryCommand;
   final bool managedAdapter;
   final bool uninstallable;
+
+  /// Official Agent whose runtime this duplicated setup shares.
+  final String? baseHarnessId;
+  final bool duplicable;
+
+  /// Signed in through the CLI itself instead of the app's shared Provider.
+  final bool ownLogin;
+  final bool ownLoginAvailable;
+
+  /// The native side knows that this Agent asks before it acts.
+  final bool asksForApproval;
+
+  /// Official Agents and their setups are configured by the host's editor;
+  /// other custom Agents only have a launch profile.
+  bool get hasHarnessConfig => builtIn || baseHarnessId != null;
   final AgentPackageVersion? packageVersion;
 
   /// Native build policy owns whether this Agent exposes a configuration page.
@@ -803,6 +823,11 @@ class AcpAgentProfile {
       discoveryCommand: _stringOrNull(map['discoveryCommand']),
       managedAdapter: map['managedAdapter'] == true,
       uninstallable: map['uninstallable'] == true,
+      baseHarnessId: _stringOrNull(map['baseHarnessId']),
+      duplicable: map['duplicable'] == true,
+      ownLogin: map['ownLogin'] == true,
+      ownLoginAvailable: map['ownLoginAvailable'] == true,
+      asksForApproval: map['asksForApproval'] == true,
       packageVersion: map['packageVersion'] is Map
           ? AgentPackageVersion.fromMap(map['packageVersion'] as Map)
           : null,

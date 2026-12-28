@@ -13,5 +13,6 @@ class AgentExactAlarmPermissionReceiver : BroadcastReceiver() {
         }
         AgentAlarmToolService(context.applicationContext)
             .reschedulePersistedExactRemindersIfPermitted()
+        WorkspaceScheduledTaskScheduler(context.applicationContext).rescheduleAllEnabled()
     }
 }

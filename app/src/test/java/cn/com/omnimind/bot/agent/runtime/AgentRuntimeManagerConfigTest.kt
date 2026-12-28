@@ -6,9 +6,58 @@ import cn.com.omnimind.baselib.llm.ProviderModelOption
 import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.mockito.Mockito.CALLS_REAL_METHODS
+import org.mockito.Mockito.mock
+import kotlinx.coroutines.runBlocking
 
 class AgentRuntimeManagerConfigTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun `remote agents refuse a prompt that needs approval on the phone`() = runBlocking {
+        // The constructor opens the database and the terminal; routing needs only the profiles.
+        val manager = mock(AgentRuntimeManager::class.java, CALLS_REAL_METHODS)
+        AgentRuntimeManager::class.java.getDeclaredField("acpAgentProfileStore")
+            .apply { isAccessible = true }
+            .set(manager, AcpAgentProfileStore(acpProfileStoreTestContext(folder.root)))
+
+        listOf(REMOTE_CODEX_AGENT_ID, NA_AGENT_ID).forEach { agentId ->
+            val error = runCatching {
+                manager.handleMethod("session/prompt", mapOf(
+                    "agentId" to agentId, "conversationMode" to "agent", "text" to "hi",
+                    REQUIRE_APPROVAL_ARG to true,
+                ))
+            }.exceptionOrNull()
+            assertTrue("$agentId: $error", error?.message.orEmpty().contains("needs approval on the phone"))
+        }
+        requireEnforceableApproval(REMOTE_CODEX_AGENT_ID, emptyMap()) { error(it) }
+    }
+
+    @Test
+    fun `only unmodified official Agents that ask can run with approval`() {
+        val store = AcpAgentProfileStore(acpProfileStoreTestContext(folder.root))
+        fun refusal(id: String) = runCatching {
+            requireEnforceableApproval(id, mapOf(REQUIRE_APPROVAL_ARG to true), store::requireProfile)
+        }.exceptionOrNull()?.message
+        fun asking() = store.list().filter { refusal(it.id) == null }.map { it.id }
+
+        val expected = listOf("xiaowan-acp", "claude-code-acp", "codex-acp")
+        assertEquals(expected, asking())
+        assertEquals(expected, store.list().filter { it.toPayload()["asksForApproval"] == true }.map { it.id })
+
+        val custom = store.save(AcpAgentProfile(id = "", name = "Mine", command = "codex-acp"))
+        listOf("opencode-acp", custom.id).forEach {
+            assertTrue(it, refusal(it).orEmpty().contains("not known to ask"))
+        }
+        store.save(store.requireProfile("codex-acp").copy(command = "my-codex"))
+        store.save(store.requireProfile("claude-code-acp").copy(environment = mapOf("A" to "b")))
+        assertEquals(listOf("xiaowan-acp"), asking())
+    }
+
     @Test
     fun `only commands from the currently bound owned session admit without a turn`() {
         fun admits(session: String? = "current", bound: String? = "current",

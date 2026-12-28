@@ -635,5 +635,10 @@
   "modelProviderTimeoutLabel": "المهلة (بالثواني)",
   "modelProviderTimeoutInvalid": "يجب أن تكون المهلة عدداً صحيحاً من 1 إلى 3600",
   "modelProviderMaxRetriesLabel": "الحد الأقصى لإعادة المحاولة",
-  "modelProviderMaxRetriesInvalid": "يجب أن يكون الحد الأقصى لإعادة المحاولة عدداً صحيحاً من 0 إلى 5"
+  "modelProviderMaxRetriesInvalid": "يجب أن يكون الحد الأقصى لإعادة المحاولة عدداً صحيحاً من 0 إلى 5",
+  "scheduleTaskAskBeforePrivileged": "السؤال قبل الإجراءات ذات الامتيازات",
+  "scheduleTaskCreate": "مهمة مجدولة جديدة",
+  "scheduleTaskTitleLabel": "العنوان",
+  "scheduleTaskPromptLabel": "الموجّه",
+  "scheduleTaskPromptRequired": "مطلوب: ما يجب أن يفعله الوكيل"
 }

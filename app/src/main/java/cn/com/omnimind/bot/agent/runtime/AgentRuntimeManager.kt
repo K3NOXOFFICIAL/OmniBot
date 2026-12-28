@@ -612,6 +612,7 @@ class AgentRuntimeManager private constructor(
         val ownedArgs = canonicalArgs + ("agentId" to identity.agentId)
         if (method == "status") return status(identity.agentId)
         if (method == "disconnect") return disconnect(identity.agentId)
+        requireEnforceableApproval(identity.agentId, ownedArgs, acpAgentProfileStore::requireProfile)
         if (identity.agentId == NA_AGENT_ID) return naRuntime.handle(method, ownedArgs)
         if (identity.agentId != REMOTE_CODEX_AGENT_ID) {
             when (method) {

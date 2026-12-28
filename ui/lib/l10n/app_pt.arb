@@ -697,5 +697,10 @@
   "modelProviderTimeoutLabel": "Tempo limite (segundos)",
   "modelProviderTimeoutInvalid": "O tempo limite deve ser um número inteiro de 1 a 3600",
   "modelProviderMaxRetriesLabel": "Máximo de tentativas adicionais",
-  "modelProviderMaxRetriesInvalid": "O máximo de tentativas adicionais deve ser um número inteiro de 0 a 5"
+  "modelProviderMaxRetriesInvalid": "O máximo de tentativas adicionais deve ser um número inteiro de 0 a 5",
+  "scheduleTaskAskBeforePrivileged": "Perguntar antes de ações privilegiadas",
+  "scheduleTaskCreate": "Nova tarefa agendada",
+  "scheduleTaskTitleLabel": "Título",
+  "scheduleTaskPromptLabel": "Prompt",
+  "scheduleTaskPromptRequired": "Obrigatório: o que o agente deve fazer"
 }

@@ -2,14 +2,9 @@ package cn.com.omnimind.bot.manager
 
 import cn.com.omnimind.baselib.permission.LocalNetworkPermission
 
-import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import cn.com.omnimind.baselib.database.DatabaseHelper
 import cn.com.omnimind.baselib.database.Conversation
 import cn.com.omnimind.baselib.database.TokenUsageRecord
@@ -49,8 +44,6 @@ import cn.com.omnimind.baselib.util.APPPackageUtil
 import cn.com.omnimind.baselib.util.OmniLog
 import cn.com.omnimind.baselib.util.RuntimeLogStore
 import cn.com.omnimind.baselib.util.exception.PermissionException
-import cn.com.omnimind.bot.R
-import cn.com.omnimind.bot.activity.MainActivity
 import cn.com.omnimind.bot.ui.scheduled.ScheduledTaskReminderLoader
 import cn.com.omnimind.assists.controller.http.HttpController
 import cn.com.omnimind.baselib.util.SchemeUtil
@@ -94,9 +87,6 @@ import cn.com.omnimind.bot.webchat.FlutterChatSyncBridge
 import cn.com.omnimind.bot.workspace.PublicStorageAccess
 import cn.com.omnimind.bot.workspace.WorkspaceStorageAccess
 import cn.com.omnimind.uikit.UIKit
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
@@ -269,8 +259,6 @@ class AssistsCoreManager(private val context: Context) {
         private const val MEMORY_GREETING_TOOL = "submit_memory_greeting"
         private const val DEFAULT_MEMORY_GREETING = "愿你今天也有温暖收获"
         private const val SUBAGENT_MODE = "subagent"
-        private const val SCHEDULED_SUBAGENT_NOTIFICATION_CHANNEL =
-            "scheduled_subagent_tasks_v1"
 
         @Volatile
         private var mainEngineChannel: MethodChannel? = null
@@ -2600,6 +2588,74 @@ class AssistsCoreManager(private val context: Context) {
         }
     }
 
+    fun duplicateWorkspaceScheduledTask(call: MethodCall, result: MethodChannel.Result) {
+        workJob.launch {
+            try {
+                val payload = WorkspaceScheduledTaskScheduler(context).duplicateTask(
+                    call.argument<String>("taskId").orEmpty(),
+                    call.argument<String>("title").orEmpty()
+                )
+                withContext(Dispatchers.Main) {
+                    result.success(payload)
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    result.error("DUPLICATE_WORKSPACE_SCHEDULED_TASK_ERROR", e.message, null)
+                }
+            }
+        }
+    }
+
+    fun runWorkspaceScheduledTaskNow(call: MethodCall, result: MethodChannel.Result) {
+        workJob.launch {
+            try {
+                val payload = WorkspaceScheduledTaskScheduler(context).requestRunNow(
+                    call.argument<String>("taskId").orEmpty()
+                )
+                withContext(Dispatchers.Main) {
+                    result.success(payload)
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    result.error("RUN_WORKSPACE_SCHEDULED_TASK_NOW_ERROR", e.message, null)
+                }
+            }
+        }
+    }
+
+    fun listWorkspaceScheduledTaskRuns(call: MethodCall, result: MethodChannel.Result) {
+        workJob.launch {
+            try {
+                val payload = WorkspaceScheduledTaskScheduler(context)
+                    .listRuns(call.argument<String>("taskId"))
+                withContext(Dispatchers.Main) {
+                    result.success(payload)
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    result.error("LIST_WORKSPACE_SCHEDULED_TASK_RUNS_ERROR", e.message, null)
+                }
+            }
+        }
+    }
+
+    fun previewWorkspaceScheduledTaskRecurrence(call: MethodCall, result: MethodChannel.Result) {
+        workJob.launch {
+            try {
+                val payload = WorkspaceScheduledTaskScheduler(context).previewRecurrence(
+                    call.argument<String>("recurrence").orEmpty()
+                )
+                withContext(Dispatchers.Main) {
+                    result.success(payload)
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    result.error("INVALID_RECURRENCE", e.message, null)
+                }
+            }
+        }
+    }
+
     fun deleteWorkspaceScheduledTask(call: MethodCall, result: MethodChannel.Result) {
         workJob.launch {
             try {
@@ -2736,97 +2792,6 @@ class AssistsCoreManager(private val context: Context) {
         return LinkedHashMap(arguments).apply {
             put("parentConversationId", parentConversationId)
             put("parentConversationMode", parentConversationMode)
-        }
-    }
-
-    private fun normalizeNotificationBody(text: String): String {
-        val normalized = AgentTextSanitizer.sanitizeUtf16(text)
-            .replace(Regex("\\s+"), " ")
-            .trim()
-        if (normalized.isEmpty()) {
-            return t("任务已完成，点击查看详情。", "Task completed. Tap to view details.")
-        }
-        return if (normalized.length <= 120) {
-            normalized
-        } else {
-            normalized.take(117) + "..."
-        }
-    }
-
-    private fun notifyScheduledSubagentCompletion(
-        meta: ScheduledSubagentRunMeta,
-        message: String
-    ) {
-        if (!meta.notificationEnabled) return
-        val notificationManagerCompat = NotificationManagerCompat.from(context)
-        if (!notificationManagerCompat.areNotificationsEnabled()) {
-            OmniLog.w(TAG, "skip scheduled subagent notification: app notifications disabled")
-            return
-        }
-        if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            OmniLog.w(TAG, "skip scheduled subagent notification: permission denied")
-            return
-        }
-        val manager = context.getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel(
-                    SCHEDULED_SUBAGENT_NOTIFICATION_CHANNEL,
-                    t("SubAgent 定时任务", "SubAgent Scheduled Task"),
-                    NotificationManager.IMPORTANCE_DEFAULT
-                ).apply {
-                    description = t("SubAgent 定时任务执行完成通知", "Notifications for completed scheduled SubAgent runs")
-                }
-            )
-        }
-        val route = TaskCompletionNavigator.buildChatRoute(meta.conversationId, SUBAGENT_MODE)
-        val intent = Intent(context, MainActivity::class.java).apply {
-            addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP
-            )
-            putExtra("route", route)
-            putExtra("needClear", false)
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            ("scheduled_subagent_" + meta.scheduleTaskId).hashCode(),
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or immutableFlag()
-        )
-        val iconRes = R.drawable.ic_notification
-        val notification = NotificationCompat.Builder(
-            context,
-            SCHEDULED_SUBAGENT_NOTIFICATION_CHANNEL
-        )
-            .setSmallIcon(iconRes)
-            .setContentTitle(meta.scheduleTaskTitle.ifBlank { t("SubAgent 定时任务", "SubAgent Scheduled Task") })
-            .setContentText(normalizeNotificationBody(message))
-            .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .bigText(normalizeNotificationBody(message))
-            )
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .build()
-        val notificationId =
-            "${meta.scheduleTaskId}_${System.currentTimeMillis()}".hashCode()
-        notificationManagerCompat.notify(notificationId, notification)
-    }
-
-    private fun immutableFlag(): Int {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PendingIntent.FLAG_IMMUTABLE
-        } else {
-            0
         }
     }
 

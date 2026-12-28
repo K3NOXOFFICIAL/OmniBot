@@ -5,11 +5,15 @@ import cn.com.omnimind.bot.agent.AgentConversationHistoryRepository
 import cn.com.omnimind.bot.agent.AgentTextSanitizer
 import cn.com.omnimind.bot.agent.resolveAgentToolPayloadStatus
 import cn.com.omnimind.bot.agent.runtime.AgentRuntimeManager
+import cn.com.omnimind.bot.agent.runtime.REQUIRE_APPROVAL_ARG
 import cn.com.omnimind.bot.agent.runtime.NaConversationAccess
+import cn.com.omnimind.bot.util.ScheduledTaskNotifier
 import com.google.gson.Gson
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -66,6 +70,9 @@ private data class WebAgentRunState(
     val conversationId: Long,
     val conversationMode: String,
     val createdAt: Long,
+    /** Set for runs nobody watches: a permission request then posts a notification. */
+    val approvalNotificationTitle: String? = null,
+    val onOutcome: WebAgentRunOutcomeListener? = null,
     val finished: AtomicBoolean = AtomicBoolean(false),
     @Volatile var threadId: String? = null,
     @Volatile var turnId: String? = null,
@@ -77,9 +84,35 @@ private data class WebAgentRunState(
     val toolEntries: LinkedHashMap<String, WebAgentToolEntryState> = linkedMapOf()
 )
 
+/** Who answers the permission requests of a run. */
+internal enum class WebAgentRunApproval {
+    ALLOW_WITHOUT_PROMPT,
+    /** Requests wait for the user in the conversation on the phone. */
+    ASK
+}
+
+internal enum class WebAgentRunOutcome {
+    /** Not an end: the run waits for the user and reports its end later. */
+    NEEDS_APPROVAL,
+    COMPLETED,
+    FAILED,
+    CANCELLED
+}
+
+/** Receives the outcome and, for a failed run, the error. The end of a run is reported once. */
+internal typealias WebAgentRunOutcomeListener = (WebAgentRunOutcome, String?) -> Unit
+
+/** A cancelled turn ends without an error; only its status tells it from a completed one. */
+internal fun isCancelledAgentTurn(result: Map<String, Any?>): Boolean =
+    listOf("status", "stopReason").any {
+        result[it]?.toString()?.lowercase() in setOf("cancelled", "canceled")
+    }
+
 internal class WebAgentRunBridge(
     context: Context,
-    private val manager: AgentRuntimeManager
+    private val manager: AgentRuntimeManager,
+    // One listener slot per key: a second bridge with the same key takes over its events.
+    listenerKey: String = "webchat"
 ) {
     private val appContext = context.applicationContext
     private val historyRepository = AgentConversationHistoryRepository(appContext)
@@ -99,7 +132,7 @@ internal class WebAgentRunBridge(
 
     init {
         manager.setSupplementalEventListener(
-            key = "webchat"
+            key = listenerKey
         ) { event -> events.trySend(event) }
         scope.launch {
             for (event in events) {
@@ -134,7 +167,10 @@ internal class WebAgentRunBridge(
         agentId: String? = null,
         model: String? = null,
         effort: String? = null,
-        userMessageCreatedAt: Long? = null
+        userMessageCreatedAt: Long? = null,
+        approval: WebAgentRunApproval = WebAgentRunApproval.ALLOW_WITHOUT_PROMPT,
+        approvalNotificationTitle: String? = null,
+        onOutcome: WebAgentRunOutcomeListener? = null
     ): Map<String, Any?> {
         val state = WebAgentRunState(
             taskId = taskId,
@@ -145,6 +181,8 @@ internal class WebAgentRunBridge(
             ),
             createdAt = userMessageCreatedAt?.takeIf { it > 0L }
                 ?: System.currentTimeMillis(),
+            approvalNotificationTitle = approvalNotificationTitle,
+            onOutcome = onOutcome,
             agentId = agentId?.trim()?.takeIf { it.isNotEmpty() }
         )
         runAdmissionMutex.withLock {
@@ -182,7 +220,8 @@ internal class WebAgentRunBridge(
                 agentId = agentId,
                 model = model,
                 effort = effort,
-                conversationMode = state.conversationMode
+                conversationMode = state.conversationMode,
+                approval = approval
             )
             val response = normalizeMap(
                 manager.handleMethod("session/prompt", arguments)
@@ -194,7 +233,7 @@ internal class WebAgentRunBridge(
             )
             if (response["completed"] == true) {
                 if (response["error"] == null) {
-                    finishSuccessfully(state)
+                    finishSuccessfully(state, cancelled = isCancelledAgentTurn(response))
                 } else {
                     finishWithError(state, response["error"].toString())
                 }
@@ -204,7 +243,8 @@ internal class WebAgentRunBridge(
             finishWithError(
                 state,
                 error.message?.trim().takeUnless { it.isNullOrEmpty() }
-                    ?: "Agent 启动失败"
+                    ?: "Agent 启动失败",
+                cancelled = error is CancellationException && error !is TimeoutCancellationException
             )
             throw error
         }
@@ -236,6 +276,16 @@ internal class WebAgentRunBridge(
         bindServerIds(state, threadId, turnId)
         state.agentId = event.readString("agentId") ?: state.agentId
         state.agentName = event.readString("agentName") ?: state.agentName
+
+        if (event.readString("method") == "session/request_permission") {
+            state.approvalNotificationTitle?.let { title ->
+                ScheduledTaskNotifier.notifyApprovalRequired(
+                    appContext, title, state.conversationId, state.conversationMode
+                )
+            }
+            state.onOutcome?.invoke(WebAgentRunOutcome.NEEDS_APPROVAL, null)
+            publishTaskEvent(state, "approval_required")
+        }
 
         val update = parseWebAgentEvent(event)
         var changed = false
@@ -312,7 +362,14 @@ internal class WebAgentRunBridge(
         }
 
         when (update.terminalKind) {
-            "completed" -> finishSuccessfully(state)
+            "completed" -> {
+                val params = normalizeMap(event["params"])
+                finishSuccessfully(
+                    state,
+                    cancelled = isCancelledAgentTurn(params) ||
+                        isCancelledAgentTurn(normalizeMap(params["turn"]))
+                )
+            }
             "error" -> finishWithError(
                 state,
                 update.errorMessage ?: "Agent 任务执行失败"
@@ -353,8 +410,11 @@ internal class WebAgentRunBridge(
         }
     }
 
-    private suspend fun finishSuccessfully(state: WebAgentRunState) {
+    private suspend fun finishSuccessfully(state: WebAgentRunState, cancelled: Boolean) {
         if (!state.finished.compareAndSet(false, true)) return
+        state.onOutcome?.invoke(
+            if (cancelled) WebAgentRunOutcome.CANCELLED else WebAgentRunOutcome.COMPLETED, null
+        )
         state.assistantEntries.values.forEach { entry ->
             entry.isFinal = true
             persistAssistantEntry(state, entry, isError = false)
@@ -376,9 +436,15 @@ internal class WebAgentRunBridge(
 
     private suspend fun finishWithError(
         state: WebAgentRunState,
-        message: String
+        message: String,
+        cancelled: Boolean = false
     ) {
         if (!state.finished.compareAndSet(false, true)) return
+        if (cancelled) {
+            state.onOutcome?.invoke(WebAgentRunOutcome.CANCELLED, null)
+        } else {
+            state.onOutcome?.invoke(WebAgentRunOutcome.FAILED, message)
+        }
         val entry = state.assistantEntries.values.lastOrNull() ?: run {
             val parentTaskId = state.turnId ?: state.taskId
             val entryId = "$parentTaskId-agent-message"
@@ -633,17 +699,20 @@ internal fun buildWebAgentTurnArguments(
     agentId: String? = null,
     model: String? = null,
     effort: String? = null,
-    conversationMode: String = WEB_AGENT_MODE_STORAGE_VALUE
+    conversationMode: String = WEB_AGENT_MODE_STORAGE_VALUE,
+    approval: WebAgentRunApproval = WebAgentRunApproval.ALLOW_WITHOUT_PROMPT
 ): Map<String, Any?> {
+    val ask = approval == WebAgentRunApproval.ASK
     return linkedMapOf<String, Any?>(
         "conversationId" to conversationId,
         "text" to userMessage,
         "attachments" to attachments,
-        "approvalPolicy" to "never",
+        "approvalPolicy" to if (ask) "on-request" else "never",
         "approvalsReviewer" to "user",
-        "sandboxPolicy" to mapOf("type" to "dangerFullAccess"),
+        "sandboxPolicy" to mapOf("type" to if (ask) "workspaceWrite" else "dangerFullAccess"),
         "conversationMode" to conversationMode
     ).apply {
+        if (ask) this[REQUIRE_APPROVAL_ARG] = true
         agentId?.trim()?.takeIf { it.isNotEmpty() }?.let {
             this["agentId"] = it
         }

@@ -697,5 +697,10 @@
   "modelProviderTimeoutLabel": "Timeout (seconds)",
   "modelProviderTimeoutInvalid": "Timeout must be a whole number from 1 to 3600",
   "modelProviderMaxRetriesLabel": "Maximum retries",
-  "modelProviderMaxRetriesInvalid": "Maximum retries must be a whole number from 0 to 5"
+  "modelProviderMaxRetriesInvalid": "Maximum retries must be a whole number from 0 to 5",
+  "scheduleTaskAskBeforePrivileged": "Ask before privileged actions",
+  "scheduleTaskCreate": "New scheduled task",
+  "scheduleTaskTitleLabel": "Title",
+  "scheduleTaskPromptLabel": "Prompt",
+  "scheduleTaskPromptRequired": "Required: what the agent should do"
 }

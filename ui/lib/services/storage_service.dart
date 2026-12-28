@@ -25,6 +25,9 @@ class StorageService {
     return _prefs!;
   }
 
+  /// 重新读取平台端数据，获取原生代码直接写入的最新值。
+  static Future<void> reload() => _instance.reload();
+
   static Future<bool> setString(String key, String value) async {
     return _instance.setString(key, value);
   }

@@ -1293,6 +1293,23 @@ class AgentRuntimeProtocolPayloadTest {
     }
 
     @Test
+    fun requiredApprovalAsksWhateverPolicyComesWithIt() {
+        listOf<Map<String, Any?>>(
+            emptyMap(),
+            mapOf("approvalPolicy" to null, "sandboxPolicy" to null),
+            mapOf("approvalPolicy" to "never"),
+            mapOf("sandboxPolicy" to mapOf("type" to "dangerFullAccess")),
+            mapOf("permissionMode" to "bypassPermissions"),
+        ).forEach { policy ->
+            assertEquals(
+                policy.toString(),
+                AcpPermissionBehavior.ASK_USER,
+                resolveAcpPermissionBehavior(policy + (REQUIRE_APPROVAL_ARG to true))
+            )
+        }
+    }
+
+    @Test
     fun acpPermissionDefaultsToUnrestrictedUntilExplicitlyRequested() {
         assertEquals(
             AcpPermissionBehavior.ALLOW_WITHOUT_PROMPT,

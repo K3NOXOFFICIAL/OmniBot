@@ -4,6 +4,9 @@ package cn.com.omnimind.bot.agent.runtime
 
 import cn.com.omnimind.bot.agent.AgentScheduleToolBridge
 import cn.com.omnimind.bot.agent.AgentWorkspaceManager
+import cn.com.omnimind.bot.agent.AgentPermissionRequester
+import cn.com.omnimind.bot.agent.tool.handlers.PrivilegedToolConfirmation
+import cn.com.omnimind.baselib.privileged.PrivilegedActionPolicy
 import com.agentclientprotocol.client.ClientOperationsFactory
 import com.agentclientprotocol.client.ClientSession
 import com.agentclientprotocol.client.GlobalElicitationHandler
@@ -13,10 +16,12 @@ import com.agentclientprotocol.transport.StdioTransport
 import com.rk.terminal.runtime.TerminalDistribution
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -26,6 +31,9 @@ import java.util.concurrent.ConcurrentHashMap
 
 class LocalAcpConnectionCallbackTest {
     @get:Rule val folder = TemporaryFolder()
+    private val approvalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+
+    @After fun stopApprovalRuntime() = approvalScope.cancel()
 
     @Test
     fun `the initializing connection can complete an official global client request before ready`() = runBlocking {
@@ -197,6 +205,165 @@ class LocalAcpConnectionCallbackTest {
         } finally {
             if (lock.isLocked) lock.unlock()
             scope.cancel()
+        }
+    }
+
+    @Test
+    fun `a turn that needs approval asks after an earlier turn was allowed`() = runBlocking {
+        val messages = mutableListOf<Map<String, Any?>>()
+        val runtime = approvalRuntime() { messages += it }
+        val session = FakeModeSession("default")
+        val operations = runtime.operations(session.sessionId.value)
+
+        runtime.applyTurnPermissionPolicy(session, mapOf("approvalPolicy" to "never"))
+        assertEquals("allow_once", operations.selectedOption())
+        assertTrue(messages.isEmpty())
+
+        runtime.applyTurnPermissionPolicy(session, mapOf(REQUIRE_APPROVAL_ARG to true))
+        val confirmed = async(start = CoroutineStart.UNDISPATCHED) {
+            PrivilegedToolConfirmation.request(
+                PrivilegedActionPolicy.ACTION_SHELL_EXEC, "tool",
+                AgentPermissionRequester { _, _, _ ->
+                    isAllowedAcpPermissionOutcome(Json.encodeToJsonElement(
+                        RequestPermissionResponse.serializer(),
+                        operations.requestPermissions(approvalTool, approvalOptions, null),
+                    ))
+                },
+                valid = { true }, title = "Run", detail = "id",
+            )
+        }
+        val request = messages.single { it["method"] == "session/request_permission" }
+        assertFalse(confirmed.isCompleted)
+        runtime.handleMethod("respondToServerRequest", mapOf(
+            "requestId" to request["id"], "response" to mapOf("decision" to "decline"),
+        ))
+        assertFalse(confirmed.await())
+    }
+
+    @Test
+    fun `an unanswered required approval is denied and an attended one keeps waiting`() = runBlocking {
+        val runtime = approvalRuntime(approvalTimeoutMillis = 50) {}
+        val session = FakeModeSession("default")
+        val operations = runtime.operations(session.sessionId.value)
+
+        runtime.applyTurnPermissionPolicy(session, mapOf(REQUIRE_APPROVAL_ARG to true))
+        assertEquals("reject_once", withTimeout(5_000) { operations.selectedOption() })
+        assertTrue((runtime.field("pendingPermissions") as Map<*, *>).isEmpty())
+
+        runtime.applyTurnPermissionPolicy(session, mapOf("approvalPolicy" to "on-request"))
+        assertNull(withTimeoutOrNull(300) { operations.selectedOption() })
+    }
+
+    @Test
+    fun `a turn that needs approval gets a known asking mode or is refused`() = runBlocking {
+        val approval = mapOf(REQUIRE_APPROVAL_ARG to true)
+        val claude = approvalRuntime() {}
+        val codex = approvalRuntime(agentId = "codex-acp") {}
+
+        listOf("bypassPermissions", "acceptEdits", "plan", "somethingNew").forEach { mode ->
+            val options = FakeModeSession(mode, "default", asOption = true)
+            claude.applyTurnPermissionPolicy(options, approval)
+            assertEquals(listOf("default"), options.selected)
+            val modes = FakeModeSession(mode, "default")
+            claude.applyTurnPermissionPolicy(modes, approval)
+            assertEquals("default", modes.selected.last())
+        }
+        // In "agent" a model reviews the requests, not the user.
+        val reviewed = FakeModeSession("agent", "read-only", "agent-full-access")
+        codex.applyTurnPermissionPolicy(reviewed, approval)
+        assertEquals("read-only", reviewed.selected.last())
+
+        suspend fun assertRefused(runtime: LocalAcpRuntime, session: ClientSession) {
+            val error = runCatching { runtime.applyTurnPermissionPolicy(session, approval) }.exceptionOrNull()
+            assertTrue("$error", error is IllegalStateException && "needs approval" in error.message.orEmpty())
+        }
+        listOf(true, false).forEach { asOption ->
+            assertRefused(claude, FakeModeSession("bypassPermissions", asOption = asOption))
+            assertRefused(claude, FakeModeSession("somethingNew", asOption = asOption))
+            assertRefused(codex, FakeModeSession("agent", asOption = asOption))
+        }
+        assertRefused(claude, FakeModeSession())
+        assertRefused(approvalRuntime(agentId = "opencode-acp") {}, FakeModeSession("default"))
+    }
+
+    @Test
+    fun `an Agent without modes runs with approval only when it is known to ask`() = runBlocking {
+        val approval = mapOf(REQUIRE_APPROVAL_ARG to true)
+        listOf("xiaowan-acp").forEach { agentId ->
+            val runtime = approvalRuntime(agentId = agentId) {}
+            runtime.applyTurnPermissionPolicy(FakeModeSession(), approval)
+            assertTrue(runCatching {
+                runtime.applyTurnPermissionPolicy(FakeModeSession("default"), approval)
+            }.isFailure)
+        }
+    }
+
+    private val approvalTool = SessionUpdate.ToolCallUpdate(toolCallId = ToolCallId("tool"))
+    private val approvalOptions = listOf(
+        PermissionOption(PermissionOptionId("allow_once"), "Allow", PermissionOptionKind.ALLOW_ONCE),
+        PermissionOption(PermissionOptionId("reject_once"), "Reject", PermissionOptionKind.REJECT_ONCE),
+    )
+
+    private suspend fun ClientSessionOperations.selectedOption(): String? =
+        (requestPermissions(approvalTool, approvalOptions, null).outcome as? RequestPermissionOutcome.Selected)
+            ?.optionId?.value
+
+    private fun approvalRuntime(
+        approvalTimeoutMillis: Long = 60_000,
+        agentId: String = "claude-code-acp",
+        onMessage: suspend (Map<String, Any?>) -> Unit,
+    ): LocalAcpRuntime {
+        val context = acpProfileStoreTestContext(folder.root)
+        return LocalAcpRuntime(
+            context, approvalScope, mock(AgentSessionBindingRepository::class.java), AcpAgentProfileStore(context),
+            ownerAgentId = agentId,
+            currentDistribution = { TerminalDistribution.alpine },
+            prepareLaunchEnvironment = { _, _ -> PreparedAcpLaunch(emptyMap()) },
+            buildHandoffContext = { _, _ -> null },
+            scheduleToolBridge = mock(AgentScheduleToolBridge::class.java),
+            approvalTimeoutMillis = approvalTimeoutMillis,
+            onMessage = onMessage,
+        ).also { it.setField("connection", mock(AcpRuntimeConnection::class.java)) }
+    }
+
+    /** Like the SDK session, its current mode does not change when the client sets one. */
+    private class FakeModeSession(
+        vararg modes: String,
+        asOption: Boolean = false,
+        delegate: ClientSession = mock(ClientSession::class.java),
+    ) : ClientSession by delegate {
+        val selected = mutableListOf<String>()
+        private val current = modes.firstOrNull().orEmpty()
+        override val sessionId = SessionId("approval-session")
+        override val modesSupported = !asOption && modes.isNotEmpty()
+        override val availableModes = modes.map { SessionMode(SessionModeId(it), it) }
+        override val currentMode = MutableStateFlow(SessionModeId(current))
+        override val configOptionsSupported = asOption
+        override val configOptions = MutableStateFlow<List<SessionConfigOption>>(listOf(
+            SessionConfigOption.Select(
+                id = SessionConfigId("mode"), name = "Mode", category = SessionConfigOptionCategory.MODE,
+                currentValue = SessionConfigValueId(current),
+                options = SessionConfigSelectOptions.Flat(modes.map {
+                    SessionConfigSelectOption(SessionConfigValueId(it), it)
+                }),
+            ),
+        ))
+
+        override suspend fun setMode(
+            modeId: SessionModeId,
+            _meta: kotlinx.serialization.json.JsonElement?,
+        ): SetSessionModeResponse {
+            selected += modeId.value
+            return SetSessionModeResponse()
+        }
+
+        override suspend fun setConfigOption(
+            configId: SessionConfigId,
+            value: SessionConfigOptionValue,
+            _meta: kotlinx.serialization.json.JsonElement?,
+        ): SetSessionConfigOptionResponse {
+            selected += (value as SessionConfigOptionValue.StringValue).value
+            return SetSessionConfigOptionResponse(emptyList())
         }
     }
 
