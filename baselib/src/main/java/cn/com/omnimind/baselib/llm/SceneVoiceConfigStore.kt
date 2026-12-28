@@ -174,6 +174,11 @@ object SceneVoiceConfigStore {
             speechRecognitionProviderId = config.speechRecognitionProviderId?.trim()?.takeIf(String::isNotEmpty),
             speechSynthesisProviderId = config.speechSynthesisProviderId?.trim()?.takeIf(String::isNotEmpty),
             speechSynthesisVoiceId = config.speechSynthesisVoiceId?.trim()?.takeIf(String::isNotEmpty),
+            speechRecognitionModelId = config.speechRecognitionModelId?.trim()?.takeIf(String::isNotEmpty),
+            speechRecognitionLanguage = config.speechRecognitionLanguage?.trim()?.takeIf(String::isNotEmpty),
+            speechSynthesisModelId = config.speechSynthesisModelId?.trim()?.takeIf(String::isNotEmpty),
+            speechSynthesisSpeed = config.speechSynthesisSpeed?.takeIf { it in 0.25..4.0 },
+            speechSynthesisInstructions = config.speechSynthesisInstructions?.trim()?.takeIf(String::isNotEmpty),
         )
     }
 

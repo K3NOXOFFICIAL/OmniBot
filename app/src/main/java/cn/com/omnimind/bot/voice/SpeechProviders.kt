@@ -1,7 +1,13 @@
 package cn.com.omnimind.bot.voice
 
+import cn.com.omnimind.baselib.i18n.LocalizedText
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.llm.DeepSeekProvider
 import cn.com.omnimind.baselib.llm.ModelProviderConfigStore
+import cn.com.omnimind.baselib.llm.ModelProviderProfile
+import cn.com.omnimind.baselib.llm.OmniOfficialProvider
+import cn.com.omnimind.baselib.llm.SceneVoiceConfig
+import cn.com.omnimind.baselib.llm.SceneVoiceConfigStore
 import kotlinx.coroutines.flow.Flow
 
 internal interface SpeechRecognitionProvider {
@@ -14,6 +20,9 @@ internal interface SpeechSynthesisProvider {
     fun synthesize(text: String, voiceId: String): Flow<ByteArray>
 }
 
+internal fun localizedSpeechMessage(zhCN: String, enUS: String): String =
+    LocalizedText(zhCN, enUS).resolve(AppLocaleManager.currentPromptLocale())
+
 internal class SpeechProviderException(val code: String, message: String) : Exception(message)
 
 internal data class SpeechVoice(val id: String, val label: String, val englishLabel: String)
@@ -25,7 +34,12 @@ internal data class SpeechProviderRegistration(
     val recognition: SpeechRecognitionProvider? = null,
     val synthesis: SpeechSynthesisProvider? = null,
     val voices: List<SpeechVoice> = emptyList(),
-)
+) {
+    /** A provider without a fixed voice list takes any saved voice. */
+    fun voiceFor(config: SceneVoiceConfig): String = voices.firstOrNull { it.id == config.speechSynthesisVoiceId }?.id
+        ?: voices.firstOrNull()?.id
+        ?: config.speechSynthesisVoiceId.orEmpty()
+}
 
 internal object SpeechProviders {
     private fun deepSeekKey(): String? {
@@ -49,7 +63,29 @@ internal object SpeechProviders {
         ),
     )
 
-    fun find(id: String): SpeechProviderRegistration? = providers.firstOrNull { it.id == id }
+    /** [id] is a built-in speech provider or the id of an OpenAI-compatible provider profile. */
+    fun find(id: String, config: SceneVoiceConfig? = null): SpeechProviderRegistration? {
+        if (id.isBlank()) return null
+        return providers.firstOrNull { it.id == id }
+            ?: ModelProviderConfigStore.getProfile(id)?.takeIf { it.id == id }
+                ?.let { forProfile(it, config ?: SceneVoiceConfigStore.getConfig()) }
+    }
+
+    internal fun forProfile(profile: ModelProviderProfile, config: SceneVoiceConfig): SpeechProviderRegistration? {
+        val compatible = profile.protocolType.trim().ifEmpty { "openai_compatible" } == "openai_compatible"
+        if (!compatible || OmniOfficialProvider.isOfficialProfile(profile.id)) return null
+        val provider = OpenAiSpeechProvider(
+            profile,
+            OpenAiSpeechOptions(
+                recognitionModel = config.speechRecognitionModelId,
+                language = config.speechRecognitionLanguage,
+                synthesisModel = config.speechSynthesisModelId,
+                speed = config.speechSynthesisSpeed,
+                instructions = config.speechSynthesisInstructions,
+            ),
+        )
+        return SpeechProviderRegistration(profile.id, profile.name, profile::isConfigured, provider, provider)
+    }
 
     fun describe(): List<Map<String, Any>> = providers.map { provider ->
         mapOf(

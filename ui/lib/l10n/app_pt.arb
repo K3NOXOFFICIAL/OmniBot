@@ -879,5 +879,91 @@
   "vscreenUnblockDesc": "Os agentes poderão abrir este app e ver o conteúdo.",
   "vscreenUnblock": "Desbloquear",
   "vscreenKeyDelete": "Apagar",
-  "vscreenKeyEnter": "Enter"
+  "vscreenKeyEnter": "Enter",
+  "speechTitle": "Fala",
+  "speechSubtitle": "Ditado e leitura de respostas em voz alta",
+  "speechDictation": "Ditado",
+  "speechDictationHint": "Toque para ditar ou segure para falar",
+  "speechDictationPrivacy": "Sua gravação é enviada para {name} quando você termina o ditado.",
+  "@speechDictationPrivacy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "speechProvider": "Provedor",
+  "speechModel": "Modelo",
+  "speechLanguage": "Idioma",
+  "speechLanguageAuto": "Automático",
+  "speechLanguageChinese": "Chinês",
+  "speechLanguageJapanese": "Japonês",
+  "speechReadAloud": "Leitura em voz alta",
+  "speechSceneModel": "Modelo de cena",
+  "speechCustomCurl": "cURL personalizado",
+  "speechVoice": "Voz",
+  "speechVoiceOther": "Nome de outra voz",
+  "speechSpeed": "Velocidade",
+  "speechSpeedReset": "Redefinir velocidade",
+  "speechStyle": "Estilo de fala",
+  "speechStyleHint": "Por exemplo: calmo e amigável",
+  "speechSaveText": "Salvar",
+  "speechAutoPlay": "Ler respostas em voz alta automaticamente",
+  "speechAutoPlayUnavailable": "Configure a leitura em voz alta primeiro",
+  "speechReadAloudPrivacy": "O texto é enviado para {name} quando você reproduz uma resposta ou ativa a leitura automática.",
+  "@speechReadAloudPrivacy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "speechPlaybackReady": "Você pode reproduzir as respostas ou ouvi-las automaticamente.",
+  "speechPlaybackUnbound": "Escolha um provedor aqui ou um modelo de cena para reproduzir respostas.",
+  "speechSceneLink": "Escolher o modelo de cena",
+  "speechApiKey": "Configurar a chave de API de um provedor",
+  "speechApiKeyDesc": "A fala usa as chaves dos seus provedores de modelos",
+  "speechProviderDeleted": "O provedor salvo não existe mais. Escolha outro.",
+  "speechProviderNotReady": "{name} precisa de uma chave de API.",
+  "@speechProviderNotReady": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "speechNotSet": "Não definido",
+  "speechSaved": "Configurações de fala salvas",
+  "speechSaveFailed": "Não foi possível salvar as configurações de fala: {error}",
+  "@speechSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "speechLoadFailed": "Não foi possível carregar as configurações de fala.",
+  "speechRetry": "Tentar novamente",
+  "speechModelSearch": "Pesquise ou digite o ID de um modelo",
+  "speechModelUseId": "Usar \"{id}\"",
+  "@speechModelUseId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "speechModelFetch": "Buscar modelos",
+  "speechModelNone": "Nenhum modelo salvo para este provedor",
+  "speechModelNoMatch": "Nenhum modelo encontrado",
+  "speechModelLikely": "Modelo de fala",
+  "speechTestReadAloud": "Testar leitura em voz alta",
+  "speechTestDictation": "Testar ditado",
+  "speechTestStop": "Parar",
+  "speechTestSample": "É assim que as suas respostas vão soar.",
+  "speechTestListening": "Ouvindo… {seconds} s",
+  "speechTestTranscribing": "Transcrevendo…",
+  "speechTestNothingHeard": "Nada foi ouvido",
+  "speechTestPermission": "Permita o microfone para testar o ditado.",
+  "speechTestFailed": "O teste falhou. Tente novamente."
 }

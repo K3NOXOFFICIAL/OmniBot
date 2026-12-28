@@ -879,5 +879,98 @@
   "vscreenUnblockDesc": "Agents can then open this app and see its content.",
   "vscreenUnblock": "Unblock",
   "vscreenKeyDelete": "Delete",
-  "vscreenKeyEnter": "Enter"
+  "vscreenKeyEnter": "Enter",
+  "speechTitle": "Speech",
+  "speechSubtitle": "Dictation and reading replies aloud",
+  "speechDictation": "Dictation",
+  "speechDictationHint": "Tap to dictate or hold to talk",
+  "speechDictationPrivacy": "Your recording is sent to {name} when you finish dictating.",
+  "@speechDictationPrivacy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "speechProvider": "Provider",
+  "speechModel": "Model",
+  "speechLanguage": "Language",
+  "speechLanguageAuto": "Automatic",
+  "speechLanguageChinese": "Chinese",
+  "speechLanguageJapanese": "Japanese",
+  "speechReadAloud": "Read aloud",
+  "speechSceneModel": "Scene model",
+  "speechCustomCurl": "Custom cURL",
+  "speechVoice": "Voice",
+  "speechVoiceOther": "Other voice name",
+  "speechSpeed": "Speed",
+  "speechSpeedReset": "Reset speed",
+  "speechStyle": "Speaking style",
+  "speechStyleHint": "For example: calm and friendly",
+  "speechSaveText": "Save",
+  "speechAutoPlay": "Read replies aloud automatically",
+  "speechAutoPlayUnavailable": "Set up read aloud first",
+  "speechReadAloudPrivacy": "Text is sent to {name} when you play a reply or turn on automatic reading.",
+  "@speechReadAloudPrivacy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "speechPlaybackReady": "You can play replies or have them read automatically.",
+  "speechPlaybackUnbound": "Choose a provider here or a scene model to play replies.",
+  "speechSceneLink": "Choose the scene model",
+  "speechApiKey": "Set up a model provider API key",
+  "speechApiKeyDesc": "Speech uses the keys of your model providers",
+  "speechProviderDeleted": "The saved provider no longer exists. Choose another one.",
+  "speechProviderNotReady": "{name} needs an API key.",
+  "@speechProviderNotReady": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "speechNotSet": "Not set",
+  "speechSaved": "Speech settings saved",
+  "speechSaveFailed": "Speech settings could not be saved: {error}",
+  "@speechSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "speechLoadFailed": "Speech settings could not be loaded.",
+  "speechRetry": "Try again",
+  "speechModelSearch": "Search or enter a model ID",
+  "speechModelUseId": "Use \"{id}\"",
+  "@speechModelUseId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "speechModelFetch": "Fetch models",
+  "speechModelNone": "No models saved for this provider",
+  "speechModelNoMatch": "No models found",
+  "speechModelLikely": "Speech model",
+  "speechTestReadAloud": "Test read aloud",
+  "speechTestDictation": "Test dictation",
+  "speechTestStop": "Stop",
+  "speechTestSample": "This is how your replies will sound.",
+  "speechTestListening": "Listening… {seconds} s",
+  "@speechTestListening": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "speechTestTranscribing": "Transcribing…",
+  "speechTestNothingHeard": "Nothing heard",
+  "speechTestPermission": "Allow the microphone to test dictation.",
+  "speechTestFailed": "The test failed. Try again."
 }

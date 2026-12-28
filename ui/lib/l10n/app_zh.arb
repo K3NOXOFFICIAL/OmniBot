@@ -914,5 +914,98 @@
   "vscreenUnblockDesc": "之后 Agent 可以打开此应用并查看其内容。",
   "vscreenUnblock": "取消屏蔽",
   "vscreenKeyDelete": "删除",
-  "vscreenKeyEnter": "回车"
+  "vscreenKeyEnter": "回车",
+  "speechTitle": "语音",
+  "speechSubtitle": "听写与朗读回复",
+  "speechDictation": "语音输入",
+  "speechDictationHint": "点击听写或长按说话",
+  "speechDictationPrivacy": "结束听写后，录音会发送给 {name} 转写。",
+  "@speechDictationPrivacy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "speechProvider": "服务商",
+  "speechModel": "模型",
+  "speechLanguage": "语言",
+  "speechLanguageAuto": "自动",
+  "speechLanguageChinese": "中文",
+  "speechLanguageJapanese": "日语",
+  "speechReadAloud": "朗读",
+  "speechSceneModel": "场景模型",
+  "speechCustomCurl": "自定义 cURL",
+  "speechVoice": "音色",
+  "speechVoiceOther": "其他音色名称",
+  "speechSpeed": "语速",
+  "speechSpeedReset": "重置语速",
+  "speechStyle": "说话风格",
+  "speechStyleHint": "例如：平静、亲切",
+  "speechSaveText": "保存",
+  "speechAutoPlay": "自动朗读回复",
+  "speechAutoPlayUnavailable": "需先配置可用的语音合成服务",
+  "speechReadAloudPrivacy": "播放回复或开启自动朗读时，回复文本会发送给 {name}。",
+  "@speechReadAloudPrivacy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "speechPlaybackReady": "助手回复支持手动播放和自动朗读。",
+  "speechPlaybackUnbound": "选择服务商或绑定场景模型后即可播放。",
+  "speechSceneLink": "选择场景模型",
+  "speechApiKey": "配置模型提供商 API Key",
+  "speechApiKeyDesc": "语音能力复用已配置的模型提供商 API Key",
+  "speechProviderDeleted": "已保存的服务商已不存在，请重新选择。",
+  "speechProviderNotReady": "{name} 需要 API Key。",
+  "@speechProviderNotReady": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "speechNotSet": "未设置",
+  "speechSaved": "语音设置已保存",
+  "speechSaveFailed": "语音设置保存失败：{error}",
+  "@speechSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "speechLoadFailed": "语音设置加载失败。",
+  "speechRetry": "重试",
+  "speechModelSearch": "搜索或输入模型 ID",
+  "speechModelUseId": "使用“{id}”",
+  "@speechModelUseId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "speechModelFetch": "获取模型",
+  "speechModelNone": "此服务商没有已保存的模型",
+  "speechModelNoMatch": "未找到模型",
+  "speechModelLikely": "语音模型",
+  "speechTestReadAloud": "测试朗读",
+  "speechTestDictation": "测试听写",
+  "speechTestStop": "停止",
+  "speechTestSample": "这就是朗读回复时的声音。",
+  "speechTestListening": "正在聆听… {seconds} 秒",
+  "@speechTestListening": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "speechTestTranscribing": "正在转写…",
+  "speechTestNothingHeard": "没有听到声音",
+  "speechTestPermission": "请允许使用麦克风以测试听写。",
+  "speechTestFailed": "测试失败，请重试。"
 }

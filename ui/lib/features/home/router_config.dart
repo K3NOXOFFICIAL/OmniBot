@@ -42,6 +42,7 @@ import 'package:ui/models/omni_plugin_item.dart';
 
 import 'pages/termux_setting/termux_setting_page.dart';
 import 'pages/scene_model_setting/scene_model_setting_page.dart';
+import 'pages/speech_setting/speech_setting_page.dart';
 import 'pages/model_provider_setting/model_provider_setting_page.dart';
 
 import 'package:ui/features/welcome/pages/onboarding/onboarding_choice_page.dart';
@@ -339,6 +340,11 @@ List<GoRoute> homeRoutes = [
     path: '/home/scene_model_setting',
     name: 'home/scene_model_setting',
     builder: (context, state) => const SceneModelSettingPage(),
+  ),
+  GoRoute(
+    path: '/home/speech_setting',
+    name: 'home/speech_setting',
+    builder: (context, state) => const SpeechSettingPage(),
   ),
 
   GoRoute(

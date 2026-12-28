@@ -502,6 +502,40 @@ void main() {
     },
   );
 
+  testWidgets('the speech row opens the speech settings', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 3000);
+    addTearDown(tester.view.reset);
+    const path = '/home/speech_setting';
+    final router = GoRouter(
+      navigatorKey: GoRouterManager.rootNavigatorKey,
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const SettingsPage(embedded: true),
+        ),
+        GoRoute(
+          path: path,
+          builder: (_, _) => const Scaffold(body: Text('Speech page')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(
+        routerConfig: router,
+        theme: AppTheme.lightTheme,
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-open-$path')));
+    await tester.pumpAndSettle();
+    expect(find.text('Speech page'), findsOneWidget);
+  });
+
   testWidgets('real router opens a settings row with the container route', (
     tester,
   ) async {
