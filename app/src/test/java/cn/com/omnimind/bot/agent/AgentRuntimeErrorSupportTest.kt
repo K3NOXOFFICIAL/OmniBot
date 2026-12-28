@@ -8,6 +8,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AgentRuntimeErrorSupportTest {
+    private val originalLocale = java.util.Locale.getDefault()
+
+    @org.junit.Before
+    fun useChineseTexts() = java.util.Locale.setDefault(java.util.Locale.SIMPLIFIED_CHINESE)
+
+    @org.junit.After
+    fun restoreLocale() = java.util.Locale.setDefault(originalLocale)
+
     @Test
     fun `identity admission errors retain their actionable kind across ACP`() {
         val missing = runCatching {
@@ -314,5 +322,54 @@ class AgentRuntimeErrorSupportTest {
         assertTrue(diagnostic.length > 300)
         assertTrue(!diagnostic.contains("abc.def"))
         assertTrue(!diagnostic.contains("secret-value"))
+    }
+
+    @Test
+    fun `agent start failures reach the log with their cause and without credentials`() {
+        val secret = "abcdef01".repeat(4)
+        val message = AgentRuntimeErrorSupport.agentStartFailureMessage(
+            "example",
+            "exited with code 1. EXAMPLE_API_KEY=$secret Authorization: Bearer $secret " +
+                "https://user:$secret@host.test sk-short12 $secret\nModuleNotFoundError: yaml",
+        )
+        val details = AgentRuntimeErrorSupport.boundaryFailureDetails(
+            "session/new", IllegalStateException(message, IllegalStateException("raw $secret")),
+        )
+        val logged = details.getValue("message").toString()
+
+        assertTrue(logged, logged.startsWith("Failed to initialize ACP agent example: exited with code 1."))
+        assertTrue(logged, logged.endsWith("ModuleNotFoundError: yaml"))
+        assertTrue(logged, secret !in details.toString() && "short12" !in logged && '\n' !in logged)
+        assertTrue("message" !in AgentRuntimeErrorSupport.boundaryFailureDetails(
+            "session/prompt", IllegalStateException("arbitrary payload"),
+        ))
+    }
+
+    @Test
+    fun `a secret in the cause of an agent start failure never leaves the host`() {
+        val secret = "plainpass"
+        val error = IllegalStateException("outer", IllegalStateException(
+            AgentRuntimeErrorSupport.agentStartFailureMessage(
+                "example", "exited; rejected $secret " + "x".repeat(595), listOf(secret),
+            ),
+            IllegalStateException("rejected $secret"),
+        ))
+        val diagnostic = AgentRuntimeErrorSupport.safeDiagnosticMessage(error)
+
+        assertTrue(diagnostic, diagnostic.startsWith("Failed to initialize ACP agent example: "))
+        // Cut before redaction, the end of the secret would survive.
+        assertTrue(diagnostic, "pass" !in diagnostic && secret !in
+            AgentRuntimeErrorSupport.boundaryFailureDetails("session/new", error).toString())
+    }
+
+    @Test
+    fun `redaction covers header schemes and opaque tokens but keeps paths readable`() {
+        val jwt = "eyJhbGciOi1.eyJzdWIiOi2.c2lnbmF0dXJl3"
+        val base64 = "ab1/cd+ef2/gh3ijklmnopqrstuv=="
+        val path = "/root/.npm-global/lib/python3.12/site-packages/yaml/__init__.py"
+        for (text in listOf(
+            "Authorization: Basic dXNlcjpw", "\"authorization\": \"Token dXNlcjpw\"", "authorization=dXNlcjpw",
+        )) assertTrue(text, "dXNlcjpw" !in AgentRuntimeErrorSupport.redactSecrets(text))
+        assertEquals("a *** b *** $path", AgentRuntimeErrorSupport.redactSecrets("a $jwt b $base64 $path"))
     }
 }

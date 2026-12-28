@@ -1,10 +1,21 @@
 package cn.com.omnimind.assists.task.recording
 
+import java.util.Locale
+import org.junit.After
+import org.junit.Before
 import cn.com.omnimind.baselib.runlog.actionOf
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ManualRecordingJournalTest {
+    private val originalLocale = Locale.getDefault()
+
+    @Before
+    fun useChinese() = Locale.setDefault(Locale.SIMPLIFIED_CHINESE)
+
+    @After
+    fun restoreLocale() = Locale.setDefault(originalLocale)
+
     @Test
     fun appendKeepsStableOneBasedOrder() {
         val journal = ManualRecordingJournal()
@@ -35,4 +46,16 @@ class ManualRecordingJournalTest {
         finishedAtMs = 2L,
         summary = summary,
     )
+
+    @Test
+    fun `summary is English in English mode`() {
+        Locale.setDefault(Locale.US)
+        val journal = ManualRecordingJournal()
+        journal.append(action("click", "Tap search"))
+        journal.append(action("swipe", "Swipe up"))
+        assertEquals(
+            "The user completed 2 manual steps while in control: Tap search; Swipe up. Continue the original task from the current screen.",
+            journal.summary(),
+        )
+    }
 }

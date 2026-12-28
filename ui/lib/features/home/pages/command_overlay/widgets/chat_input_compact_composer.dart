@@ -180,6 +180,13 @@ extension _ChatInputCompactComposer on _ChatInputAreaComposerMixin {
   Widget _buildActivePromptActions() {
     final hasText = widget.controller.text.trim().isNotEmpty;
     final enabled = !widget.isSubmittingActiveInput;
+    final busySend = widget.busySend;
+    if (busySend != null) {
+      return Align(
+        alignment: Alignment.centerRight,
+        child: _buildBusySendSelector(busySend),
+      );
+    }
     return Align(
       alignment: Alignment.centerRight,
       child: Wrap(

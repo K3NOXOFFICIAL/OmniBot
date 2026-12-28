@@ -1,5 +1,6 @@
 package cn.com.omnimind.assists.controller.http
 
+import java.util.Locale
 import cn.com.omnimind.baselib.llm.*
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
@@ -121,5 +122,23 @@ class GeminiInteractionsTest {
         assertEquals("string", projected["anyOf"]!!.jsonArray[0].jsonObject["properties"]!!.jsonObject["x"]!!.jsonObject["type"]!!.jsonPrimitive.content)
         assertFalse(projected["anyOf"]!!.jsonArray[1].jsonObject.containsKey("properties"))
         assertFalse(schema["anyOf"]!!.jsonArray[0].jsonObject.containsKey("properties"))
+    }
+
+    @Test
+    fun `earlier conversation wrapper follows the app language`() {
+        val original = Locale.getDefault()
+        fun hasChinese() = Regex("\\p{IsHan}").containsMatchIn(
+            GeminiInteractionsRequest.history(
+                listOf(ChatCompletionMessage(role = "assistant", content = JsonPrimitive("hi"))), "provider",
+            ).toString(),
+        )
+        try {
+            Locale.setDefault(Locale.US)
+            assertEquals(false, hasChinese())
+            Locale.setDefault(Locale.SIMPLIFIED_CHINESE)
+            assertEquals(true, hasChinese())
+        } finally {
+            Locale.setDefault(original)
+        }
     }
 }

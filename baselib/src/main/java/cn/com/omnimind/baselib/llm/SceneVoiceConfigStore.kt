@@ -1,5 +1,6 @@
 package cn.com.omnimind.baselib.llm
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.util.OmniLog
 import cn.com.omnimind.baselib.util.AppSecretStore
 import cn.com.omnimind.baselib.util.CredentialEndpointSecurity
@@ -29,6 +30,18 @@ object SceneVoiceConfigStore {
     const val TTS_MODE_PROVIDER = "provider"
     const val TTS_MODE_CUSTOM_CURL = "custom_curl"
     const val TEXT_PLACEHOLDER = "{{text}}"
+
+    /** Presets are stored as their Chinese ids; the speech model gets them in the app language. */
+    fun stylePresetPromptText(preset: String): String = if (!AppLocaleManager.isEnglish()) preset else when (preset) {
+        STYLE_DEFAULT -> "default"
+        STYLE_NATURAL_DIALOG -> "natural conversation"
+        STYLE_GENTLE_COMPANION -> "gentle companion"
+        STYLE_PROFESSIONAL_BROADCAST -> "professional broadcast"
+        STYLE_LIVELY -> "lively and energetic"
+        STYLE_BEDTIME -> "soft bedtime voice"
+        STYLE_SING -> "singing"
+        else -> preset
+    }
 
     private val gson = Gson()
     private val defaultConfig = SceneVoiceConfig()

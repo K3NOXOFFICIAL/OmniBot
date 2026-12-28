@@ -15,6 +15,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import cn.com.omnimind.baselib.http.OkHttpManager
+import cn.com.omnimind.baselib.i18n.LocalizedText
 import cn.com.omnimind.baselib.util.OmniLog
 import cn.com.omnimind.bot.R
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +35,6 @@ object ExternalApkInstaller {
     private const val FILE_PROVIDER_AUTHORITY_SUFFIX = ".fileprovider"
     private const val DOWNLOAD_DIR_NAME = "external_apk"
     private const val DOWNLOAD_NOTIFICATION_CHANNEL_ID = "app_update_download"
-    private const val DOWNLOAD_NOTIFICATION_CHANNEL_NAME = "应用更新下载"
     private const val DOWNLOAD_NOTIFICATION_ID = 1102
 
     const val STATUS_INSTALLER_LAUNCHED = "installer_launched"
@@ -85,7 +85,10 @@ object ExternalApkInstaller {
             return ExternalApkInstallResult(
                 success = false,
                 status = STATUS_INSTALL_PERMISSION_REQUIRED,
-                message = "请先允许本应用安装未知应用，然后再次点击安装 $displayName。"
+                message = LocalizedText(
+                    "请先允许本应用安装未知应用，然后再次点击安装 $displayName。",
+                    "Allow this app to install unknown apps, then tap Install for $displayName again.",
+                ).resolve(appContext)
             )
         }
 
@@ -97,11 +100,19 @@ object ExternalApkInstaller {
             apkFileName = apkFileName,
             notifier = notifier
         ) ?: run {
-            notifier.showFailed("$displayName 安装包下载失败，请稍后重试。")
+            notifier.showFailed(
+                LocalizedText(
+                    "$displayName 安装包下载失败，请稍后重试。",
+                    "Failed to download the $displayName installer. Try again later.",
+                ).resolve(appContext)
+            )
             return ExternalApkInstallResult(
                 success = false,
                 status = STATUS_DOWNLOAD_FAILED,
-                message = "$displayName 安装包下载失败，请稍后重试。"
+                message = LocalizedText(
+                    "$displayName 安装包下载失败，请稍后重试。",
+                    "Failed to download the $displayName installer. Try again later.",
+                ).resolve(appContext)
             )
         }
 
@@ -114,18 +125,27 @@ object ExternalApkInstaller {
             ExternalApkInstallResult(
                 success = true,
                 status = STATUS_INSTALLER_LAUNCHED,
-                message = "$displayName 安装包已下载完成，已打开系统安装界面。",
+                message = LocalizedText(
+                    "$displayName 安装包已下载完成，已打开系统安装界面。",
+                    "The $displayName installer is downloaded. The system install screen is open.",
+                ).resolve(appContext),
                 filePath = apkFile.absolutePath
             )
         } else {
             notifier.showFailed(
-                "$displayName 安装包已下载完成，但无法打开系统安装界面。",
+                LocalizedText(
+                    "$displayName 安装包已下载完成，但无法打开系统安装界面。",
+                    "The $displayName installer is downloaded, but the system install screen could not be opened.",
+                ).resolve(appContext),
                 apkFile = apkFile
             )
             ExternalApkInstallResult(
                 success = false,
                 status = STATUS_INSTALL_FAILED,
-                message = "$displayName 安装包已下载完成，但无法打开系统安装界面。",
+                message = LocalizedText(
+                    "$displayName 安装包已下载完成，但无法打开系统安装界面。",
+                    "The $displayName installer is downloaded, but the system install screen could not be opened.",
+                ).resolve(appContext),
                 filePath = apkFile.absolutePath
             )
         }
@@ -274,7 +294,7 @@ object ExternalApkInstaller {
             hasShownIndeterminateProgress = true
             notify(
                 baseBuilder()
-                    .setContentText("正在下载最新版本")
+                    .setContentText(LocalizedText("正在下载最新版本", "Downloading the latest version").resolve(context))
                     .setProgress(0, 0, true)
                     .setOngoing(true)
             )
@@ -288,7 +308,7 @@ object ExternalApkInstaller {
                 hasShownIndeterminateProgress = true
                 notify(
                     baseBuilder()
-                        .setContentText("正在下载最新版本")
+                        .setContentText(LocalizedText("正在下载最新版本", "Downloading the latest version").resolve(context))
                         .setProgress(0, 0, true)
                         .setOngoing(true)
                 )
@@ -305,7 +325,7 @@ object ExternalApkInstaller {
             lastProgress = progress
             notify(
                 baseBuilder()
-                    .setContentText("已下载 $progress%")
+                    .setContentText(LocalizedText("已下载 $progress%", "Downloaded $progress%").resolve(context))
                     .setProgress(100, progress, false)
                     .setOngoing(progress < 100)
             )
@@ -316,7 +336,7 @@ object ExternalApkInstaller {
             lastProgress = 100
             notify(
                 baseBuilder()
-                    .setContentText("已下载 100%")
+                    .setContentText(LocalizedText("已下载 100%", "Downloaded 100%").resolve(context))
                     .setProgress(100, 100, false)
                     .setOngoing(false)
             )
@@ -325,13 +345,17 @@ object ExternalApkInstaller {
         fun showCompleted(apkFile: File) {
             val pendingIntent = buildInstallPendingIntent(context, apkFile)
             val builder = baseBuilder()
-                .setContentText("下载完成，点击继续安装")
+                .setContentText(LocalizedText("下载完成，点击继续安装", "Download complete. Tap to continue installing.").resolve(context))
                 .setProgress(0, 0, false)
                 .setOngoing(false)
                 .setAutoCancel(true)
             if (pendingIntent != null) {
                 builder.setContentIntent(pendingIntent)
-                builder.addAction(R.mipmap.ic_launcher, "立即安装", pendingIntent)
+                builder.addAction(
+                    R.mipmap.ic_launcher,
+                    LocalizedText("立即安装", "Install now").resolve(context),
+                    pendingIntent
+                )
             }
             notify(builder)
         }
@@ -345,7 +369,11 @@ object ExternalApkInstaller {
                 .setAutoCancel(true)
             if (pendingIntent != null) {
                 builder.setContentIntent(pendingIntent)
-                builder.addAction(R.mipmap.ic_launcher, "再次安装", pendingIntent)
+                builder.addAction(
+                    R.mipmap.ic_launcher,
+                    LocalizedText("再次安装", "Install again").resolve(context),
+                    pendingIntent
+                )
             }
             notify(builder)
         }
@@ -353,7 +381,7 @@ object ExternalApkInstaller {
         private fun baseBuilder(): NotificationCompat.Builder {
             return NotificationCompat.Builder(context, DOWNLOAD_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("$displayName 版本更新")
+                .setContentTitle(LocalizedText("$displayName 版本更新", "$displayName update").resolve(context))
                 .setOnlyAlertOnce(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
         }
@@ -390,10 +418,13 @@ object ExternalApkInstaller {
             val manager = context.getSystemService(NotificationManager::class.java)
             val channel = NotificationChannel(
                 DOWNLOAD_NOTIFICATION_CHANNEL_ID,
-                DOWNLOAD_NOTIFICATION_CHANNEL_NAME,
+                LocalizedText("应用更新下载", "App update downloads").resolve(context),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "显示应用更新下载进度"
+                description = LocalizedText(
+                    "显示应用更新下载进度",
+                    "Shows app update download progress",
+                ).resolve(context)
             }
             manager.createNotificationChannel(channel)
         }

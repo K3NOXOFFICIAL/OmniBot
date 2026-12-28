@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/features/home/pages/omnibot_workspace/omnibot_artifact_preview_page.dart';
 import 'package:ui/theme/app_theme.dart';
 import 'package:ui/theme/omni_theme_palette.dart';
@@ -31,6 +32,8 @@ class _SvgTestAssetBundle extends CachingAssetBundle {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // These expectations are the Chinese texts.
+  setUp(() => LegacyTextLocalizer.setResolvedLocale(const Locale('zh')));
 
   test('HTML artifacts use a full page while other files keep the sheet', () {
     expect(shouldOpenOmnibotArtifactInFullPage('html'), isTrue);

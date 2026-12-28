@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:ui/services/default_agent_settings.dart';
 import 'package:ui/l10n/l10n.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
@@ -233,10 +234,7 @@ class _ChatHistoryPageState extends State<ChatHistoryPage> {
   void _createConversation() {
     GoRouterManager.push(
       '/home/chat',
-      extra: ConversationThreadTarget.newConversation(
-        mode: ConversationMode.agent,
-        requestKey: DateTime.now().microsecondsSinceEpoch.toString(),
-      ),
+      extra: DefaultAgentSettings.newConversationTarget(),
     );
   }
 

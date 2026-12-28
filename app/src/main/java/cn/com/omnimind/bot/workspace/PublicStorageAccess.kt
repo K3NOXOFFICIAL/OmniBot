@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.workspace
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -7,7 +8,8 @@ import android.os.Environment
 import android.provider.Settings
 
 object PublicStorageAccess {
-    const val REQUIRED_PERMISSION_NAME = "公共文件访问"
+    val REQUIRED_PERMISSION_NAME: String
+        get() = t("公共文件访问", "Public Storage Access")
     const val PUBLIC_STORAGE_ROOT_PATH = "/storage"
     private const val SDCARD_ROOT_PATH = "/sdcard"
     private const val PUBLIC_URI_PREFIX = "omnibot://public"
@@ -117,3 +119,5 @@ object PublicStorageAccess {
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

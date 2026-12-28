@@ -1,3 +1,4 @@
+import 'package:ui/l10n/l10n.dart';
 import 'package:ui/widgets/navigation/page_route.dart';
 import 'dart:async';
 
@@ -164,7 +165,7 @@ class CodexRemoteWorkspaceBrowserState
             : (listing.error ??
                   (_isEnglish
                       ? 'Failed to read remote workspace'
-                      : '读取远程工作区失败'));
+                      : context.trLegacy('读取远程工作区失败')));
       });
       _notifyCanGoUpChanged();
     } catch (error) {
@@ -541,7 +542,7 @@ class CodexRemoteWorkspaceBrowserState
                     ? Text(
                         _isEnglish
                             ? 'Loading remote workspace...'
-                            : '加载远程工作区中...',
+                            : context.trLegacy('加载远程工作区中...'),
                         style: TextStyle(
                           fontSize: 12,
                           color: palette.textSecondary,
@@ -778,7 +779,7 @@ class CodexRemoteWorkspaceBrowserState
           ? _buildStatusList(
               message: _isEnglish
                   ? 'Loading remote workspace...'
-                  : '加载远程工作区中...',
+                  : context.trLegacy('加载远程工作区中...'),
             )
           : !exists
           ? _buildStatusList(
@@ -790,7 +791,7 @@ class CodexRemoteWorkspaceBrowserState
           ? _buildStatusList(
               message: _isEnglish
                   ? 'Current remote directory is empty'
-                  : '当前远程目录为空',
+                  : context.trLegacy('当前远程目录为空'),
               icon: Icons.folder_open_outlined,
             )
           : ListView.builder(

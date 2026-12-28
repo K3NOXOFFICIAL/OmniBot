@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/models/chat_message_model.dart';
 import 'package:ui/services/agent_message_kinds.dart';
 import 'package:ui/features/task/run_log/omniflow_tool_client.dart';
@@ -31,8 +32,8 @@ ChatMessageModel buildManualRecordingResultCard({
     'uiStyle': kAgentToolUiStyle,
     'cardId': messageId,
     'toolName': 'vlm_task',
-    'toolTitle': '手动录制',
-    'displayName': '手动录制',
+    'toolTitle': LegacyTextLocalizer.localize('手动录制'),
+    'displayName': LegacyTextLocalizer.localize('手动录制'),
     'toolType': 'builtin',
     'status': succeeded ? 'success' : 'error',
     'summary': summary,

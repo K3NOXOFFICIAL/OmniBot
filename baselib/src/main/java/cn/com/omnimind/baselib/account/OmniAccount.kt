@@ -1,5 +1,6 @@
 package cn.com.omnimind.baselib.account
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 
 object OmniAccount {
@@ -126,7 +127,7 @@ internal fun resolveAccountAiRequestAccess(
     val signedIn = try {
         repository.isSignedIn()
     } catch (_: AccountCredentialStorageException) {
-        return unavailable("登录凭证暂时无法读取，请重启应用后重试")
+        return unavailable(t("登录凭证暂时无法读取，请重启应用后重试", "Cannot read the sign-in credentials right now. Restart the app and try again"))
     }
     if (!signedIn || !cloudServiceAccess.allowed) {
         // Token access enforces the request policy and may throw. A passive
@@ -136,7 +137,7 @@ internal fun resolveAccountAiRequestAccess(
     val accessToken = try {
         repository.accessTokenForPlatformGateway()
     } catch (_: AccountCredentialStorageException) {
-        return unavailable("登录凭证暂时无法读取，请重启应用后重试")
+        return unavailable(t("登录凭证暂时无法读取，请重启应用后重试", "Cannot read the sign-in credentials right now. Restart the app and try again"))
     } catch (error: CloudServiceUpgradeRequiredException) {
         return unavailable(error.message.orEmpty())
     } catch (error: CloudServicePolicyUnavailableException) {
@@ -147,3 +148,5 @@ internal fun resolveAccountAiRequestAccess(
     }
     return resolve(signedIn = true, accessToken = accessToken)
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

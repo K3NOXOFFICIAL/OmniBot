@@ -1,3 +1,4 @@
+import 'package:ui/l10n/legacy_text_localizer.dart';
 enum ChatStartupBehavior {
   resumeLast('resume_last'),
   newConversation('new_conversation');
@@ -17,7 +18,7 @@ enum ChatStartupBehavior {
   }
 
   String get legacyLabel => switch (this) {
-    ChatStartupBehavior.resumeLast => '恢复上次关闭对话',
-    ChatStartupBehavior.newConversation => '新对话',
+    ChatStartupBehavior.resumeLast => LegacyTextLocalizer.localize('恢复上次关闭对话'),
+    ChatStartupBehavior.newConversation => LegacyTextLocalizer.localize('新对话'),
   };
 }

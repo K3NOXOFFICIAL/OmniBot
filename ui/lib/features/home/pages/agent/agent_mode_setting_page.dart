@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:ui/l10n/l10n.dart';
 import 'package:ui/widgets/omni_adaptive_layout.dart';
 import 'package:ui/widgets/omni_glass.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:ui/core/router/go_router_manager.dart';
+import 'package:ui/features/home/pages/agent/agent_setup_actions.dart';
 import 'package:ui/services/agent_runtime_service.dart';
 import 'package:ui/services/agent_web_action_presenter.dart';
 import 'package:ui/services/agent_web_status_service.dart';
@@ -22,7 +24,7 @@ import 'package:ui/widgets/navigation/open_container.dart';
 import 'package:ui/widgets/settings_detail_sheet.dart';
 import 'package:ui/widgets/settings_ui.dart';
 
-enum _AgentMenuAction { primaryAction, uninstall }
+enum _AgentMenuAction { primaryAction, duplicate, rename, delete, uninstall }
 
 class AgentModeSettingPage extends StatefulWidget {
   const AgentModeSettingPage({
@@ -903,12 +905,12 @@ class _AgentModeSettingPageState extends State<AgentModeSettingPage>
 
   Widget _buildOptionalThirdPartySection(List<AcpAgentProfile> agents) {
     final palette = context.omniPalette;
-    final previewNames = agents.take(2).map((agent) => agent.name).join('、');
+    final previewNames = agents.take(2).map((agent) => agent.name).join(context.trLegacy('、'));
     final subtitle = _english
         ? '${agents.length} available to install on demand'
         : agents.length <= 2
-        ? '$previewNames 可按需安装'
-        : '$previewNames 等 ${agents.length} 个可按需安装';
+        ? context.trLegacy('$previewNames 可按需安装')
+        : context.trLegacy('$previewNames 等 ${agents.length} 个可按需安装');
     return OmniSettingsGroup(
       title: _text('扩展助手', 'Optional Agents'),
       translateTitle: false,
@@ -1068,6 +1070,55 @@ class _AgentModeSettingPageState extends State<AgentModeSettingPage>
             ],
           ),
         ),
+      if (agent.duplicable)
+        OmniPopupMenuItem<_AgentMenuAction>(
+          key: Key('agent-duplicate-${agent.id}'),
+          value: _AgentMenuAction.duplicate,
+          child: Row(
+            children: [
+              Icon(
+                LucideIcons.copy,
+                size: 16,
+                color: palette.textSecondary,
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(_text('创建副本', 'Duplicate'))),
+            ],
+          ),
+        ),
+      if (!agent.builtIn)
+        OmniPopupMenuItem<_AgentMenuAction>(
+          key: Key('agent-rename-${agent.id}'),
+          value: _AgentMenuAction.rename,
+          child: Row(
+            children: [
+              Icon(
+                LucideIcons.pencil,
+                size: 16,
+                color: palette.textSecondary,
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(_text('重命名', 'Rename'))),
+            ],
+          ),
+        ),
+      if (!agent.builtIn)
+        OmniPopupMenuItem<_AgentMenuAction>(
+          key: Key('agent-delete-${agent.id}'),
+          value: _AgentMenuAction.delete,
+          destructive: true,
+          child: Row(
+            children: [
+              Icon(
+                LucideIcons.trash2,
+                size: 16,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(_text('删除', 'Delete'))),
+            ],
+          ),
+        ),
       if (canUninstall)
         OmniPopupMenuItem<_AgentMenuAction>(
           key: Key('agent-uninstall-${agent.id}'),
@@ -1098,9 +1149,25 @@ class _AgentModeSettingPageState extends State<AgentModeSettingPage>
     switch (selected) {
       case _AgentMenuAction.primaryAction:
         onPrimary?.call();
+      case _AgentMenuAction.duplicate:
+        _showCatalog(
+          await duplicateAgentSetup(context, agent, english: _english),
+        );
+      case _AgentMenuAction.rename:
+        _showCatalog(await renameAgentSetup(context, agent, english: _english));
+      case _AgentMenuAction.delete:
+        _showCatalog(await deleteAgentSetup(context, agent, english: _english));
       case _AgentMenuAction.uninstall:
         await _uninstall(agent);
     }
+  }
+
+  void _showCatalog(AcpAgentCatalog? catalog) {
+    if (catalog == null || !mounted) return;
+    setState(() {
+      _catalog = catalog;
+      _error = null;
+    });
   }
 
   OmniStatusTag _agentStatusTag(AcpAgentProfile agent) {
@@ -1112,58 +1179,58 @@ class _AgentModeSettingPageState extends State<AgentModeSettingPage>
       final queued = AgentRuntimeService.queuedAgentIds.contains(agent.id);
       if (operation == AgentPackageOperation.uninstall) {
         return queued
-            ? tag(OmniStatusTone.info, '等待卸载', 'Queued for uninstall')
-            : tag(OmniStatusTone.info, '卸载中', 'Uninstalling');
+            ? tag(OmniStatusTone.info, context.trLegacy('等待卸载'), 'Queued for uninstall')
+            : tag(OmniStatusTone.info, context.trLegacy('卸载中'), 'Uninstalling');
       }
       if (_hasUpdate(agent)) {
         return queued
-            ? tag(OmniStatusTone.info, '等待升级', 'Update queued')
-            : tag(OmniStatusTone.info, '升级中', 'Updating');
+            ? tag(OmniStatusTone.info, context.trLegacy('等待升级'), 'Update queued')
+            : tag(OmniStatusTone.info, context.trLegacy('升级中'), 'Updating');
       }
       return queued
-          ? tag(OmniStatusTone.info, '等待安装', 'Install queued')
-          : tag(OmniStatusTone.info, '安装中', 'Installing');
+          ? tag(OmniStatusTone.info, context.trLegacy('等待安装'), 'Install queued')
+          : tag(OmniStatusTone.info, context.trLegacy('安装中'), 'Installing');
     }
     if (!agent.enabled) {
-      return tag(OmniStatusTone.neutral, '已停用', 'Disabled');
+      return tag(OmniStatusTone.neutral, context.trLegacy('已停用'), 'Disabled');
     }
     if (_checkingAgentIds.contains(agent.id)) {
-      return tag(OmniStatusTone.info, '检测中', 'Checking');
+      return tag(OmniStatusTone.info, context.trLegacy('检测中'), 'Checking');
     }
     if (agent.status == 'online') {
-      return tag(OmniStatusTone.success, '可用', 'Available');
+      return tag(OmniStatusTone.success, context.trLegacy('可用'), 'Available');
     }
     final installed = _installationStatus(agent);
     if (installed == false) {
       return agent.managedAdapter
           ? tag(OmniStatusTone.neutral, '未安装', 'Not installed')
-          : tag(OmniStatusTone.warning, '未找到启动命令', 'Command not found');
+          : tag(OmniStatusTone.warning, context.trLegacy('未找到启动命令'), 'Command not found');
     }
     if (agent.status == 'offline') {
-      return tag(OmniStatusTone.error, '启动失败', 'Could not start');
+      return tag(OmniStatusTone.error, context.trLegacy('启动失败'), 'Could not start');
     }
     if (agent.lastCheckError != null) {
-      return tag(OmniStatusTone.warning, '检测失败', 'Check failed');
+      return tag(OmniStatusTone.warning, context.trLegacy('检测失败'), 'Check failed');
     }
     if (agent.status != 'unchecked') {
-      return tag(OmniStatusTone.neutral, '状态未知', 'Unknown status');
+      return tag(OmniStatusTone.neutral, context.trLegacy('状态未知'), 'Unknown status');
     }
     if (agent.id == 'na-cloud') {
-      return tag(OmniStatusTone.warning, '连接待检测', 'Connection not checked');
+      return tag(OmniStatusTone.warning, context.trLegacy('连接待检测'), 'Connection not checked');
     }
     if (agent.id == 'xiaowan-acp') {
-      return tag(OmniStatusTone.warning, '内置 · 待检测', 'Built-in · Untested');
+      return tag(OmniStatusTone.warning, context.trLegacy('内置 · 待检测'), 'Built-in · Untested');
     }
     if (installed == true) {
-      return tag(OmniStatusTone.warning, '已安装 · 待验证', 'Installed · Untested');
+      return tag(OmniStatusTone.warning, context.trLegacy('已安装 · 待验证'), 'Installed · Untested');
     }
     if (agent.lastCheckAt != null ||
         agent.packageVersion?.error == 'local_probe_failed') {
-      return tag(OmniStatusTone.warning, '检测无结果', 'Check inconclusive');
+      return tag(OmniStatusTone.warning, context.trLegacy('检测无结果'), 'Check inconclusive');
     }
     return agent.managedAdapter
-        ? tag(OmniStatusTone.warning, '安装状态待检测', 'Install not checked')
-        : tag(OmniStatusTone.warning, '启动命令待检测', 'Command not checked');
+        ? tag(OmniStatusTone.warning, context.trLegacy('安装状态待检测'), 'Install not checked')
+        : tag(OmniStatusTone.warning, context.trLegacy('启动命令待检测'), 'Command not checked');
   }
 
   Widget _buildAgentTile(
@@ -1219,7 +1286,11 @@ class _AgentModeSettingPageState extends State<AgentModeSettingPage>
         ? testLabel
         : null;
     final showOverflowMenu =
-        !busy && (menuPrimaryLabel != null || canUninstall);
+        !busy &&
+        (menuPrimaryLabel != null ||
+            canUninstall ||
+            agent.duplicable ||
+            !agent.builtIn);
     final showChevron =
         !isUninstalled &&
         (agent.id == 'na-cloud' || agent.configurationAvailable);
@@ -1516,10 +1587,10 @@ class _AgentModeSettingPageState extends State<AgentModeSettingPage>
           : 'Plugins: install through the assistant';
     }
     return authoring && install
-        ? '插件：可通过助手创建和安装'
+        ? context.trLegacy('插件：可通过助手创建和安装')
         : authoring
-        ? '插件：可通过助手创建'
-        : '插件：可通过助手安装';
+        ? context.trLegacy('插件：可通过助手创建')
+        : context.trLegacy('插件：可通过助手安装');
   }
 }
 

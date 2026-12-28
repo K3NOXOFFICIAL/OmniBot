@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/features/home/pages/omnibot_workspace/omnibot_artifact_preview_page.dart';
 import 'package:ui/services/omnibot_resource_service.dart';
 import 'package:ui/theme/theme_context.dart';
@@ -70,12 +71,12 @@ class ArtifactCard extends StatelessWidget {
                 TextButton(
                   onPressed: () =>
                       OmnibotResourceService.downloadWebResource(webReference),
-                  child: const Text('下载'),
+                  child: Text(LegacyTextLocalizer.localize('下载')),
                 ),
               if (!kIsWeb)
                 TextButton(
                   onPressed: () => _openPreview(context),
-                  child: const Text('预览'),
+                  child: Text(LegacyTextLocalizer.localize('预览')),
                 ),
               if (!kIsWeb && path.isNotEmpty)
                 TextButton(
@@ -90,7 +91,7 @@ class ArtifactCard extends StatelessWidget {
                       mimeType: mimeType,
                     );
                   },
-                  child: const Text('保存'),
+                  child: Text(LegacyTextLocalizer.localize('保存')),
                 ),
             ],
           ),

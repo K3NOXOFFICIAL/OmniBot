@@ -11,6 +11,10 @@ class ChatInputAttachment {
   final String? promptPath;
   final bool sendToModel;
 
+  /// Set only for a folder.
+  final int? fileCount;
+  final List<String> files;
+
   const ChatInputAttachment({
     required this.id,
     required this.name,
@@ -21,6 +25,8 @@ class ChatInputAttachment {
     this.previewBytes,
     this.promptPath,
     this.sendToModel = true,
+    this.fileCount,
+    this.files = const [],
   });
 
   Map<String, dynamic> toMap() {
@@ -34,6 +40,7 @@ class ChatInputAttachment {
       if ((promptPath ?? '').trim().isNotEmpty)
         'promptPath': promptPath!.trim(),
       if (!sendToModel) 'sendToModel': false,
+      if (fileCount != null) ...{'fileCount': fileCount, 'files': files},
     };
   }
 }
@@ -127,7 +134,10 @@ extension _ChatInputAttachmentSupport on _ChatInputAreaStateBase {
   }
 
   Widget _buildFileAttachmentTile(ChatInputAttachment item) {
-    final sizeText = _formatAttachmentSize(item.size);
+    final fileCount = item.fileCount;
+    final sizeText = fileCount == null
+        ? _formatAttachmentSize(item.size)
+        : context.l10n.chatFolderFileCount(fileCount);
     final palette = context.omniPalette;
     final tileColor = palette.surfaceSecondary;
     final tileBorderColor = palette.borderSubtle;
@@ -147,7 +157,9 @@ extension _ChatInputAttachmentSupport on _ChatInputAreaStateBase {
           child: Row(
             children: [
               Icon(
-                Icons.insert_drive_file_outlined,
+                item.fileCount == null
+                    ? Icons.insert_drive_file_outlined
+                    : Icons.folder_outlined,
                 size: 18,
                 color: iconColor,
               ),

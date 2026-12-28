@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:ui/features/home/pages/chat/chat_page_models.dart';
+import 'package:ui/features/home/pages/chat/services/agent_command_memory.dart';
 import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/models/chat_message_model.dart';
 import 'package:ui/models/conversation_model.dart';
@@ -16,6 +18,7 @@ import 'package:ui/services/conversation_service.dart';
 import 'package:ui/services/voice_playback_coordinator.dart';
 import 'package:ui/services/na_history_sync_service.dart';
 import 'package:ui/services/agent_stream_meta.dart';
+import 'package:ui/services/conversation_model_override_service.dart';
 import 'package:ui/services/storage_service.dart';
 
 part 'chat_runtime_internal_support.dart';
@@ -28,6 +31,7 @@ part 'chat_runtime_streaming_support.dart';
 part 'chat_runtime_thinking_support.dart';
 part 'chat_runtime_agent_event_support.dart';
 part 'chat_runtime_prompt_input_support.dart';
+part 'chat_runtime_pending_config_support.dart';
 
 const String kChatRuntimeModeNormal = 'normal';
 const String kChatRuntimeModeOpenClaw = 'openclaw';
@@ -628,6 +632,7 @@ class ChatConversationRuntimeCoordinator extends ChangeNotifier {
       notifyListeners();
     }
     _taskBindings.remove(taskId);
+    if (runtime != null) applyPendingSessionConfig(runtime);
   }
 
   bool _acpTurnBelongsToTask(
@@ -828,6 +833,7 @@ class ChatConversationRuntimeCoordinator extends ChangeNotifier {
     );
     _taskBindings.remove(taskId);
     if (result.handled) {
+      applyPendingSessionConfig(runtime);
       _settleQueuedPrompts(
         runtime,
         sessionId: sessionId,
@@ -1162,6 +1168,21 @@ class ChatConversationRuntimeCoordinator extends ChangeNotifier {
     _promptQueuePersistenceTails.clear();
   }
 
+  /// Native detached the conversation from its session. The next prompt must
+  /// not name it, and its late events must not reach the shortened history.
+  void _forgetAcpSession({required int conversationId, required String mode}) {
+    final runtime = runtimeFor(conversationId: conversationId, mode: mode);
+    if (runtime == null) return;
+    final sessionId = runtime.activeAcpSessionId?.trim() ?? '';
+    runtime.retiredAcpSessionIds.addAll([
+      ...runtime.knownAcpSessionIds,
+      if (sessionId.isNotEmpty) sessionId,
+    ]);
+    runtime.allowRetiredAcpSessionReactivation = false;
+    runtime.activeAcpSessionId = null;
+    notifyListeners();
+  }
+
   void clearConversationRuntimeSession({
     required int conversationId,
     required String mode,
@@ -1169,6 +1190,9 @@ class ChatConversationRuntimeCoordinator extends ChangeNotifier {
     final runtime = runtimeFor(conversationId: conversationId, mode: mode);
     if (runtime == null) return;
     runtime.promptQueuePaused = true;
+    runtime._pendingConfigChoices.clear();
+    runtime._inFlightConfigChoices.clear();
+    runtime._configChoiceSerials.updateAll((_, serial) => serial + 1);
     runtime.persistenceGeneration += 1;
     _flushRuntimeStreamingText(runtime);
     // Clearing a runtime is a lifecycle boundary, not just a UI reset. Fence
@@ -1214,6 +1238,7 @@ class ChatConversationRuntimeCoordinator extends ChangeNotifier {
     runtime.currentAiMessages.clear();
     runtime.standaloneProcessRunIds.clear();
     runtime.agentReplayDeltaOffsets.clear();
+    runtime.agentTextBoundaryCards.clear();
     runtime.pendingAcpPerformanceMetrics.clear();
     runtime.pendingAcpReasoningCardData.clear();
     runtime.pendingAcpAssistantPresentation.clear();

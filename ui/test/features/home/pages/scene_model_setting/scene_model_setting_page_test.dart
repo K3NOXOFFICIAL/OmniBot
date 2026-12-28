@@ -580,7 +580,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Provider One'), findsOneWidget);
-    expect(find.text('OmniBot 官方 AI'), findsOneWidget);
+    expect(find.text('OmniBot official AI'), findsOneWidget);
     expect(find.text('byok-model'), findsOneWidget);
 
     expect(find.text('official-model'), findsOneWidget);
@@ -664,7 +664,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.text('OmniBot 官方 AI'), findsOneWidget);
+    expect(find.text('OmniBot official AI'), findsOneWidget);
     expect(find.text('official-text-model'), findsOneWidget);
 
     embeddingPending.complete(<Map<String, dynamic>>[
@@ -704,14 +704,14 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.text('OmniBot 官方 AI'), findsNothing);
+    expect(find.text('OmniBot official AI'), findsNothing);
 
     embeddingPending.complete(<Map<String, dynamic>>[
       <String, dynamic>{'id': 'official-embedding-model'},
     ]);
     await tester.pumpAndSettle();
 
-    expect(find.text('OmniBot 官方 AI'), findsOneWidget);
+    expect(find.text('OmniBot official AI'), findsOneWidget);
     expect(find.text('official-embedding-model'), findsOneWidget);
     expect(find.text('official-text-model'), findsNothing);
   });
@@ -835,7 +835,7 @@ void main() {
       await tester.pumpAndSettle();
       final selectedRow = tester.widget<OmniMenuItem>(
         find.ancestor(
-          of: find.text('OmniBot 官方 AI'),
+          of: find.text('OmniBot official AI'),
           matching: find.byType(OmniMenuItem),
         ),
       );

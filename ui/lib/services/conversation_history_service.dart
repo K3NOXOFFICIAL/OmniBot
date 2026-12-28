@@ -138,6 +138,7 @@ class ConversationHistoryService {
     ConversationMode mode = ConversationMode.agent,
     bool allowHistoryRemoval = false,
     List<String>? removedMessageIds,
+    bool forgetAgentContext = false,
   }) {
     if (allowHistoryRemoval && removedMessageIds == null) {
       return Future<void>.error(
@@ -164,6 +165,7 @@ class ConversationHistoryService {
         mode: mode,
         allowHistoryRemoval: allowHistoryRemoval,
         removedMessageIds: removals,
+        forgetAgentContext: forgetAgentContext,
       ),
     );
   }
@@ -202,6 +204,7 @@ class ConversationHistoryService {
     required ConversationMode mode,
     bool allowHistoryRemoval = false,
     List<String>? removedMessageIds,
+    bool forgetAgentContext = false,
   }) async {
     final key = '${mode.canonicalStorageValue}:$conversationId';
     final previous =
@@ -223,6 +226,7 @@ class ConversationHistoryService {
       mode: mode,
       allowHistoryRemoval: allowHistoryRemoval,
       removedMessageIds: removedMessageIds,
+      forgetAgentContext: forgetAgentContext,
     );
     if (stored) {
       _acknowledgedWrites[key] = {...previous, ...next}
@@ -241,6 +245,7 @@ class ConversationHistoryService {
     required ConversationMode mode,
     bool allowHistoryRemoval = false,
     List<String>? removedMessageIds,
+    bool forgetAgentContext = false,
   }) async {
     try {
       await _assistCore.invokeMethod('replaceConversationMessages', {
@@ -249,10 +254,13 @@ class ConversationHistoryService {
         'messages': jsonList,
         'allowHistoryRemoval': allowHistoryRemoval,
         'removedMessageIds': removedMessageIds,
+        if (forgetAgentContext) 'forgetAgentContext': true,
       });
       return true;
     } on PlatformException catch (e) {
       debugPrint('保存对话历史失败: ${e.message}');
+      // The user asked for this removal and has to see why it failed.
+      if (forgetAgentContext) rethrow;
       return false;
     } catch (e) {
       debugPrint('保存对话历史异常: $e');

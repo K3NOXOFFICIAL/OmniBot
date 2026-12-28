@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:ui/l10n/l10n.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/services/agent_runtime_service.dart';
 import 'package:ui/theme/theme_context.dart';
 import 'package:ui/widgets/common_app_bar.dart';
@@ -79,7 +81,7 @@ class _NaComposioCatalogPageState extends State<NaComposioCatalogPage>
         error.message?.trim().isNotEmpty == true) {
       return error.message!.trim();
     }
-    return formatAgentRuntimeErrorForUser(error, fallback: '暂时无法完成操作，请刷新后重试。');
+    return formatAgentRuntimeErrorForUser(error, fallback: context.trLegacy('暂时无法完成操作，请刷新后重试。'));
   }
 
   Future<void> _reload() async {
@@ -104,7 +106,7 @@ class _NaComposioCatalogPageState extends State<NaComposioCatalogPage>
       } catch (_) {
         // Provider inventory failure is separate from a changed Na owner.
         await widget.request('status', {});
-        inventoryError = '账号状态暂不可用，仍可浏览应用目录。';
+        inventoryError = LegacyTextLocalizer.localize('账号状态暂不可用，仍可浏览应用目录。');
       }
       final response = await widget.request('composio.catalog', {
         'query': _search.text.trim(),
@@ -222,7 +224,7 @@ class _NaComposioCatalogPageState extends State<NaComposioCatalogPage>
           'toolkit': slug,
           'accountId': choice.disconnectAccount,
         });
-        if (mounted) _notice(result['warning']?.toString() ?? '账号已断开。');
+        if (mounted) _notice(result['warning']?.toString() ?? context.trLegacy('账号已断开。'));
         return;
       }
       final enabled = _enabled;
@@ -253,11 +255,11 @@ class _NaComposioCatalogPageState extends State<NaComposioCatalogPage>
         _settings = _map(response['settings']);
       }
       if (choice.disable) {
-        _notice('已停止 Na 使用此应用，已有账号授权未被移除。');
+        _notice(context.trLegacy('已停止 Na 使用此应用，已有账号授权未被移除。'));
         return;
       }
       if (card['noAuth'] == true) {
-        _notice('应用已启用，无需账号授权。');
+        _notice(context.trLegacy('应用已启用，无需账号授权。'));
         return;
       }
       final result = await widget.request('composio.authorize', {
@@ -266,7 +268,7 @@ class _NaComposioCatalogPageState extends State<NaComposioCatalogPage>
       });
       if (!mounted) return;
       if (result['noAuth'] == true) {
-        _notice('此应用无需账号授权。');
+        _notice(context.trLegacy('此应用无需账号授权。'));
         return;
       }
       final url = Uri.tryParse(result['url']?.toString() ?? '');
@@ -278,12 +280,12 @@ class _NaComposioCatalogPageState extends State<NaComposioCatalogPage>
           url.hasQuery ||
           url.hasFragment ||
           !RegExp(r'^/link/[A-Za-z0-9_-]+/?$').hasMatch(url.path)) {
-        throw StateError('服务返回了不受支持的授权地址。');
+        throw StateError(context.trLegacy('服务返回了不受支持的授权地址。'));
       }
       if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-        throw StateError('无法打开授权页，请稍后重试。');
+        throw StateError(LegacyTextLocalizer.localize('无法打开授权页，请稍后重试。'));
       }
-      if (mounted) _notice('完成授权后返回，账号状态会自动刷新。');
+      if (mounted) _notice(context.trLegacy('完成授权后返回，账号状态会自动刷新。'));
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -316,13 +318,14 @@ class _NaComposioCatalogPageState extends State<NaComposioCatalogPage>
       backgroundColor: context.omniPalette.pageBackground,
       appBar: CommonAppBar(
         primary: true,
-        title: '所有应用',
+        title: context.trLegacy('所有应用'),
         onBackPressed: () => Navigator.of(context).pop(),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: OmniCircleButton(
-              tooltip: '刷新应用目录',
+              size: 40,
+              tooltip: context.trLegacy('刷新应用目录'),
               onPressed: _busy != null || _loading ? null : _reload,
               icon: LucideIcons.refreshCw,
             ),
@@ -341,8 +344,8 @@ class _NaComposioCatalogPageState extends State<NaComposioCatalogPage>
                   controller: _search,
                   enabled: _busy == null,
                   onChanged: _searchChanged,
-                  decoration: const InputDecoration(
-                    hintText: '搜索应用名称或用途',
+                  decoration: InputDecoration(
+                    hintText: context.trLegacy('搜索应用名称或用途'),
                     prefixIcon: Icon(LucideIcons.search, size: 19),
                   ),
                 ),
@@ -353,7 +356,7 @@ class _NaComposioCatalogPageState extends State<NaComposioCatalogPage>
                   children: [
                     Expanded(
                       child: Text(
-                        _source == 'curated' ? '常用应用 · 目录暂不可用' : '$_total 个应用',
+                        _source == 'curated' ? context.trLegacy('常用应用 · 目录暂不可用') : context.trLegacy('$_total 个应用'),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
@@ -362,7 +365,7 @@ class _NaComposioCatalogPageState extends State<NaComposioCatalogPage>
                       value: _category,
                       underline: const SizedBox.shrink(),
                       items: [
-                        const DropdownMenuItem(value: '', child: Text('全部分类')),
+                        DropdownMenuItem(value: '', child: Text(context.trLegacy('全部分类'))),
                         for (final category in categories)
                           DropdownMenuItem(
                             value: category,
@@ -388,7 +391,7 @@ class _NaComposioCatalogPageState extends State<NaComposioCatalogPage>
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
                   child: Text(
-                    _error ?? _inventoryError ?? '目录尚未完整加载，可稍后刷新。',
+                    _error ?? _inventoryError ?? context.trLegacy('目录尚未完整加载，可稍后刷新。'),
                     style: TextStyle(
                       color: _error == null
                           ? context.omniPalette.textSecondary
@@ -415,12 +418,12 @@ class _NaComposioCatalogPageState extends State<NaComposioCatalogPage>
                                   onPressed: _loading || _busy != null
                                       ? null
                                       : () => _loadPage(append: true),
-                                  child: const Text('加载更多应用'),
+                                  child: Text(context.trLegacy('加载更多应用')),
                                 )
                               : Text(
                                   _cards.isEmpty && !_loading
-                                      ? '没有找到匹配的应用。'
-                                      : '启用应用后再连接账号；每次操作仍遵循 Na 的授权设置。',
+                                      ? context.trLegacy('没有找到匹配的应用。')
+                                      : context.trLegacy('启用应用后再连接账号；每次操作仍遵循 Na 的授权设置。'),
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                         );
@@ -435,13 +438,13 @@ class _NaComposioCatalogPageState extends State<NaComposioCatalogPage>
                           .length;
                       final enabled = _enabled.contains(slug);
                       final status = card['noAuth'] == true
-                          ? (enabled ? '已启用 · 无需授权' : '无需账号授权')
+                          ? (enabled ? context.trLegacy('已启用 · 无需授权') : context.trLegacy('无需账号授权'))
                           : active > 0
-                          ? '$active 个账号已连接'
+                          ? context.trLegacy('$active 个账号已连接')
                           : accounts.isNotEmpty
-                          ? '账号需要重新授权'
+                          ? context.trLegacy('账号需要重新授权')
                           : enabled
-                          ? '已启用 · 尚未连接'
+                          ? context.trLegacy('已启用 · 尚未连接')
                           : '';
                       return ListTile(
                         key: Key('na-composio-card-$slug'),
@@ -605,21 +608,21 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
             Text(widget.card['description']?.toString() ?? ''),
             const SizedBox(height: 16),
             if (noAuth)
-              const Text('此应用无需连接账号。启用后，操作仍遵循 Na 的授权设置。')
+              Text(context.trLegacy('此应用无需连接账号。启用后，操作仍遵循 Na 的授权设置。'))
             else ...[
               DropdownButtonFormField<String>(
                 key: const Key('na-composio-auth-config'),
                 initialValue: _config,
-                decoration: const InputDecoration(labelText: '授权配置'),
+                decoration: InputDecoration(labelText: context.trLegacy('授权配置')),
                 isExpanded: true,
                 items: [
-                  const DropdownMenuItem(value: '', child: Text('自动选择（推荐）')),
+                  DropdownMenuItem(value: '', child: Text(context.trLegacy('自动选择（推荐）'))),
                   if (_config.isNotEmpty &&
                       !configs.any((value) => value['id'] == _config))
                     DropdownMenuItem(
                       value: _config,
                       child: Text(
-                        '当前配置 · $_config',
+                        context.trLegacy('当前配置 · $_config'),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -645,8 +648,8 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
                 controller: _alias,
                 maxLength: 80,
                 decoration: InputDecoration(
-                  labelText: widget.accounts.isEmpty ? '账号名称（可选）' : '新账号名称',
-                  hintText: '例如：工作账号',
+                  labelText: widget.accounts.isEmpty ? context.trLegacy('账号名称（可选）') : context.trLegacy('新账号名称'),
+                  hintText: context.trLegacy('例如：工作账号'),
                 ),
               ),
               for (final account in widget.accounts)
@@ -668,7 +671,7 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
                             disconnectAccount: account['id'].toString(),
                           ),
                         ),
-                        child: const Text('断开此账号'),
+                        child: Text(context.trLegacy('断开此账号')),
                       ),
                     ],
                   ),
@@ -681,9 +684,9 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
         if (widget.enabled)
           TextButton(
             onPressed: () => _finish(const _ConnectionChoice(disable: true)),
-            child: const Text('停用应用'),
+            child: Text(context.trLegacy('停用应用')),
           ),
-        TextButton(onPressed: () => _finish(null), child: const Text('取消')),
+        TextButton(onPressed: () => _finish(null), child: Text(context.trLegacy('取消'))),
         FilledButton(
           onPressed: () => _finish(
             _ConnectionChoice(
@@ -693,10 +696,10 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
           ),
           child: Text(
             noAuth
-                ? '启用应用'
+                ? context.trLegacy('启用应用')
                 : widget.accounts.isEmpty
-                ? '启用并连接'
-                : '连接另一个账号',
+                ? context.trLegacy('启用并连接')
+                : context.trLegacy('连接另一个账号'),
           ),
         ),
       ],

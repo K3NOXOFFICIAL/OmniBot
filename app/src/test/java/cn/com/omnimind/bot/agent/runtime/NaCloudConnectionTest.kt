@@ -126,6 +126,8 @@ class NaCloudConnectionTest {
         // runtime routes with no sockets, Android services or real credentials.
         val accountField = OmniAccount.javaClass.getDeclaredField("configuredRepository").apply { isAccessible = true }
         val previous = accountField.get(OmniAccount)
+        val originalLocale = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.US)
         accountField.set(OmniAccount, account)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val context = acpProfileStoreTestContext(folder.root)
@@ -150,12 +152,13 @@ class NaCloudConnectionTest {
             val unsupported = runCatching {
                 runtime.handle("config/na/notifications", mapOf("operation" to "write", "enabled" to true, "owner" to settings["owner"]))
             }.exceptionOrNull()
-            assertTrue(unsupported?.message.orEmpty().contains("尚未提供后台消息接收"))
+            assertTrue(unsupported?.message.orEmpty().contains("does not support background messages yet"))
             runtime.handle("config/na/historySync", mapOf("enabled" to false))
             assertEquals(listOf("GET /v1/cloud/workspace", "GET /v1/cloud/na/api/status"), paths.toList())
             assertFalse(paths.any { it.contains("claim") || it.startsWith("POST ") })
         } finally {
             scope.cancel()
+            java.util.Locale.setDefault(originalLocale)
             accountField.set(OmniAccount, previous)
         }
     }

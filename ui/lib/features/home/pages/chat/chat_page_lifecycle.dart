@@ -5,7 +5,9 @@ ConversationThreadTarget _newThreadTargetForConversationMode(
 ) {
   return ConversationThreadTarget.newConversation(
     mode: mode,
-    agentId: _kXiaowanAcpAgentId,
+    agentId: mode == ConversationMode.agent
+        ? DefaultAgentSettings.agentId
+        : _kXiaowanAcpAgentId,
     requestKey: DateTime.now().microsecondsSinceEpoch.toString(),
   );
 }
@@ -149,6 +151,8 @@ mixin _ChatPageLifecycleMixin on _ChatPageStateBase {
     _inputFocusNode.addListener(_onFocusChange);
     _messageController.addListener(_handleSlashCommandInput);
     final bootstrapFuture = _bootstrapConversationThread();
+    // The bootstrap clears the composer, so a recovered photo comes after it.
+    unawaited(bootstrapFuture.whenComplete(_recoverPhoto));
     _conversationBootstrapFuture = bootstrapFuture;
     unawaited(bootstrapFuture);
   }
@@ -226,7 +230,7 @@ mixin _ChatPageLifecycleMixin on _ChatPageStateBase {
     if (normalizedPreferredMode == null &&
         StorageService.getChatStartupBehavior() ==
             ChatStartupBehavior.newConversation) {
-      return _newThreadTargetForConversationMode(ConversationMode.agent);
+      return DefaultAgentSettings.newConversationTarget();
     }
 
     if (normalizedPreferredMode == null) {
@@ -256,7 +260,9 @@ mixin _ChatPageLifecycleMixin on _ChatPageStateBase {
       return normalizedLatestTarget;
     }
 
-    return _newThreadTargetForConversationMode(resolvedMode);
+    return normalizedPreferredMode == null
+        ? DefaultAgentSettings.newConversationTarget()
+        : _newThreadTargetForConversationMode(resolvedMode);
   }
 
   ConversationThreadTarget? _normalizeVisibleThreadTarget(
@@ -279,7 +285,7 @@ mixin _ChatPageLifecycleMixin on _ChatPageStateBase {
           ? _kXiaowanAcpAgentId
           : (target.agentId?.trim().isNotEmpty == true
                 ? target.agentId!
-                : _kXiaowanAcpAgentId);
+                : DefaultAgentSettings.agentId);
       return target.copyWith(agentId: agentId);
     }
     return target;
@@ -965,6 +971,7 @@ mixin _ChatPageLifecycleMixin on _ChatPageStateBase {
       _subscribedRoute = null;
     }
     _runtimeCoordinator.removeListener(_handleRuntimeCoordinatorChanged);
+    _agentQuestions.dispose();
     HomeGreetingSettingsService.notifier.removeListener(
       _handleHomeGreetingSettingsChanged,
     );
@@ -1007,20 +1014,20 @@ mixin _ChatPageLifecycleMixin on _ChatPageStateBase {
     String visibleText;
     if (kind == 'omnilink_agent_message') {
       final message = event['message']?.toString().trim() ?? '';
-      visibleText = message.isEmpty ? '' : '来自协作设备上的小万：\n$message';
+      visibleText = message.isEmpty ? '' : LegacyTextLocalizer.localize('来自协作设备上的小万：\n$message');
     } else if (kind == 'omnilink_device_notification') {
       final applicationId = event['applicationId']?.toString().trim() ?? '';
-      final sourceLabel = applicationId.isEmpty ? '协作设备' : applicationId;
+      final sourceLabel = applicationId.isEmpty ? LegacyTextLocalizer.localize('协作设备') : applicationId;
       final postedAt = formatOmniLinkNotificationTime(event['postedAt']);
       final timeLabel = postedAt.isEmpty ? '' : ' · $postedAt';
       final removed = event['removed'] == true;
       final sensitive = event['sensitive'] == true;
       if (removed) {
-        visibleText = '协作设备通知已撤回：$sourceLabel$timeLabel';
+        visibleText = LegacyTextLocalizer.localize('协作设备通知已撤回：$sourceLabel$timeLabel');
       } else if (sensitive) {
-        visibleText = '协作设备收到来自 $sourceLabel$timeLabel 的通知（内容已按隐私策略隐藏）。';
+        visibleText = LegacyTextLocalizer.localize('协作设备收到来自 $sourceLabel$timeLabel 的通知（内容已按隐私策略隐藏）。');
       } else {
-        visibleText = '协作设备收到来自 $sourceLabel$timeLabel 的通知（仅显示安全摘要，正文未传输）。';
+        visibleText = LegacyTextLocalizer.localize('协作设备收到来自 $sourceLabel$timeLabel 的通知（仅显示安全摘要，正文未传输）。');
       }
     } else {
       visibleText = '';
@@ -1035,7 +1042,7 @@ mixin _ChatPageLifecycleMixin on _ChatPageStateBase {
       content: {
         'text': visibleText,
         'id': chatMessageId,
-        'agentName': 'OmniLink 协作小万',
+        'agentName': LegacyTextLocalizer.localize('OmniLink 协作小万'),
         'source': 'omnilink',
         'sourceDeviceId': sourceDeviceId,
         'messageId': eventId,
@@ -1061,6 +1068,7 @@ mixin _ChatPageLifecycleMixin on _ChatPageStateBase {
   @override
   void didPopNext() {
     unawaited(_handleDidPopNext());
+    _syncAgentQuestions();
     unawaited(VoicePlaybackCoordinator.instance.refreshConfiguration());
     unawaited(_syncVisibleChatConversation());
     unawaited(_refreshAgentRuntimeStatus());

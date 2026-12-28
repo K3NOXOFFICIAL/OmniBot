@@ -21,8 +21,11 @@ import '../../../../../models/chat_message_model.dart';
 import '../../../../../services/app_background_service.dart';
 import '../../../../../services/voice_playback_coordinator.dart';
 import '../../../../../services/voice_playback_channel_service.dart';
+import '../../../../../theme/chat_look.dart';
 import '../../../../../theme/theme_context.dart';
 import '../../../../../widgets/streaming_text.dart';
+import 'answer_feedback_actions.dart';
+import 'chat_reply_actions.dart';
 import 'thinking_dots_indicator.dart';
 import 'na_attachment_preview.dart';
 import 'history_payload_attachments.dart';
@@ -74,6 +77,10 @@ class MessageBubble extends StatelessWidget {
   onUserMessageLongPressStart;
   final VoidCallback? onRetryAgentMessage;
   final VoidCallback? onUserMessageEditTap;
+
+  /// Set only on the finished text that ends a turn.
+  final ChatReplyCapabilities? replyCapabilities;
+  final OnChatReplyAction? onReplyAction;
   final VoidCallback? onStreamingTextLayoutChanged;
   final bool allowSpeechProvider;
   final AppBackgroundVisualProfile visualProfile;
@@ -95,6 +102,8 @@ class MessageBubble extends StatelessWidget {
     this.onUserMessageLongPressStart,
     this.onRetryAgentMessage,
     this.onUserMessageEditTap,
+    this.replyCapabilities,
+    this.onReplyAction,
     this.onStreamingTextLayoutChanged,
     this.allowSpeechProvider = false,
     this.visualProfile = AppBackgroundVisualProfile.defaultProfile,
@@ -174,19 +183,20 @@ class MessageBubble extends StatelessWidget {
     // user: 1=用户, 2=AI, 3=系统
     final isUserMessage = message.user == 1;
     final isCardMessage = message.type == 2; // 卡片消息
+    final spacing = ChatLookScope.of(context).spacingFactor;
 
     // 卡片消息特殊布局：撑满整个聊天框宽度
     if (isCardMessage) {
       return Container(
-        margin: const EdgeInsets.only(top: 8, bottom: 0),
+        margin: EdgeInsets.only(top: 8 * spacing),
         child: _buildMessageContent(context, isUserMessage),
       );
     }
 
     return Container(
       margin: EdgeInsets.only(
-        top: isUserMessage ? 24 : 8,
-        bottom: isUserMessage ? 16 : 0,
+        top: (isUserMessage ? 24 : 8) * spacing,
+        bottom: isUserMessage ? 16 * spacing : 0,
         right: isUserMessage ? 0 : 18.34,
       ),
       child: Row(
@@ -252,7 +262,9 @@ class MessageBubble extends StatelessWidget {
               decoration: ShapeDecoration(
                 color: _resolvedUserBubbleColor(context),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(
+                    ChatLookScope.of(context).bubbleRadius,
+                  ),
                 ),
               ),
               child: Column(
@@ -982,7 +994,7 @@ class MessageBubble extends StatelessWidget {
         return segments.last;
       }
     }
-    return '附件';
+    return LegacyTextLocalizer.localize('附件');
   }
 
   /// Cache decoded data-URL bytes so that repeated [build] calls reuse
@@ -1463,14 +1475,16 @@ class MessageBubble extends StatelessWidget {
     String? voiceText,
     double topSpacing = 0,
   }) {
-    final usage = message.turnUsage;
-    final input = usage == null ? null : _readIntValue(usage['in']);
-    final output = usage == null ? null : _readIntValue(usage['out']);
-    final cache = usage == null ? null : _readIntValue(usage['cache']);
-    final endedAt = usage == null ? null : _readIntValue(usage['endedAt']);
-    final durationMs = usage == null
+    final look = ChatLookScope.of(context);
+    final tokens = look.showTokens ? message.turnUsage : null;
+    final times = look.showTimes ? message.turnUsage : null;
+    final input = tokens == null ? null : _readIntValue(tokens['in']);
+    final output = tokens == null ? null : _readIntValue(tokens['out']);
+    final cache = tokens == null ? null : _readIntValue(tokens['cache']);
+    final endedAt = times == null ? null : _readIntValue(times['endedAt']);
+    final durationMs = times == null
         ? null
-        : _readIntValue(usage['durationMs']);
+        : _readIntValue(times['durationMs']);
     final hasUsage = input != null || output != null || cache != null;
     final hasUsageMetrics = hasUsage || endedAt != null;
     final canHostVoice =
@@ -1481,10 +1495,26 @@ class MessageBubble extends StatelessWidget {
         message.type == 1 &&
         !message.isLoading &&
         !message.isSummarizing;
-    if (!hasUsageMetrics && !canHostVoice) return null;
+    // Only the finished answer of a turn carries its end time.
+    final canRate =
+        !kIsWeb &&
+        _readIntValue(message.turnUsage?['endedAt']) != null &&
+        message.user == 2 &&
+        message.type == 1 &&
+        (message.text ?? '').trim().isNotEmpty;
+    final replyActions = onReplyAction == null ? null : replyCapabilities;
+    if (!hasUsageMetrics &&
+        !canHostVoice &&
+        !canRate &&
+        replyActions == null) {
+      return null;
+    }
 
     Widget buildRow({Widget? voiceAction}) {
-      if (!hasUsageMetrics && voiceAction == null) {
+      if (!hasUsageMetrics &&
+          voiceAction == null &&
+          !canRate &&
+          replyActions == null) {
         return const SizedBox.shrink();
       }
       final textColor = _resolvedAiSecondaryTextColor(context)
@@ -1541,6 +1571,19 @@ class MessageBubble extends StatelessWidget {
                 ),
               ),
             ?voiceAction,
+            if (canRate)
+              AnswerFeedbackActions(
+                messageId: message.id,
+                agentId: message.agentId ?? '',
+                color: textColor,
+              ),
+            if (replyActions != null)
+              ChatReplyActionsBar(
+                messageId: message.id,
+                capabilities: replyActions,
+                color: textColor,
+                onSelected: (action) => onReplyAction!(message, action),
+              ),
           ],
         ),
       );

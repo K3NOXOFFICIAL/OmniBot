@@ -150,6 +150,10 @@ internal class AgentSessionBindingRepository(
             return existingBinding.conversationId
         }
 
+        // Also a restore that began before the messages were deleted ends here.
+        require(!profileStore.isSessionForgotten(normalizedThreadId)) {
+            "Messages of ACP session $normalizedThreadId were deleted; the conversation continues in a new session."
+        }
         val targetConversation = requestedConversation
             ?.let {
                 val updated = buildUpdatedConversation(
@@ -277,6 +281,30 @@ internal class AgentSessionBindingRepository(
         DatabaseHelper.deleteAgentSessionBindingByThreadId(threadId.trim())
         return binding.conversationId
     }
+
+    /** Settings of the session of a conversation, or those that its next session starts with. */
+    suspend fun sessionSettings(conversationId: Long): AgentSessionSettings? =
+        getBindingByConversationId(conversationId)
+            ?.let { AgentSessionSettings(it.cwd, profileStore.sessionConfiguration(it.threadId)) }
+            ?: profileStore.nextSessionSettings(conversationId)
+
+    /**
+     * Runs [remove], which deletes messages in a transaction and calls its argument in there, so the
+     * messages and the session that knows them go together. The next prompt starts a new session.
+     */
+    suspend fun forgetSession(conversationId: Long, remove: suspend (suspend () -> Unit) -> Unit) =
+        // Taken before the transaction: a binding that waits for the database holds it as well.
+        bindingMutex.withLock {
+            remove {
+                val sessionId = getBindingByConversationId(conversationId)?.threadId
+                if (sessionId != null) {
+                    val settings = sessionSettings(conversationId)
+                    DatabaseHelper.deleteAgentSessionBindingByConversationId(conversationId)
+                    profileStore.saveNextSessionSettings(conversationId, settings)
+                    profileStore.forgetSession(sessionId)
+                }
+            }
+        }
 
     private suspend fun createConversation(
         title: String,

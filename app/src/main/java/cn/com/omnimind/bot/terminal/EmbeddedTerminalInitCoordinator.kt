@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.terminal
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.baselib.util.OmniLog
 import cn.com.omnimind.bot.termux.TermuxCommandRunner
@@ -195,7 +196,7 @@ object EmbeddedTerminalInitCoordinator {
 
     fun cancelCurrent(): Boolean = synchronized(stateLock) {
         val job = activeJob?.takeIf { !it.isCompleted } ?: return false
-        job.cancel(CancellationException("用户取消终端环境准备"))
+        job.cancel(CancellationException(t("用户取消终端环境准备", "Terminal environment preparation canceled by the user")))
         true
     }
 
@@ -336,7 +337,7 @@ object EmbeddedTerminalInitCoordinator {
         if (!probe.isOk || probe.exitCode != 0) {
             val details = probe.error.ifBlank {
                 EmbeddedTerminalRuntime.sanitizeTerminalNoise(probe.output).trim().takeLast(800)
-                    .ifBlank { "运行时验证未通过（退出码 ${probe.exitCode}）。" }
+                    .ifBlank { t("运行时验证未通过（退出码 ${probe.exitCode}）。", "Runtime verification failed (exit code ${probe.exitCode}).") }
             }
             return failure("${distribution.displayName} 终端环境验证失败：$details")
         }
@@ -418,7 +419,7 @@ object EmbeddedTerminalInitCoordinator {
             success = null,
             progress = 0.02,
             stage = "准备开始",
-            logLines = listOf("[系统] 正在启动内嵌终端环境初始化..."),
+            logLines = listOf(t("[系统] 正在启动内嵌终端环境初始化...", "[System] Starting embedded terminal environment initialization...")),
             startedAt = now,
             updatedAt = now
         )
@@ -545,15 +546,15 @@ object EmbeddedTerminalInitCoordinator {
             .filter { it.isNotBlank() }
     }
 
-    private fun formatEmbeddedTerminalInitLogLines(
+    internal fun formatEmbeddedTerminalInitLogLines(
         kind: String,
         lines: List<String>
     ): List<String> {
         val prefix =
             when (kind) {
-                "error" -> "[错误] "
+                "error" -> t("[错误] ", "[Error]\u0020")
                 "output" -> ""
-                else -> "[阶段] "
+                else -> t("[阶段] ", "[Stage]\u0020")
             }
         return lines.map { line -> "$prefix$line" }
     }
@@ -637,3 +638,5 @@ object EmbeddedTerminalInitCoordinator {
         return currentProgress
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

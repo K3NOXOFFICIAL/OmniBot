@@ -1,5 +1,8 @@
 package cn.com.omnimind.bot.voice
 
+import java.util.Locale
+import org.junit.After
+import org.junit.Before
 import cn.com.omnimind.baselib.llm.SceneVoiceConfig
 import cn.com.omnimind.baselib.llm.SceneVoiceConfigStore
 import kotlinx.serialization.json.JsonPrimitive
@@ -9,6 +12,14 @@ import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 class SceneVoiceTtsProtocolTest {
+    private val originalLocale = Locale.getDefault()
+
+    @Before
+    fun useChinese() = Locale.setDefault(Locale.SIMPLIFIED_CHINESE)
+
+    @After
+    fun restoreLocale() = Locale.setDefault(originalLocale)
+
 
     @Test
     fun buildChatCompletionRequest_usesBoundModelAudioAndStyledContent() {

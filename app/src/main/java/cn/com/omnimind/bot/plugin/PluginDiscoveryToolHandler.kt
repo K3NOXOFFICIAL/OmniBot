@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.plugin
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.baselib.llm.AssistantToolCall
 import cn.com.omnimind.bot.agent.AgentCallback
@@ -103,9 +104,9 @@ class PluginDiscoveryToolHandler(
         return ToolExecutionResult.ContextResult(
             toolName = toolCall.function.name,
             summaryText = if (toolCall.function.name == LIST_TOOL) {
-                "已读取插件目录"
+                t("已读取插件目录", "Plugin catalog read")
             } else {
-                "已读取插件详情"
+                t("已读取插件详情", "Plugin details read")
             },
             previewJson = encoded,
             rawResultJson = encoded,
@@ -154,3 +155,5 @@ class PluginDiscoveryToolHandler(
         )
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

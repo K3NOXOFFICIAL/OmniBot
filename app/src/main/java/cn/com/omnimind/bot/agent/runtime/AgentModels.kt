@@ -2,6 +2,7 @@
 
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
@@ -133,7 +134,7 @@ sealed class ToolExecutionResult {
 
     data class Interrupted(
         val toolName: String,
-        val summaryText: String = "工具调用已被用户手动停止",
+        val summaryText: String = t("工具调用已被用户手动停止", "The tool call was stopped by the user"),
         val previewJson: String = "{}",
         val rawResultJson: String = "{}",
         val interruptedBy: String = "user",
@@ -321,3 +322,5 @@ interface AgentCallback {
      */
     suspend fun onPermissionRequired(missing: List<String>)
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

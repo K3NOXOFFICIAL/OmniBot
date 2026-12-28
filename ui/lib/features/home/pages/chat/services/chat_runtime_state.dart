@@ -72,6 +72,25 @@ class ChatConversationRuntimeState {
   Future<void>? _promptAdmissionTail;
   int _promptInputGeneration = 0;
 
+  // Settings the Agent refused during the running reply, by config id.
+  final Map<String, ChatConfigChoice> _pendingConfigChoices = {};
+  final Map<String, int> _configChoiceSerials = {};
+  Future<void>? _pendingConfigApplication;
+
+  // Choices the Agent has not answered yet, with their config id and serial.
+  final Map<Future<Object?>, (String, int)> _inFlightConfigChoices = {};
+  // The newest choice that took effect. Answers to older ones are outdated.
+  final Map<String, int> _acceptedConfigSerials = {};
+
+  Map<String, String> get pendingConfigValues => {
+    for (final choice in _pendingConfigChoices.values)
+      choice.configId: choice.value.toString(),
+  };
+
+  /// The Agent can still change a setting, so its current value is not final.
+  bool get isApplyingPendingConfig =>
+      _pendingConfigApplication != null || _inFlightConfigChoices.isNotEmpty;
+
   /// The draft of a "stop and send now", with the run it stops. The end of that
   /// run sends the draft even though a stop normally pauses the queue.
   ({String promptId, String? runId})? _sendAfterStop;
@@ -119,6 +138,10 @@ class ChatConversationRuntimeState {
   final Map<String, int> agentEntryStartTimes = <String, int>{};
   final Map<String, int> agentReplayDeltaOffsets = <String, int>{};
 
+  /// Newest tool or reasoning card that existed when an assistant entry last
+  /// received text. A newer card at the next delta marks a new text block.
+  final Map<String, String?> agentTextBoundaryCards = <String, String?>{};
+
   /// ACP performance metadata may arrive before the assistant message that
   /// owns it. Keep it at the runtime boundary until that message is created.
   final Map<String, Map<String, dynamic>> pendingAcpPerformanceMetrics =
@@ -137,6 +160,10 @@ class ChatConversationRuntimeState {
   /// than once; dedupe only the explicit host id, never message text.
   final Set<String> processedAcpEventIds = <String>{};
   final Set<String> completedAgentTurnIds = <String>{};
+
+  /// User-input requests that arrived through the live event stream. Requests
+  /// restored from history or a snapshot are never in here.
+  final Set<String> liveUserInputRequestIds = <String>{};
 
   /// Events that reached the ACP projection without enough identity to be
   /// safely attached to a turn. Keep a metadata-only trail instead
@@ -303,16 +330,19 @@ class ChatConversationRuntimeState {
   }
 
   void dispose() {
+    _pendingConfigChoices.clear();
     _streamingTextBatches.clear();
     agentEntrySequences.clear();
     agentEntryStartTimes.clear();
     agentReplayDeltaOffsets.clear();
+    agentTextBoundaryCards.clear();
     standaloneProcessRunIds.clear();
     pendingAcpPerformanceMetrics.clear();
     pendingAcpReasoningCardData.clear();
     pendingAcpAssistantPresentation.clear();
     processedAcpEventIds.clear();
     completedAgentTurnIds.clear();
+    liveUserInputRequestIds.clear();
     acpCompatibilityDiagnostics.clear();
     acpCompatibilityWarningShown = false;
     knownAcpSessionIds.clear();

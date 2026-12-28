@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.terminal
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import com.ai.assistance.operit.terminal.TerminalManager
 import com.ai.assistance.operit.terminal.provider.type.TerminalType
@@ -83,7 +84,7 @@ class EmbeddedTerminalSetupManager(
     ): Map<String, Boolean> = withContext(Dispatchers.IO) {
         val inventory = getPackageInventory()
         packageIds.associateWith { id ->
-            checkNotNull(inventory[id]?.ready) { "组件 $id 检测失败，请重新检测后安装。" }
+            checkNotNull(inventory[id]?.ready) { t("组件 $id 检测失败，请重新检测后安装。", "Could not check component $id. Check again before you install.") }
         }
     }
 
@@ -135,7 +136,7 @@ class EmbeddedTerminalSetupManager(
         if (requestedIds.isEmpty()) {
             return@withContext InstallResult(
                 success = false,
-                message = "请选择至少一个需要安装的组件。"
+                message = t("请选择至少一个需要安装的组件。", "Select at least one component to install.")
             )
         }
 
@@ -155,7 +156,7 @@ class EmbeddedTerminalSetupManager(
             if (commands.isEmpty()) {
                 return@withContext InstallResult(
                     success = false,
-                    message = "未生成任何安装命令，请检查所选组件。"
+                    message = t("未生成任何安装命令，请检查所选组件。", "No install command was generated. Check the selected components.")
                 )
             }
 
@@ -240,7 +241,7 @@ class EmbeddedTerminalSetupManager(
                     running = false,
                     completed = true,
                     success = false,
-                    message = "请选择至少一个需要安装的组件。",
+                    message = t("请选择至少一个需要安装的组件。", "Select at least one component to install."),
                     selectedPackageIds = emptyList()
                 )
                 updateInstallSessionSnapshot(snapshot)
@@ -273,7 +274,7 @@ class EmbeddedTerminalSetupManager(
                         running = false,
                         completed = true,
                         success = false,
-                        message = "未生成任何安装命令，请检查所选组件。",
+                        message = t("未生成任何安装命令，请检查所选组件。", "No install command was generated. Check the selected components."),
                         selectedPackageIds = installIds
                     )
                     updateInstallSessionSnapshot(snapshot)
@@ -286,7 +287,7 @@ class EmbeddedTerminalSetupManager(
                         runCatching { manager.closeSession(previousSessionId) }
                     }
 
-                    val session = manager.createNewSession("环境配置", TerminalType.LOCAL)
+                    val session = manager.createNewSession(t("环境配置", "Environment setup"), TerminalType.LOCAL)
                     manager.switchToSession(session.id)
 
                     val startedSnapshot = InstallSessionSnapshot(
@@ -294,7 +295,7 @@ class EmbeddedTerminalSetupManager(
                         running = true,
                         completed = false,
                         success = null,
-                        message = "环境配置进行中，请在下方终端查看安装输出。",
+                        message = t("环境配置进行中，请在下方终端查看安装输出。", "Environment setup is running. See the install output in the terminal below."),
                         selectedPackageIds = installIds
                     )
                     updateInstallSessionSnapshot(startedSnapshot)
@@ -381,7 +382,7 @@ class EmbeddedTerminalSetupManager(
         diagnostics: String,
         tailOutput: String = ""
     ): String {
-        val message = StringBuilder("以下组件安装后仍未通过校验：${remaining.joinToString(", ")}")
+        val message = StringBuilder(t("以下组件安装后仍未通过校验：${remaining.joinToString(", ")}", "These components still fail verification after installation: ${remaining.joinToString(", ")}"))
         if (diagnostics.isNotBlank()) {
             message.append("\n")
             message.append(diagnostics)
@@ -410,3 +411,5 @@ class EmbeddedTerminalSetupManager(
         return EnvironmentSetupLogic.isPackageInstalled(pkg.id, output)
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

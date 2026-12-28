@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.terminal
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -57,7 +58,7 @@ object ReTerminalSessionBridge {
         // Preparing the command may suspend while the user closes or replaces its PTY.
         val session = target.session
         check(SessionService.runningBinder()?.getSession(target.sessionId) === session && session.pid > 0) {
-            "终端会话已关闭或被替换"
+            t("终端会话已关闭或被替换", "The terminal session was closed or replaced")
         }
         val payload = if (command.endsWith("\n")) command else "$command\n"
         val bytes = payload.toByteArray(Charsets.UTF_8)
@@ -108,19 +109,21 @@ object ReTerminalSessionBridge {
             override fun onNullBinding(name: ComponentName?) = unavailable()
 
             private fun unavailable() {
-                ready.completeExceptionally(IllegalStateException("无法连接终端服务"))
+                ready.completeExceptionally(IllegalStateException(t("无法连接终端服务", "Cannot connect to the terminal service")))
             }
         }
         try {
             val intent = Intent(context, SessionService::class.java)
             check(context.bindService(intent, connection, Context.BIND_AUTO_CREATE)) {
-                "无法绑定终端服务"
+                t("无法绑定终端服务", "Cannot bind the terminal service")
             }
             val binder = withTimeoutOrNull(BIND_TIMEOUT_MS) { ready.await() }
-                ?: error("连接终端服务超时")
+                ?: error(t("连接终端服务超时", "The connection to the terminal service timed out"))
             return create(binder)
         } finally {
             runCatching { context.unbindService(connection) }
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

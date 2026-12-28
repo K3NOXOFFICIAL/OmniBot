@@ -1,6 +1,17 @@
 part of 'chat_page.dart';
 
 const double _kChatMessageBottomSafeSpacing = 12.0;
+
+/// Gap between the composer and the floating message-anchor button.
+const double _kChatAnchorButtonGap = 6.0;
+
+/// Extra room under the newest message, so the anchor button never covers it
+/// while the list rests at the bottom.
+const double _kChatAnchorButtonReserve =
+    _kChatAnchorButtonGap +
+    kChatMessageAnchorButtonSize +
+    4.0 -
+    _kChatMessageBottomSafeSpacing;
 const double _kSlashCommandDrawerRadius = 18.0;
 const double _kSlashCommandDrawerHandleWidth = 36.0;
 const double _kSlashCommandDrawerHandleHeight = 4.0;
@@ -12,7 +23,7 @@ const List<String> _kAgentReasoningEffortOptions = <String>[
   'max',
 ];
 
-enum _UserMessageQuickAction { copy, edit, retry }
+enum _UserMessageQuickAction { copy, edit, retry, delete }
 
 mixin _ChatPageUiMixin on _ChatPageStateBase {
   bool get _showLocalTerminalActions =>
@@ -32,6 +43,129 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
         _activeNormalChatModelId;
   }
 
+  AcpHostSettings _buildAcpHostSettings(String? agentId) {
+    final agentMode = _activeMode == ChatPageMode.agent;
+    Future<void> openPage(String path) async => GoRouterManager.push(path);
+    return AcpHostSettings(
+      modelLabel: _composerModelLabel,
+      permissionMode: agentMode ? _agentPermissionMode : null,
+      permissionModes: _composerPermissionModes,
+      onPermissionModeChanged: agentMode ? _selectAgentPermissionMode : null,
+      loadEnabledMcpCount: () async =>
+          (await RemoteMcpConfigService.listServers())
+              .where((server) => server.enabled)
+              .length,
+      openContextLimit: _activeMode == ChatPageMode.openclaw
+          ? null
+          : _handleContextUsageRingLongPress,
+      openMcpServers: () => openPage('/home/mcp_tools'),
+      openProviders: () => openPage('/home/model_provider_setting'),
+      openAgentSettings:
+          agentId == null || agentId.isEmpty || _activeAgentTargetIsRemote
+          ? null
+          : () => openPage(
+              '/home/agent_config/${Uri.encodeComponent(agentId)}',
+            ),
+    );
+  }
+
+  List<AgentPermissionMode> get _composerPermissionModes =>
+      _activeMode == ChatPageMode.agent && !_activeAgentTargetIsRemote
+      ? const <AgentPermissionMode>[
+          AgentPermissionMode.readOnly,
+          AgentPermissionMode.defaultMode,
+          AgentPermissionMode.fullAccess,
+        ]
+      : AgentPermissionMode.values;
+
+  // The last options the settings popup got from the Agent.
+  List<Map<String, dynamic>> _acpConfigPopupOptions = const [];
+
+  Future<Map<String, dynamic>> _writeAcpConfigOption({
+    required String sessionId,
+    required String? agentId,
+    required int? conversationId,
+    required String configId,
+    required Object value,
+  }) async {
+    final runtime = _activeRuntime;
+    final option = _acpConfigPopupOptions.firstWhere(
+      (item) => item['id'] == configId,
+      orElse: () => {'id': configId},
+    );
+    if (runtime != null &&
+        !runtime.isApplyingPendingConfig &&
+        runtime.pendingConfigValues.containsKey(configId) &&
+        option['currentValue'] == value) {
+      _runtimeCoordinator.dropPendingSessionConfig(
+        runtime: runtime,
+        configId: configId,
+      );
+      return {'sessionId': sessionId};
+    }
+    final role = switch (acpConfigRole(option)) {
+      AcpConfigRole.model => ChatConfigChoiceRole.model,
+      AcpConfigRole.effort => ChatConfigChoiceRole.effort,
+      _ => ChatConfigChoiceRole.other,
+    };
+    final ownerConversationId = _activeMode == ChatPageMode.agent
+        ? runtime?.conversationId ?? conversationId
+        : null;
+    // The next direct prompt carries these values and must not undo them.
+    void remember() {
+      // Another conversation can be on screen when the choice settles. The
+      // owner reads its stored effort again when the user returns to it.
+      if (role == ChatConfigChoiceRole.effort && ownerConversationId != null) {
+        unawaited(
+          _writeConversationReasoningEffort(
+            ownerConversationId,
+            value.toString(),
+          ),
+        );
+      }
+      if (!mounted ||
+          _activeMode != ChatPageMode.agent ||
+          _activeAgentThreadId?.trim() != sessionId) {
+        return;
+      }
+      setState(() {
+        if (role == ChatConfigChoiceRole.model) {
+          _activeAgentModelId = value.toString();
+        } else if (role == ChatConfigChoiceRole.effort) {
+          _activeAgentReasoningEffort = value.toString();
+        }
+      });
+    }
+
+    final response = await _runtimeCoordinator.chooseSessionConfig(
+      runtime: runtime,
+      conversationId: conversationId,
+      choice: ChatConfigChoice(
+        sessionId: sessionId,
+        agentId: agentId,
+        configId: configId,
+        value: value,
+        role: role,
+        onSettled: (error) {
+          if (error == null) return remember();
+          if (!mounted) return;
+          showToast(
+            LegacyTextLocalizer.isEnglish
+                ? 'Could not apply $value: ${formatAgentRuntimeErrorForUser(error)}'
+                : '无法应用 $value：${formatAgentRuntimeErrorForUser(error)}',
+            type: ToastType.error,
+          );
+        },
+      ),
+    );
+    if (response == null) return {'sessionId': sessionId};
+    if (response['configOptions'] is List) {
+      _acpConfigPopupOptions = acpConfigOptions(response);
+    }
+    remember();
+    return response;
+  }
+
   Widget _buildAcpConfigButton() {
     final generation = _conversationTargetRequestId;
     final agentId = _activeAcpAgentId;
@@ -44,6 +178,7 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
       );
       if (!isCurrent()) throw StateError('Conversation changed');
       targetConversationId = _currentConversationId;
+      _acpConfigPopupOptions = acpConfigOptions(response);
       return response;
     }
 
@@ -51,6 +186,7 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
       key: _acpConfigButtonKey,
       presentationIdentity: generation,
       isRunning: _isAiResponding,
+      pendingValues: _activeRuntime?.pendingConfigValues ?? const {},
       modelLabel: _composerModelLabel,
       onVisibilityChanged: (visible) {
         _chatInputAreaKey.currentState?.setAuxiliaryPopupVisible(visible);
@@ -59,12 +195,12 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
       configureModel: _usesSharedProviderModel(agentId)
           ? _openConversationModelSelector
           : null,
+      hostSettings: _buildAcpHostSettings(agentId),
       load: () => read(),
       refresh: () => read(refreshConfig: true),
       write: (sessionId, configId, value) async {
         if (!isCurrent()) throw StateError('Conversation changed');
-        if (_isAiResponding) throw StateError('本轮结束后可修改运行参数');
-        return AgentRuntimeService.setSessionConfigOption(
+        return _writeAcpConfigOption(
           sessionId: sessionId,
           conversationId:
               _unboundConfigurationSessions.values.any(
@@ -358,10 +494,11 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
   }
 
   List<Map<String, dynamic>> _buildAgentRootCommandCards() {
-    final query = _messageController.text.trimLeft().toLowerCase();
+    bool advertised(String name) =>
+        advertisedCommandForText(_agentCommandCatalog, name) != null;
     final planModeEnabled = _isAgentPlanMode(_activeAgentCollaborationMode);
     final commands = <Map<String, dynamic>>[
-      if (_activeAcpAgentId != 'na-cloud')
+      if (_activeAcpAgentId != 'na-cloud' && !advertised('/model'))
         _buildAgentCommandCard(
           cardId: 'slash-command-agent-model',
           toolTitle: '/model',
@@ -405,7 +542,7 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
               ? 'Runs an Agent review on the active thread'
               : '在当前线程中启动 Agent review',
         ),
-      if (_activeAcpAgentId != 'na-cloud')
+      if (_activeAcpAgentId != 'na-cloud' && !advertised('/init'))
         _buildAgentCommandCard(
           cardId: 'slash-command-agent-init',
           toolTitle: '/init',
@@ -420,7 +557,8 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
               ? 'Prompt shortcut: asks the Agent to write workspace guidance'
               : '提示词快捷操作：请求 Agent 编写工作区指引',
         ),
-      if (_resolveAgentPlanMode(_agentCollaborationModes) != null)
+      if (_resolveAgentPlanMode(_agentCollaborationModes) != null &&
+          !advertised('/plan'))
         _buildAgentCommandCard(
           cardId: 'slash-command-agent-plan',
           toolTitle: '/plan',
@@ -452,23 +590,66 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
           toggleValue: planModeEnabled,
         ),
     ];
-    commands.addAll(_buildAgentAcpCommandCards());
-    if (query.isEmpty) {
-      return commands;
-    }
-    return commands
-        .where((card) {
-          final title = (card['toolTitle'] ?? '').toString().toLowerCase();
-          return title.startsWith(query);
-        })
-        .toList(growable: false);
+    commands
+      ..addAll(_buildAgentAcpCommandCards())
+      ..addAll([
+        for (final command in _agentHostCommands)
+          if (!advertised(command.slashName))
+            _buildAgentHostCommandCard(command),
+      ]);
+    return filterSlashCommandCards(commands, _messageController.text);
+  }
+
+  @override
+  List<AgentHostCommand> get _agentHostCommands => <AgentHostCommand>[
+    for (final command in AgentHostCommand.values)
+      if (_activeAcpAgentId != 'na-cloud' ||
+          command == AgentHostCommand.context ||
+          command == AgentHostCommand.newChat)
+        if (command != AgentHostCommand.login || _agentWithOwnLogin != null)
+          command,
+  ];
+
+  Map<String, dynamic> _buildAgentHostCommandCard(AgentHostCommand command) {
+    final english = LegacyTextLocalizer.isEnglish;
+    final summary = switch (command) {
+      AgentHostCommand.permissions =>
+        english ? 'Choose what the Agent may do' : '选择 Agent 的操作权限',
+      AgentHostCommand.effort =>
+        english ? 'Set the reasoning effort' : '设置思考强度',
+      AgentHostCommand.mcp => english ? 'Manage MCP servers' : '管理 MCP 服务器',
+      AgentHostCommand.context =>
+        english ? 'Context usage and limit' : '上下文用量与阈值',
+      AgentHostCommand.provider =>
+        english ? 'Manage model providers' : '管理模型服务商',
+      AgentHostCommand.settings =>
+        english ? 'Open Model & settings' : '打开模型与设置',
+      AgentHostCommand.login =>
+        english ? 'Sign in with your own account' : '使用自己的账号登录',
+      AgentHostCommand.newChat =>
+        english ? 'Start a new chat with this Agent' : '与当前 Agent 开始新对话',
+    };
+    return <String, dynamic>{
+      ..._buildAgentCommandCard(
+        cardId: 'slash-command-host-${command.name}',
+        toolTitle: command.slashName,
+        displayName: command.slashName,
+        toolTypeLabel: english ? 'App' : '应用',
+        status: 'running',
+        statusLabel: english ? 'Open' : '打开',
+        summary: summary,
+        progress: summary,
+      ),
+      'hostCommand': command,
+    };
   }
 
   List<Map<String, dynamic>> _buildAgentAcpCommandCards() {
-    final runtime = _runtimeForMode(ChatPageMode.agent);
-    final commands =
-        runtime?.availableAcpCommands ?? const <Map<String, dynamic>>[];
-    final seen = <String>{'/model', '/review', '/init', '/plan'};
+    final commands = _agentCommandCatalog;
+    // A live /review keeps its own card, which starts the ACP review.
+    final seen = <String>{
+      if (_availableAcpCommandForText('/review') != null) '/review',
+    };
     return commands
         .map((command) {
           final name = (command['name'] ?? '').toString().trim();
@@ -1000,6 +1181,7 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
         return ChatMessageViewport(
           bottomOverlayInset:
               reservedBottomOverlayInset +
+              (resolvedMessages.isEmpty ? 0 : _kChatAnchorButtonReserve) +
               (mode == _activeMode ? _slashCommandPanelOccupiedHeight : 0),
           liftEmptyGreeting: liftEmptyGreeting,
           child: child!,
@@ -1011,53 +1193,59 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
             !appearanceConfig.isActive && !visualProfile.usesCustomTextColor
             ? context.omniPalette.textSecondary
             : visualProfile.secondaryTextColor,
-        child: ChatMessageList(
-          messages: resolvedMessages,
-          hideToolCards: chatOnly,
-          activeAgentTurnIds: activeAgentTurnIds,
-          useAcpPresentation: useAcpPresentation,
-          activeAcpAgentId: activeAcpAgentId,
-          onRetryAgentMessage: this._retryFailedAgentTurn,
-          showEmptyGreeting:
-              homeGreetingSettings.greetingEnabled &&
-              (_resolvedThreadTarget ?? widget.threadTarget)
-                      ?.isNewConversation ==
-                  true,
-          emptyGreetingQuickPrompts: homeGreetingSettings.quickPrompts,
-          emptyGreetingPinnedQuickPromptIds:
-              homeGreetingSettings.pinnedQuickPromptIds,
-          onQuickPromptSelected: _applyHomeQuickPrompt,
-          emptyGreetingAgentName: mode == ChatPageMode.agent
-              ? _activeAcpAgentDisplayName
-              : null,
-          emptyGreetingAgentWorkspaceName: mode == ChatPageMode.agent
-              ? _remoteCodexWorkspaceNameForGreeting()
-              : null,
-          onEmptyGreetingAgentWorkspaceTap: mode == ChatPageMode.agent
-              ? () => unawaited(_openRemoteCodexWorkspacePicker())
-              : null,
-          scrollController: _scrollControllerForMode(mode),
-          navigator: _modeState(mode).messageListNavigator,
-          onInternalInputFocusChanged: (hasFocus) {
-            _handleMessageListInputFocusChanged(mode, hasFocus);
-          },
-          onBeforeTaskExecute: handleBeforeTaskExecute,
-          onCancelTask: _onCancelTaskFromCard,
-          onRequestAuthorize: mode == ChatPageMode.openclaw
-              ? null
-              : _requestAuthorizeForExecution,
-          onUserMessageLongPressStart: switch (mode) {
-            ChatPageMode.normal => this._handleUserMessageLongPressStart,
-            ChatPageMode.agent => this._handleUserMessageLongPressStart,
-            ChatPageMode.openclaw => null,
-          },
-          onLatestUserMessageEditTap: mode == ChatPageMode.openclaw
-              ? null
-              : this._startEditingLatestUserMessage,
-          onLoadMore: loadMoreMessages,
-          hasMore: hasMoreMessages,
-          visualProfile: visualProfile,
-          appearanceConfig: appearanceConfig,
+        child: AgentQuestionScope(
+          controller: _agentQuestions,
+          child: ChatMessageList(
+            messages: resolvedMessages,
+            hideToolCards: chatOnly,
+            activeAgentTurnIds: activeAgentTurnIds,
+            useAcpPresentation: useAcpPresentation,
+            activeAcpAgentId: activeAcpAgentId,
+            onRetryAgentMessage: this._retryFailedAgentTurn,
+            showEmptyGreeting:
+                homeGreetingSettings.greetingEnabled &&
+                (_resolvedThreadTarget ?? widget.threadTarget)
+                        ?.isNewConversation ==
+                    true,
+            emptyGreetingQuickPrompts: homeGreetingSettings.quickPrompts,
+            emptyGreetingPinnedQuickPromptIds:
+                homeGreetingSettings.pinnedQuickPromptIds,
+            onQuickPromptSelected: _applyHomeQuickPrompt,
+            emptyGreetingAgentName: mode == ChatPageMode.agent
+                ? _activeAcpAgentDisplayName
+                : null,
+            emptyGreetingAgentWorkspaceName: mode == ChatPageMode.agent
+                ? _remoteCodexWorkspaceNameForGreeting()
+                : null,
+            onEmptyGreetingAgentWorkspaceTap: mode == ChatPageMode.agent
+                ? () => unawaited(_openRemoteCodexWorkspacePicker())
+                : null,
+            scrollController: _scrollControllerForMode(mode),
+            navigator: _modeState(mode).messageListNavigator,
+            onInternalInputFocusChanged: (hasFocus) {
+              _handleMessageListInputFocusChanged(mode, hasFocus);
+            },
+            onBeforeTaskExecute: handleBeforeTaskExecute,
+            onCancelTask: _onCancelTaskFromCard,
+            onRequestAuthorize: mode == ChatPageMode.openclaw
+                ? null
+                : _requestAuthorizeForExecution,
+            onUserMessageLongPressStart: switch (mode) {
+              ChatPageMode.normal => this._handleUserMessageLongPressStart,
+              ChatPageMode.agent => this._handleUserMessageLongPressStart,
+              ChatPageMode.openclaw => null,
+            },
+            onLatestUserMessageEditTap: mode == ChatPageMode.openclaw
+                ? null
+                : this._startEditingLatestUserMessage,
+            replyCapabilitiesFor: _replyCapabilitiesFor,
+            onReplyAction: (message, action) =>
+                unawaited(_handleReplyAction(message, action)),
+            onLoadMore: loadMoreMessages,
+            hasMore: hasMoreMessages,
+            visualProfile: visualProfile,
+            appearanceConfig: appearanceConfig,
+          ),
         ),
       ),
     );
@@ -1441,6 +1629,8 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
                       onPickAttachment: _pickAttachments,
                       onPickImages: () =>
                           _pickAttachments(type: FileType.image),
+                      onTakePhoto: _takePhoto,
+                      onPickFolder: _canAttachFolder ? _pickFolder : null,
                       onTriggerSlashCommand: _triggerSlashCommandPanel,
                       attachments: _pendingAttachments,
                       hasExternalSendPayload: _editingUserMessageHasAttachments,
@@ -1480,15 +1670,7 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
                               _activeAcpAgentId != 'na-cloud'
                           ? _agentPermissionMode
                           : null,
-                      agentPermissionModes:
-                          _activeMode == ChatPageMode.agent &&
-                              !_activeAgentTargetIsRemote
-                          ? const <AgentPermissionMode>[
-                              AgentPermissionMode.readOnly,
-                              AgentPermissionMode.defaultMode,
-                              AgentPermissionMode.fullAccess,
-                            ]
-                          : AgentPermissionMode.values,
+                      agentPermissionModes: _composerPermissionModes,
                       onAgentPermissionModeChanged:
                           _activeMode == ChatPageMode.agent &&
                               _activeAcpAgentId != 'na-cloud'
@@ -1579,6 +1761,7 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
             child: ChatKeyboardLayoutBuilder(
               builder: (context, metrics, _) => _buildMessageAnchorBarOverlay(
                 composerReservedInset: metrics.composerReservedInset,
+                commandStripVisible: showSlashCommandStrip,
               ),
             ),
           ),
@@ -1591,6 +1774,7 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
   /// 向左展开的锚点条。始终跟随 composer 顶部（含其上方条带）定位。
   Widget _buildMessageAnchorBarOverlay({
     required double composerReservedInset,
+    required bool commandStripVisible,
   }) {
     final mode = _primaryChatMessagePageMode;
     final runtime = _runtimeForMode(mode);
@@ -1602,17 +1786,18 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
           : _modeState(mode).isAiResponding,
     );
     final activeTaskIds = runtime?.activeAgentTurnIds ?? const <String>{};
-    // composerReservedInset 已含 composer 顶部上方 12px 的安全间距，
-    // 回收 6px 让按钮更贴近输入框右上角。
+    // composerReservedInset already holds the safe spacing above the composer.
+    // The button stays at the composer and hides behind a command panel; raised
+    // above a tall panel it would land on the chat header.
     final bottomInset = math.max(
       0.0,
       composerReservedInset -
           _kChatMessageBottomSafeSpacing +
-          6 +
-          _slashCommandPanelOccupiedHeight,
+          _kChatAnchorButtonGap,
     );
     final visible =
         _isInputAreaVisible &&
+        !commandStripVisible &&
         !_showModelMentionPanel &&
         !_openClawPanelExpanded &&
         !_isPopupVisible;
@@ -1623,6 +1808,7 @@ mixin _ChatPageUiMixin on _ChatPageStateBase {
           '${mode.name}:${_modeState(mode).currentConversationId ?? ''}',
       bottomInset: bottomInset,
       visible: visible,
+      scrollController: _scrollControllerForMode(mode),
       onJumpToEntry: (entryKey) =>
           _modeState(mode).messageListNavigator.animateToEntry(entryKey),
       onExpandedChanged: (expanded) {

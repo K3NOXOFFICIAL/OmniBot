@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.terminal.setup
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.bot.agent.runtime.ANTIGRAVITY_RUNTIME_HEALTH_COMMAND
 import cn.com.omnimind.bot.agent.runtime.AcpAgentCatalog
@@ -230,7 +231,7 @@ object EnvironmentSetupLogic {
         val distributionName = if (workingMode == WorkingMode.UBUNTU) "Ubuntu" else "Alpine"
         return buildString {
             appendLine("#!/bin/sh")
-            appendLine("""printf '\033[34;1m[*]\033[0m 开始配置 $distributionName 开发环境\n'""")
+            appendLine(t("""printf '\033[34;1m[*]\033[0m 开始配置 $distributionName 开发环境\n'""", """printf '\033[34;1m[*]\033[0m Configuring $distributionName development environment\n'"""))
             appendLine("run_setup() {")
             appendLine("  ${buildInstallExecutionCommand(commands)}")
             appendLine("}")
@@ -238,9 +239,9 @@ object EnvironmentSetupLogic {
                 appendLine("run_validate() {")
                 appendLine("  set -e")
                 validationChecks.forEach { check ->
-                    appendLine("""  printf '\033[34;1m[*]\033[0m 校验${check.label}\n'""")
+                    appendLine(t("""  printf '\033[34;1m[*]\033[0m 校验${check.label}\n'""", """  printf '\033[34;1m[*]\033[0m Checking ${check.label}\n'"""))
                     appendLine("  if ! (${check.command}); then")
-                    appendLine("""    printf '\033[31;1m[!]\033[0m 校验失败：${check.label}\n'""")
+                    appendLine(t("""    printf '\033[31;1m[!]\033[0m 校验失败：${check.label}\n'""", """    printf '\033[31;1m[!]\033[0m Check failed: ${check.label}\n'"""))
                     appendLine("    return 1")
                     appendLine("  fi")
                 }
@@ -252,11 +253,11 @@ object EnvironmentSetupLogic {
                 "run_setup && run_validate"
             }
             appendLine("if $setupCondition; then")
-            appendLine("""  printf '\033[32;1m[+]\033[0m 选中的环境已准备完成\n'""")
+            appendLine(t("""  printf '\033[32;1m[+]\033[0m 选中的环境已准备完成\n'""", """  printf '\033[32;1m[+]\033[0m The selected environment is ready\n'"""))
             appendLine("else")
             appendLine("  status=\$?")
             appendLine(
-                """  printf '\033[31;1m[!]\033[0m 环境配置失败，退出码: %s\n' "${'$'}status" """,
+                t("""  printf '\033[31;1m[!]\033[0m 环境配置失败，退出码: %s\n' "${'$'}status" """, """  printf '\033[31;1m[!]\033[0m Environment setup failed, exit code: %s\n' "${'$'}status" """),
             )
             appendLine("fi")
             appendLine("echo")
@@ -266,9 +267,9 @@ object EnvironmentSetupLogic {
 
     internal fun buildValidationCommands(selectedPackageIds: List<String>): List<String> {
         return buildValidationChecks(selectedPackageIds).map { check ->
-            "{ printf '\\033[34;1m[*]\\033[0m 校验${check.label}\\n'; " +
+            t("{ printf '\\033[34;1m[*]\\033[0m 校验${check.label}\\n'; ", "{ printf '\\033[34;1m[*]\\033[0m Checking ${check.label}\\n'; ") +
                 "if ! (${check.command}); then " +
-                "printf '\\033[31;1m[!]\\033[0m 校验失败：${check.label}\\n'; exit 1; " +
+                t("printf '\\033[31;1m[!]\\033[0m 校验失败：${check.label}\\n'; exit 1; ", "printf '\\033[31;1m[!]\\033[0m Check failed: ${check.label}\\n'; exit 1; ") +
                 "fi; }"
         }
     }
@@ -451,7 +452,7 @@ object EnvironmentSetupLogic {
         }
 
         val checks = linkedMapOf(
-            "基础目录操作" to "cd /root >/dev/null 2>&1 && /bin/pwd >/dev/null 2>&1"
+            t("基础目录操作", "basic directory operations") to "cd /root >/dev/null 2>&1 && /bin/pwd >/dev/null 2>&1"
         )
         fun add(label: String, command: String) {
             checks.putIfAbsent(label, command)
@@ -561,3 +562,5 @@ object EnvironmentSetupLogic {
         "pi",
     )
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

@@ -10,19 +10,19 @@ internal object CodexConfigAdapter : AgentConfigAdapter {
         access: AgentConfigFileAccess,
     ): Map<String, Any?> {
         val configToml = access.read(
-            CODEX_CONFIG_TOML_PATH,
+            input.setupPath(CODEX_CONFIG_TOML_PATH, AgentRuntimeDefaults.CODEX_HOME),
             "codex-agent-config-read",
         )
         val provider = input.provider
         val authJson = if (input.usesHostManagedProvider) "" else access.read(
-            CODEX_AUTH_JSON_PATH,
+            input.setupPath(CODEX_AUTH_JSON_PATH, AgentRuntimeDefaults.CODEX_HOME),
             "codex-agent-auth-read",
         )
         return linkedMapOf(
             "agentId" to input.agentId,
             "kind" to "codex",
-            "configPath" to CODEX_CONFIG_TOML_DISPLAY_PATH,
-            "authPath" to CODEX_AUTH_JSON_DISPLAY_PATH,
+            "configPath" to input.setupPath(CODEX_CONFIG_TOML_DISPLAY_PATH, "~/.codex"),
+            "authPath" to input.setupPath(CODEX_AUTH_JSON_DISPLAY_PATH, "~/.codex"),
             "baseUrl" to (if (input.usesHostManagedProvider) {
                 input.providerProfile?.baseUrl.orEmpty()
             } else provider?.baseUrl ?: extractTomlString(configToml, "base_url").orEmpty()),
@@ -48,7 +48,7 @@ internal object CodexConfigAdapter : AgentConfigAdapter {
             // Saving offline settings must not manufacture a usable route or
             // fetch credentials. The next launch writes its actual relay URL.
             return listOf(AgentConfigWrite(
-                path = CODEX_MODEL_CATALOG_JSON_PATH,
+                path = input.setupPath(CODEX_MODEL_CATALOG_JSON_PATH, AgentRuntimeDefaults.CODEX_HOME),
                 content = buildCodexModelCatalogJson(catalog),
                 executorKey = "codex-agent-config-write",
             ))
@@ -77,24 +77,24 @@ internal object CodexConfigAdapter : AgentConfigAdapter {
         ))
         return listOf(
             AgentConfigWrite(
-                path = CODEX_CONFIG_TOML_PATH,
+                path = input.setupPath(CODEX_CONFIG_TOML_PATH, AgentRuntimeDefaults.CODEX_HOME),
                 content = buildCodexConfigToml(
                     baseUrl = mapping.codexBaseUrl ?: normalizeCodexBaseUrl(baseUrl),
                     model = mapping.codexModel ?: resolvedModel,
                     wireApi = mapping.codexWireApi ?: OpenAiWireApi.RESPONSES,
-                    modelCatalogPath = CODEX_MODEL_CATALOG_JSON_PATH,
+                    modelCatalogPath = input.setupPath(CODEX_MODEL_CATALOG_JSON_PATH, AgentRuntimeDefaults.CODEX_HOME),
                     envHttpHeaders = mapping.codexEnvHttpHeaders,
                     authentication = provider.authentication,
                 ),
                 executorKey = "codex-agent-config-write",
             ),
             AgentConfigWrite(
-                path = CODEX_AUTH_JSON_PATH,
+                path = input.setupPath(CODEX_AUTH_JSON_PATH, AgentRuntimeDefaults.CODEX_HOME),
                 content = buildCodexAuthJson(apiKey),
                 executorKey = "codex-agent-config-write",
             ),
             AgentConfigWrite(
-                path = CODEX_MODEL_CATALOG_JSON_PATH,
+                path = input.setupPath(CODEX_MODEL_CATALOG_JSON_PATH, AgentRuntimeDefaults.CODEX_HOME),
                 content = buildCodexModelCatalogJson(
                     providerModels = providerModels,
                     provider = provider,
@@ -111,10 +111,10 @@ internal object CodexConfigAdapter : AgentConfigAdapter {
         }
         val headerBindings = provider?.let { buildAcpHeaderBindings(it.customHeaders) }
         val environment = if (provider == null) {
-            mapOf("CODEX_HOME" to AgentRuntimeDefaults.CODEX_HOME)
+            mapOf("CODEX_HOME" to (input.home ?: AgentRuntimeDefaults.CODEX_HOME))
         } else {
             mapOf(
-                "CODEX_HOME" to AgentRuntimeDefaults.CODEX_HOME,
+                "CODEX_HOME" to (input.home ?: AgentRuntimeDefaults.CODEX_HOME),
                 "OPENAI_BASE_URL" to normalizeCodexBaseUrl(provider.baseUrl),
                 "OPENAI_API_KEY" to provider.apiKey
             ) + headerBindings?.environment.orEmpty()
@@ -130,6 +130,11 @@ internal object CodexConfigAdapter : AgentConfigAdapter {
             codexWireApi = provider?.let { OpenAiWireApi.RESPONSES },
             codexBaseUrl = provider?.baseUrl?.let(::normalizeCodexBaseUrl),
             codexEnvHttpHeaders = headerBindings?.envHttpHeaders.orEmpty(),
+            // Without a Provider the file belongs to the user; only the limit is written.
+            launchConfigPath = input.setupPath(CODEX_CONFIG_TOML_PATH, AgentRuntimeDefaults.CODEX_HOME)
+                .takeIf { provider == null && input.contextLimit != null },
+            launchConfigExecutorKey = "codex-agent-config-read"
+                .takeIf { provider == null && input.contextLimit != null },
         )
     }
 
@@ -139,16 +144,22 @@ internal object CodexConfigAdapter : AgentConfigAdapter {
         providerModels: List<ProviderModelOption>,
         existingConfig: String,
     ): List<AgentConfigWrite> {
-        val provider = input.provider ?: return emptyList()
+        val provider = input.provider ?: return listOfNotNull(input.contextLimit?.let { limit ->
+            AgentConfigWrite(
+                path = input.setupPath(CODEX_CONFIG_TOML_PATH, AgentRuntimeDefaults.CODEX_HOME),
+                content = withCodexContextLimit(existingConfig, limit),
+                executorKey = "codex-agent-config-write",
+            )
+        })
         val model = mapping.codexModel ?: return emptyList()
         return buildList {
             add(AgentConfigWrite(
-                path = CODEX_CONFIG_TOML_PATH,
+                path = input.setupPath(CODEX_CONFIG_TOML_PATH, AgentRuntimeDefaults.CODEX_HOME),
                 content = buildCodexConfigToml(
                     baseUrl = mapping.codexBaseUrl ?: provider.baseUrl,
                     model = model,
                     wireApi = mapping.codexWireApi ?: OpenAiWireApi.RESPONSES,
-                    modelCatalogPath = CODEX_MODEL_CATALOG_JSON_PATH,
+                    modelCatalogPath = input.setupPath(CODEX_MODEL_CATALOG_JSON_PATH, AgentRuntimeDefaults.CODEX_HOME),
                     envHttpHeaders = mapping.codexEnvHttpHeaders,
                     authentication = provider.authentication,
                 ),
@@ -157,12 +168,12 @@ internal object CodexConfigAdapter : AgentConfigAdapter {
             // env_key bypasses any earlier auth.json without deleting a user's
             // existing login. A process grant must never be persisted there.
             if (!provider.isHostManaged) add(AgentConfigWrite(
-                path = CODEX_AUTH_JSON_PATH,
+                path = input.setupPath(CODEX_AUTH_JSON_PATH, AgentRuntimeDefaults.CODEX_HOME),
                 content = buildCodexAuthJson(provider.apiKey),
                 executorKey = "codex-agent-config-write",
             ))
             add(AgentConfigWrite(
-                path = CODEX_MODEL_CATALOG_JSON_PATH,
+                path = input.setupPath(CODEX_MODEL_CATALOG_JSON_PATH, AgentRuntimeDefaults.CODEX_HOME),
                 content = buildCodexModelCatalogJson(
                     providerModels = providerModels,
                     provider = provider,
@@ -173,13 +184,32 @@ internal object CodexConfigAdapter : AgentConfigAdapter {
     }
 }
 
+internal const val CLAUDE_HOME = "/root/.claude"
+
 internal object ClaudeCodeConfigAdapter : AgentConfigAdapter {
+    /**
+     * The shared Provider's catalog would restrict a signed-in account to that
+     * Provider's models. Null when settings.json holds no catalog.
+     */
+    fun withoutModelCatalog(input: AgentProviderMappingInput, settingsJson: String): AgentConfigWrite? {
+        if (settingsJson.isBlank()) return null
+        val settings = JsonParser.parseString(settingsJson).asJsonObject
+        settings.remove("availableModels") ?: return null
+        return AgentConfigWrite(
+            settingsPath(input), settings.toString(), "claude-model-catalog-write",
+        )
+    }
+
+    fun settingsPath(input: AgentProviderMappingInput): String =
+        input.setupPath(CLAUDE_SETTINGS_CONFIG_PATH, CLAUDE_HOME)
+
     override fun launchConfigWrites(
         input: AgentProviderMappingInput,
         mapping: AgentProviderMapping,
         providerModels: List<ProviderModelOption>,
         existingConfig: String,
     ): List<AgentConfigWrite> {
+        if (input.provider == null) return emptyList()
         val model = input.model ?: return emptyList()
         val settings = if (existingConfig.isBlank()) com.google.gson.JsonObject()
             else JsonParser.parseString(existingConfig).asJsonObject
@@ -187,7 +217,7 @@ internal object ClaudeCodeConfigAdapter : AgentConfigAdapter {
             (providerModels.map { it.id } + model).filter { it.isNotBlank() }.distinct(),
         ))
         return listOf(AgentConfigWrite(
-            CLAUDE_SETTINGS_CONFIG_PATH, settings.toString(), "claude-model-catalog-write",
+            input.setupPath(CLAUDE_SETTINGS_CONFIG_PATH, CLAUDE_HOME), settings.toString(), "claude-model-catalog-write",
         ))
     }
 
@@ -197,15 +227,37 @@ internal object ClaudeCodeConfigAdapter : AgentConfigAdapter {
     ): Map<String, Any?> = linkedMapOf(
         "agentId" to input.agentId,
         "kind" to "json",
-        "path" to CLAUDE_SETTINGS_JSON_DISPLAY_PATH,
+        "path" to input.setupPath(CLAUDE_SETTINGS_JSON_DISPLAY_PATH, "~/.claude"),
         "content" to access.read(
-            CLAUDE_SETTINGS_CONFIG_PATH,
+            input.setupPath(CLAUDE_SETTINGS_CONFIG_PATH, CLAUDE_HOME),
             "agent-config-read-${input.agentId}",
         ).ifBlank { DEFAULT_EMPTY_JSON_FILE },
     )
 
+    override suspend fun settingConfigWrites(
+        input: AgentProviderMappingInput,
+        edit: AgentConfigSettingEdit,
+        access: AgentConfigFileAccess,
+    ): List<AgentConfigWrite> {
+        val path = settingsPath(input)
+        val existing = access.read(path, "agent-config-read-${input.agentId}")
+        return listOf(AgentConfigWrite(
+            path, withJsonSetting(existing, edit, "settings.json"), "agent-config-write-${input.agentId}",
+        ))
+    }
+
     override fun map(input: AgentProviderMappingInput): AgentProviderMapping {
-        val provider = input.provider ?: return AgentProviderMapping()
+        val setupEnvironment = input.home?.let { mapOf("CLAUDE_CONFIG_DIR" to it) }.orEmpty()
+        val limitEnvironment = buildMap {
+            input.contextLimit?.let { limit ->
+                // The first value sizes a gateway model id Claude does not know,
+                // the second one (minimum 100000) also applies to known models.
+                put("CLAUDE_CODE_MAX_CONTEXT_TOKENS", limit.toString())
+                if (limit >= 100_000) put("CLAUDE_CODE_AUTO_COMPACT_WINDOW", limit.toString())
+            }
+        }
+        val provider = input.provider
+            ?: return AgentProviderMapping(environment = setupEnvironment + limitEnvironment)
         val model = input.model?.trim()?.takeIf { it.isNotEmpty() }
         val anthropicBaseUrl = normalizeClaudeCodeBaseUrl(provider.baseUrl)
         val customHeaders = provider.customHeaders
@@ -215,9 +267,10 @@ internal object ClaudeCodeConfigAdapter : AgentConfigAdapter {
         // route. Pass the selected credentials/model to Claude; the actual
         // request owns compatibility errors, not the Provider's protocol label.
         return AgentProviderMapping(
-            launchConfigPath = CLAUDE_SETTINGS_CONFIG_PATH,
+            launchConfigPath = input.setupPath(CLAUDE_SETTINGS_CONFIG_PATH, CLAUDE_HOME),
             launchConfigExecutorKey = "claude-model-catalog-read",
             environment = buildMap {
+                putAll(setupEnvironment)
                 put("ANTHROPIC_BASE_URL", anthropicBaseUrl)
                 put("ANTHROPIC_API_KEY", provider.apiKey)
                 put("ANTHROPIC_AUTH_TOKEN", provider.apiKey)
@@ -231,6 +284,7 @@ internal object ClaudeCodeConfigAdapter : AgentConfigAdapter {
                     put("ANTHROPIC_MODEL", model)
                     put("ANTHROPIC_SMALL_FAST_MODEL", model)
                 }
+                putAll(limitEnvironment)
             }
         )
     }
@@ -253,7 +307,7 @@ internal object ClaudeCodeConfigAdapter : AgentConfigAdapter {
         }
         return listOf(
             AgentConfigWrite(
-                path = CLAUDE_SETTINGS_CONFIG_PATH,
+                path = input.setupPath(CLAUDE_SETTINGS_CONFIG_PATH, CLAUDE_HOME),
                 content = content,
                 executorKey = "agent-config-write-${input.agentId}",
             ),
@@ -276,12 +330,13 @@ internal object KimiCodeConfigAdapter : AgentConfigAdapter {
         val provider = input.provider ?: return emptyList()
         val model = input.model ?: return emptyList()
         return buildKimiCodeManagedFiles(provider, model, providerModels = providerModels).map { (path, content) ->
-            AgentConfigWrite(path, content, "kimi-agent-config-write")
+            AgentConfigWrite(input.setupPath(path, KIMI_CODE_HOME), content, "kimi-agent-config-write")
         }
     }
 
     override fun map(input: AgentProviderMappingInput): AgentProviderMapping =
         AgentProviderMapping(environment = kimiCodeBaseEnvironment() +
+            input.home?.let { mapOf("KIMI_CODE_HOME" to it) }.orEmpty() +
             if (input.provider?.isHostManaged == true) {
                 mapOf("OPENAI_API_KEY" to input.provider.apiKey)
             } else emptyMap())
@@ -295,25 +350,33 @@ internal object OpenCodeConfigAdapter : AgentConfigAdapter {
     ): Map<String, Any?> = linkedMapOf(
         "agentId" to input.agentId,
         "kind" to "jsonc",
-        "path" to OPENCODE_CONFIG_JSON_DISPLAY_PATH,
+        "path" to input.setupPath(OPENCODE_CONFIG_JSON_DISPLAY_PATH, "~"),
         "content" to access.read(
-            OPENCODE_CONFIG_PATH,
+            input.setupPath(OPENCODE_CONFIG_PATH, "/root"),
             "agent-config-read-${input.agentId}",
         ).ifBlank { DEFAULT_EMPTY_JSON_FILE },
     )
 
     override fun map(input: AgentProviderMappingInput): AgentProviderMapping {
-        val provider = input.provider ?: return AgentProviderMapping()
+        // OpenCode resolves config, login and state through the XDG base directories.
+        val setupEnvironment = input.home?.let {
+            mapOf(
+                "XDG_CONFIG_HOME" to "$it/.config",
+                "XDG_DATA_HOME" to "$it/.local/share",
+                "XDG_STATE_HOME" to "$it/.local/state",
+            )
+        }.orEmpty()
+        val provider = input.provider ?: return AgentProviderMapping(environment = setupEnvironment)
         val model = input.model?.trim()?.takeIf { it.isNotEmpty() }
         val headerBindings = buildAcpHeaderBindings(provider.customHeaders)
         return AgentProviderMapping(
             environment = mapOf(
                 "OPENAI_BASE_URL" to normalizeOpenCodeBaseUrl(provider.baseUrl),
                 "OPENAI_API_KEY" to provider.apiKey
-            ) + headerBindings.environment,
+            ) + headerBindings.environment + setupEnvironment,
             openCodeModel = model?.let { "$OPEN_CODE_PROVIDER_ID/$it" },
             openCodeBaseUrl = normalizeOpenCodeBaseUrl(provider.baseUrl),
-            launchConfigPath = OPENCODE_CONFIG_PATH,
+            launchConfigPath = input.setupPath(OPENCODE_CONFIG_PATH, "/root"),
             launchConfigExecutorKey = "opencode-agent-config-read",
         )
     }
@@ -328,7 +391,7 @@ internal object OpenCodeConfigAdapter : AgentConfigAdapter {
         val model = mapping.openCodeModel ?: return emptyList()
         return listOf(
             AgentConfigWrite(
-                path = OPENCODE_CONFIG_PATH,
+                path = input.setupPath(OPENCODE_CONFIG_PATH, "/root"),
                 content = buildOpenCodeConfigJson(
                     model = model,
                     baseUrl = mapping.openCodeBaseUrl ?: provider.baseUrl,
@@ -356,7 +419,7 @@ internal object OpenCodeConfigAdapter : AgentConfigAdapter {
         requireJsonObjectLike(content, "opencode.json")
         return listOf(
             AgentConfigWrite(
-                path = OPENCODE_CONFIG_PATH,
+                path = input.setupPath(OPENCODE_CONFIG_PATH, "/root"),
                 content = content,
                 executorKey = "agent-config-write-${input.agentId}",
             ),
@@ -375,6 +438,15 @@ private fun requireJsonObjectLike(content: String, name: String) {
     require(trimmed.startsWith("{") && trimmed.endsWith("}")) {
         "$name must contain a JSON object."
     }
+}
+
+/** Sets Codex's top-level context window and keeps every other line of the user's file. */
+internal fun withCodexContextLimit(toml: String, limit: Int): String {
+    val lines = toml.lines()
+    val firstTable = lines.indexOfFirst { it.trimStart().startsWith("[") }.takeIf { it >= 0 } ?: lines.size
+    val ownKey = Regex("""\s*model_context_window\s*=.*""")
+    val kept = lines.filterIndexed { index, line -> index >= firstTable || !ownKey.matches(line) }
+    return "model_context_window = $limit\n" + kept.joinToString("\n")
 }
 
 internal fun buildCodexConfigToml(

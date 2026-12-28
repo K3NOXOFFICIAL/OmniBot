@@ -105,7 +105,9 @@ data class RemoteMcpToolDescriptor(
     val serverName: String,
     val toolName: String,
     val description: String,
-    val inputSchema: Map<String, Any?> = emptyMap()
+    val inputSchema: Map<String, Any?> = emptyMap(),
+    /** The server's `readOnlyHint`. A hint for scheduling, never for approval. */
+    val readOnly: Boolean = false,
 ) {
     val encodedToolName: String
         get() = "mcp__${serverId}__${toolName}"

@@ -1,0 +1,19 @@
+<resources>
+    <string name="assistant_listening">جارٍ الاستماع…</string>
+    <string name="assistant_transcribing">جارٍ تحويل الكلام إلى نص…</string>
+    <string name="assistant_working">جارٍ العمل…</string>
+    <string name="assistant_locked">افتح قفل الجهاز لاستخدام المساعد</string>
+    <string name="assistant_unlock">فتح القفل</string>
+    <string name="assistant_microphone">يلزم إذن الميكروفون</string>
+    <string name="assistant_allow">سماح</string>
+    <string name="assistant_not_selected">اختر هذا التطبيق كمساعد رقمي افتراضي أولاً</string>
+    <string name="assistant_open_settings">فتح الإعدادات</string>
+    <string name="assistant_speech_setup">أعدّ الإدخال الصوتي في إعدادات الصوت أولاً</string>
+    <string name="assistant_no_speech">لم يُسمع شيء. حاول مرة أخرى.</string>
+    <string name="assistant_error">حدث خطأ. حاول مرة أخرى.</string>
+    <string name="assistant_retry">إعادة المحاولة</string>
+    <string name="assistant_open_chat">فتح المحادثة</string>
+    <string name="assistant_done">تم</string>
+    <string name="assistant_tap_to_speak">اضغط للتحدث</string>
+    <string name="assistant_approval">بانتظار موافقتك في المحادثة</string>
+</resources>

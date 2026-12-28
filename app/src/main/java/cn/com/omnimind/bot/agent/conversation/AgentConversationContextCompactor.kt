@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.assists.controller.http.HttpController
 import cn.com.omnimind.baselib.llm.AssistantToolCall
 import cn.com.omnimind.baselib.llm.ChatCompletionMessage
@@ -70,9 +71,7 @@ open class AgentConversationContextCompactor(
 
     companion object {
         const val DEFAULT_PROMPT_TOKEN_THRESHOLD = 128_000
-        private const val MAX_AUTO_COMPACTION_RESERVE_TOKENS = 16_384
         private const val MIN_AUTO_COMPACTION_RESERVE_TOKENS = 2_048
-        private const val AUTO_COMPACTION_RESERVE_DIVISOR = 8
         const val DEFAULT_AGENT_MODEL_SCENE = "scene.dispatch.model"
         private const val TAG = "AgentConversationContextCompactor"
         private val EPHEMERAL_CACHE_CONTROL = mapOf("type" to "ephemeral")
@@ -128,10 +127,10 @@ Do NOT continue the conversation or answer questions inside it. Do NOT translate
             "Generate the replacement context summary now."
 
         internal fun completedSummary(accumulator: AgentLlmStreamAccumulator): String {
-            check(accumulator.canFinalizeOnClosed()) { "上下文摘要连接在完成前关闭，未提交检查点。" }
+            check(accumulator.canFinalizeOnClosed()) { t("上下文摘要连接在完成前关闭，未提交检查点。", "The context summary connection closed before it finished. No checkpoint was saved.") }
             val turn = accumulator.buildTurn()
             check(turn.finishReason !in setOf("length", "max_tokens", "max_output_tokens")) {
-                "上下文摘要因输出限制被截断，未提交检查点。"
+                t("上下文摘要因输出限制被截断，未提交检查点。", "The context summary was cut off by the output limit. No checkpoint was saved.")
             }
             return turn.message.contentText().trim()
         }
@@ -164,9 +163,9 @@ Do NOT continue the conversation or answer questions inside it. Do NOT translate
         internal fun resolveAutoCompactionTrigger(contextCapacityTokens: Int): Int {
             val capacity = contextCapacityTokens.coerceAtLeast(1)
             if (capacity == 1) return 1
-            val adaptiveReserve = (capacity / AUTO_COMPACTION_RESERVE_DIVISOR)
+            val adaptiveReserve = (capacity / RuntimeTunables.COMPACTION_RESERVE_DIVISOR.get())
                 .coerceAtLeast(MIN_AUTO_COMPACTION_RESERVE_TOKENS)
-                .coerceAtMost(MAX_AUTO_COMPACTION_RESERVE_TOKENS)
+                .coerceAtMost(RuntimeTunables.COMPACTION_MAX_RESERVE_TOKENS.get())
             val reserve = adaptiveReserve.coerceAtMost((capacity / 2).coerceAtLeast(1))
             return (capacity - reserve).coerceAtLeast(1)
         }
@@ -178,6 +177,9 @@ Do NOT continue the conversation or answer questions inside it. Do NOT translate
             val stored = storedThreshold?.takeIf { it > 0 }
             val modelLimit = modelContextLimit?.takeIf { it > 0 }
             return when {
+                // Every conversation starts at the default. Another value is the user's
+                // explicit choice, which also outranks a wrong or missing catalog entry.
+                stored != null && stored > DEFAULT_PROMPT_TOKEN_THRESHOLD -> stored
                 stored != null && modelLimit != null -> minOf(stored, modelLimit)
                 stored != null -> stored
                 modelLimit != null -> modelLimit
@@ -301,17 +303,16 @@ Do NOT continue the conversation or answer questions inside it. Do NOT translate
         force: Boolean
     ): List<ChatCompletionMessage> {
         // A caller's preferred budget must never enlarge the model's capacity.
-        val capacity = resolveEffectiveContextCapacity(
-            storedThreshold = promptTokenThresholdOverride ?: resolvePromptTokenThreshold(conversationId),
-            modelContextLimit = resolveModelContextThreshold(),
-        )
+        val capacity = promptTokenThresholdOverride?.takeIf { it > 0 }
+            ?.let { minOf(it, resolveModelContextThreshold() ?: it) }
+            ?: resolvePromptTokenThreshold(conversationId)
         val trigger = resolveAutoCompactionTrigger(capacity)
         val estimated = contextTokens ?: AgentContextBudget.estimate(messages, toolTokens = requestOverheadTokens)
         if (conversationId != null && conversationId > 0 && promptTokens != null) {
             historyRepository.updatePromptTokenUsage(conversationId, promptTokens)
         }
         val messageBudget = trigger - requestOverheadTokens
-        check(messageBudget > 0) { "工具定义已超过上下文预算，请减少启用的工具。" }
+        check(messageBudget > 0) { t("工具定义已超过上下文预算，请减少启用的工具。", "The tool definitions exceed the context budget. Enable fewer tools.") }
         if (!force && estimated <= trigger) return messages
 
         val checkpointRevision = conversationId?.takeIf { it > 0 }?.let {
@@ -325,16 +326,16 @@ Do NOT continue the conversation or answer questions inside it. Do NOT translate
             if (bounded != messages && AgentContextBudget.estimate(bounded) <= messageBudget) return bounded
             val keepRecent = minOf(20_000, messageBudget / 2).coerceAtLeast(1)
             val cut = AgentContextBudget.cutPoint(bounded, keepRecent)
-                ?: error("上下文超过预算，当前输入没有可安全压缩的已完成片段。请减小本次输入。")
+                ?: error(t("上下文超过预算，当前输入没有可安全压缩的已完成片段。请减小本次输入。", "The context exceeds the budget and the current input has no completed part that can be compacted safely. Make this input smaller."))
             val prefix = bounded.take(cut).filter { it.role != "system" &&
                 !AgentConversationHistorySupport.isContextSummaryMessage(it) }
-            check(prefix.isNotEmpty()) { "上下文没有可压缩内容；未发送超限请求。" }
+            check(prefix.isNotEmpty()) { t("上下文没有可压缩内容；未发送超限请求。", "The context has nothing to compact. The oversized request was not sent.") }
             val previousSummary = bounded.firstOrNull(AgentConversationHistorySupport::isContextSummaryMessage)
                 ?.let(AgentConversationHistorySupport::extractContextSummaryText)
             val summary = summarizeWithinBudget(previousSummary, prefix, capacity)
             val rebuilt = AgentContextBudget.rebuild(bounded, cut, summary, activePromptInputs)
             check(AgentContextBudget.estimate(rebuilt) <= messageBudget) {
-                "压缩后上下文仍超过预算；原始历史已保留，未发送超限请求。"
+                t("压缩后上下文仍超过预算；原始历史已保留，未发送超限请求。", "The context still exceeds the budget after compaction. The original history is kept and the oversized request was not sent.")
             }
             if (conversationId != null && conversationId > 0) {
                 // Resolve the journal boundary only by canonical message identity.
@@ -403,13 +404,13 @@ Do NOT continue the conversation or answer questions inside it. Do NOT translate
             AgentContextBudget.textTokens(existingSummary.orEmpty()) +
             AgentContextBudget.textTokens(FINAL_USER_PROMPT) + 32
         check(inputTokens < resolveAutoCompactionTrigger(summaryCapacity)) {
-            "待压缩内容仍超过摘要请求预算；原始历史已保留，请减小输入或使用更大上下文模型。"
+            t("待压缩内容仍超过摘要请求预算；原始历史已保留，请减小输入或使用更大上下文模型。", "The content to compact still exceeds the summary request budget. The original history is kept. Make the input smaller or use a model with a larger context.")
         }
         val outputBudget = ((capacity - resolveAutoCompactionTrigger(capacity)) * 0.8).toInt().coerceAtLeast(1)
         val references = AgentContextToolReferences.checkpointSuffix(bounded, minOf(512, outputBudget / 5))
         val referenceTokens = AgentContextBudget.textTokens(references).toInt()
         return requestCompactedSummary(request, (outputBudget - referenceTokens).coerceAtLeast(1)).trim().also {
-            check(it.isNotEmpty()) { "上下文压缩未返回有效摘要；未发送原始超限上下文。" }
+            check(it.isNotEmpty()) { t("上下文压缩未返回有效摘要；未发送原始超限上下文。", "Context compaction returned no valid summary. The original oversized context was not sent.") }
         } + references
     }
 
@@ -458,7 +459,7 @@ Do NOT continue the conversation or answer questions inside it. Do NOT translate
         val capacity = resolvePromptTokenThreshold(conversationId)
         val summary = summarizeWithinBudget(existingSummary, messagesToCompact, capacity)
         check(AgentContextBudget.textTokens(summary) < resolveAutoCompactionTrigger(capacity)) {
-            "摘要仍超过上下文预算；原始历史已保留。"
+            t("摘要仍超过上下文预算；原始历史已保留。", "The summary still exceeds the context budget. The original history is kept.")
         }
         if (summary.isBlank()) {
             return CompactionOutcome(
@@ -566,3 +567,5 @@ Do NOT continue the conversation or answer questions inside it. Do NOT translate
     }
 
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

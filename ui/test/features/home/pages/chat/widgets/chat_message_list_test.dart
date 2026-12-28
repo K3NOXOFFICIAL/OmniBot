@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/services/agent_event_reducer.dart';
 import 'package:ui/features/home/pages/chat/services/chat_conversation_runtime_coordinator.dart';
 import 'package:ui/features/home/pages/command_overlay/widgets/cards/deep_thinking_card.dart';
@@ -21,6 +22,12 @@ import 'package:ui/services/storage_service.dart';
 import 'package:ui/widgets/navigation/page_route.dart';
 
 void main() {
+  // These tests check the Chinese text.
+  setUp(
+    () => LegacyTextLocalizer.setResolvedLocale(const Locale('zh')),
+  );
+  tearDown(LegacyTextLocalizer.clearResolvedLocale);
+
   testWidgets('Na same-ID server completion refreshes the cached run header', (tester) async {
     final messages = ObservableChatMessageList();
     final controller = ScrollController();

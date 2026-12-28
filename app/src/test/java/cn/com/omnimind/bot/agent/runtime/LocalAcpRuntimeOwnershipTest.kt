@@ -30,7 +30,7 @@ class LocalAcpRuntimeOwnershipTest {
             context, scope, mock(AgentSessionBindingRepository::class.java), store,
             ownerAgentId = owner.id,
             currentDistribution = { TerminalDistribution.alpine },
-            prepareLaunchEnvironment = { _, _ ->
+            prepareLaunchEnvironment = { _, _, _ ->
                 preparations++
                 error("A different owner must fail before preparing a connection")
             },

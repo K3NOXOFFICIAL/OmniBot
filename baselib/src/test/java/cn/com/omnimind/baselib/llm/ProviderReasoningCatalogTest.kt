@@ -138,7 +138,7 @@ class ProviderReasoningCatalogTest {
             ProviderModelOption("deepseek-v4-pro"),
         )
         assertEquals(listOf("high", "max"), qwen.supportedReasoningLevels)
-        assertEquals(false, qwen.reasoningCanDisable)
+        assertNull(qwen.reasoningCanDisable)
         assertEquals("qwen", qwen.reasoningWireFormat)
         assertEquals(true, qwen.reasoningEffortSupported)
         val deepseek = catalog.enrich(profile("https://api.deepseek.com/v1"), ProviderModelOption("deepseek-v4-pro"))

@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.tool.handlers
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.privileged.PrivilegedActionPolicy
 import cn.com.omnimind.baselib.privileged.PrivilegedCapabilityManager
 import cn.com.omnimind.baselib.privileged.PrivilegedResult
@@ -35,12 +36,12 @@ class PrivilegedToolHandler(
                 .reserve(env.workspaceDescriptor.id, parsed.sessionId, env.acpSessionId)
             val status = access.status
             if (!status.isGranted()) return ToolExecutionResult.Error(name, helper.localized(
-                if (parsed.sessionId == null) "高权限能力不可用，请在权限设置中启用 Root 或授权 Shizuku。"
-                else "高权限 shell 会话已失效或不属于当前对话。"
+                if (parsed.sessionId == null) t("高权限能力不可用，请在权限设置中启用 Root 或授权 Shizuku。", "Privileged access is unavailable. Enable Root or authorize Shizuku in the permission settings.")
+                else t("高权限 shell 会话已失效或不属于当前对话。", "The privileged shell session expired or does not belong to this conversation.")
             ))
             if (name == "android_privileged_action" &&
                 !PrivilegedActionPolicy.isSupported(parsed.action, status.backend, arguments = parsed.arguments)) {
-                return ToolExecutionResult.Error(name, helper.localized("当前后端不支持该动作：${parsed.action}"))
+                return ToolExecutionResult.Error(name, helper.localized(t("当前后端不支持该动作：${parsed.action}", "The current backend does not support this action: ${parsed.action}")))
             }
             if (parsed.command != null) {
                 PrivilegedActionPolicy.blockedCommandReason(parsed.command)?.let {
@@ -69,7 +70,7 @@ class PrivilegedToolHandler(
                 if (access.isValid()) "高权限操作未获得用户授权，命令未执行。" else "权限或后端已变化，操作未执行。"
             ))
             toolHandle.throwIfStopRequested()
-            helper.reportToolProgress(callback, name, "正在执行高权限操作", mapOf(
+            helper.reportToolProgress(callback, name, t("正在执行高权限操作", "Running a privileged operation"), mapOf(
                 "action" to parsed.action, "backend" to status.backend.name, "provider" to status.provider.name,
                 "sessionId" to parsed.sessionId, "command" to parsed.command,
             ), toolHandle = toolHandle)
@@ -93,12 +94,12 @@ class PrivilegedToolHandler(
             }
             projectResult(name, parsed, result, env.workspaceDescriptor)
         } catch (error: CancellationException) { throw error
-        } catch (error: Exception) { helper.errorResult(name, error.message, "高权限操作执行失败") }
+        } catch (error: Exception) { helper.errorResult(name, error.message, t("高权限操作执行失败", "The privileged operation failed")) }
     }
 
     private fun projectResult(name: String, parsed: Operation, result: PrivilegedResult, workspace: AgentWorkspaceDescriptor): ToolExecutionResult {
         if (result.requiresConfirmation || result.code == "confirmation_required") {
-            return ToolExecutionResult.Error(name, helper.localized("高级动作确认状态不一致，命令未执行。"))
+            return ToolExecutionResult.Error(name, helper.localized(t("高级动作确认状态不一致，命令未执行。", "The confirmation state of the advanced action does not match. The command was not run.")))
         }
         val artifacts = mutableListOf<ArtifactRef>()
         val sessionId = result.sessionId
@@ -194,3 +195,5 @@ internal object PrivilegedToolConfirmation {
         return allowed && valid()
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

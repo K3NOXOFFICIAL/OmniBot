@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.tool.handlers
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.bot.agent.AgentCallback
 import cn.com.omnimind.bot.agent.AgentExecutionEnvironment
 import cn.com.omnimind.bot.agent.AgentToolExecutionHandle
@@ -34,17 +35,17 @@ class MemoryLoadToolHandler(
         val toolName = toolCall.function.name
         return try {
             val slug = args["slug"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-            require(slug.isNotEmpty()) { "slug 不能为空" }
+            require(slug.isNotEmpty()) { t("slug 不能为空", "slug must not be empty") }
             val ltmIndex = env.longTermMemoryIndex
                 ?: return ToolExecutionResult.Error(
                     toolName,
-                    helper.localized("当前会话未启用长期记忆索引")
+                    helper.localized(t("当前会话未启用长期记忆索引", "The long-term memory index is not enabled in this conversation"))
                 )
 
             val entry = ltmIndex.get(slug)
                 ?: return ToolExecutionResult.Error(
                     toolName,
-                    helper.localized("未找到 slug=$slug 对应的长期记忆条目")
+                    helper.localized(t("未找到 slug=$slug 对应的长期记忆条目", "No long-term memory entry found for slug=$slug"))
                 )
 
             val payload = linkedMapOf<String, Any?>(
@@ -57,7 +58,7 @@ class MemoryLoadToolHandler(
             val payloadJson = helper.encodeLocalizedPayload(payload)
             ToolExecutionResult.ContextResult(
                 toolName = toolName,
-                summaryText = helper.localized("已加载长期记忆条目：${entry.title.take(40)}"),
+                summaryText = helper.localized(t("已加载长期记忆条目：${entry.title.take(40)}", "Loaded long-term memory entry: ${entry.title.take(40)}")),
                 previewJson = payloadJson,
                 rawResultJson = payloadJson,
                 success = true
@@ -73,3 +74,5 @@ class MemoryLoadToolHandler(
     }
 
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

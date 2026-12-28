@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
+import 'package:ui/l10n/l10n.dart';
 
 typedef NaGrantRequest = Future<Map<String, dynamic>> Function(
   String operation, {
@@ -72,7 +74,7 @@ Future<bool> _confirmGrant(
               onPressed: () {
                 if (!accepted) Navigator.of(dialog).pop(false);
               },
-              child: const Text('取消'),
+              child: Text(context.trLegacy('取消')),
             ),
             FilledButton(
               onPressed: () {
@@ -167,28 +169,28 @@ class _NaRepeatGrantButtonState extends State<NaRepeatGrantButton> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('职责：${action['routineTitle'] ?? action['routineId']}'),
-                Text('操作：${connector['tool']}'),
-                Text('账号：${account['label'] ?? account['id']}'),
+                Text(context.trLegacy('职责：${action['routineTitle'] ?? action['routineId']}')),
+                Text(context.trLegacy('操作：${connector['tool']}')),
+                Text(context.trLegacy('账号：${account['label'] ?? account['id']}')),
                 const SizedBox(height: 12),
-                const Text('准确参数'),
+                Text(context.trLegacy('准确参数')),
                 SelectableText(
                   const JsonEncoder.withIndent('  ').convert(action['args']),
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  '默认有效 30 天，仅限该职责以相同账号和参数重复执行；随时可撤销。',
+                Text(
+                  context.trLegacy('默认有效 30 天，仅限该职责以相同账号和参数重复执行；随时可撤销。'),
                 ),
                 if (action['status'] == 'pending') ...[
                   const SizedBox(height: 8),
-                  const Text('保存不会执行本次操作。'),
+                  Text(context.trLegacy('保存不会执行本次操作。')),
                 ],
               ],
             );
           },
         ),
-        '保存这项重复授权？',
-        '确认保存重复授权',
+        context.trLegacy('保存这项重复授权？'),
+        context.trLegacy('确认保存重复授权'),
       );
       _dialog = null;
       if (!accepted ||
@@ -206,7 +208,7 @@ class _NaRepeatGrantButtonState extends State<NaRepeatGrantButton> {
       await widget.onChanged?.call();
     } catch (_) {
       if (mounted && generation == _generation) {
-        setState(() => _error = '授权未能确认，请刷新后重新审核。');
+        setState(() => _error = context.trLegacy('授权未能确认，请刷新后重新审核。'));
       }
     } finally {
       _dialog = null;
@@ -226,10 +228,10 @@ class _NaRepeatGrantButtonState extends State<NaRepeatGrantButton> {
           onPressed: widget.disabled || _busy || _saved ? null : _review,
           child: Text(
             _saved
-                ? '重复授权已保存'
+                ? context.trLegacy('重复授权已保存')
                 : _busy
-                ? '正在确认重复授权…'
-                : '保存重复授权',
+                ? context.trLegacy('正在确认重复授权…')
+                : context.trLegacy('保存重复授权'),
           ),
         ),
         if (_error != null)
@@ -243,27 +245,27 @@ class _NaRepeatGrantButtonState extends State<NaRepeatGrantButton> {
 }
 
 String _grantStatus(dynamic value) =>
-    const {
-      'active': '有效',
-      'revoked': '已撤销',
-      'expired': '已到期',
-      'invalidated': '已失效',
-      'suspended': '已暂停，需重新审核',
+    {
+      'active': LegacyTextLocalizer.localize('有效'),
+      'revoked': LegacyTextLocalizer.localize('已撤销'),
+      'expired': LegacyTextLocalizer.localize('已到期'),
+      'invalidated': LegacyTextLocalizer.localize('已失效'),
+      'suspended': LegacyTextLocalizer.localize('已暂停，需重新审核'),
     }[value] ??
-    '状态待确认';
+    LegacyTextLocalizer.localize('状态待确认');
 String _grantReason(dynamic value) =>
-    const {
-      'expired': '授权期限已到期。',
-      'user_revoked': '你已撤销这项授权。',
-      'routine_deleted': '原职责已删除。',
-      'routine_changed': '职责已修改，需要重新审核。',
-      'connection_policy_changed': '连接配置已改变，需要重新审核。',
-      'account_or_schema_changed': '账号或工具定义已改变。',
-      'account_or_schema_unavailable': '无法验证原账号或工具定义。',
-      'unconfirmed_result': '上次操作结果不明确，需要先核实。',
-      'execution_interrupted': '上次执行中断，需要先核实结果。',
+    {
+      'expired': LegacyTextLocalizer.localize('授权期限已到期。'),
+      'user_revoked': LegacyTextLocalizer.localize('你已撤销这项授权。'),
+      'routine_deleted': LegacyTextLocalizer.localize('原职责已删除。'),
+      'routine_changed': LegacyTextLocalizer.localize('职责已修改，需要重新审核。'),
+      'connection_policy_changed': LegacyTextLocalizer.localize('连接配置已改变，需要重新审核。'),
+      'account_or_schema_changed': LegacyTextLocalizer.localize('账号或工具定义已改变。'),
+      'account_or_schema_unavailable': LegacyTextLocalizer.localize('无法验证原账号或工具定义。'),
+      'unconfirmed_result': LegacyTextLocalizer.localize('上次操作结果不明确，需要先核实。'),
+      'execution_interrupted': LegacyTextLocalizer.localize('上次执行中断，需要先核实结果。'),
     }[value] ??
-    '这项授权暂时不可用，请重新审核。';
+    LegacyTextLocalizer.localize('这项授权暂时不可用，请重新审核。');
 
 class NaConnectorGrantList extends StatefulWidget {
   const NaConnectorGrantList({
@@ -340,7 +342,7 @@ class _NaConnectorGrantListState extends State<NaConnectorGrantList> {
       );
     } catch (_) {
       if (mounted && generation == _generation) {
-        setState(() => _error = '暂时无法读取重复授权，请重试。');
+        setState(() => _error = context.trLegacy('暂时无法读取重复授权，请重试。'));
       }
     } finally {
       if (mounted && generation == _generation) {
@@ -356,9 +358,9 @@ class _NaConnectorGrantListState extends State<NaConnectorGrantList> {
     try {
       final accepted = await _confirmGrant(
         context,
-        const Text('撤销后，该职责需要重新审核才能再次执行这项操作。已经发出的远端操作不能撤回。'),
-        '撤销这项重复授权？',
-        '确认撤销',
+        Text(context.trLegacy('撤销后，该职责需要重新审核才能再次执行这项操作。已经发出的远端操作不能撤回。')),
+        context.trLegacy('撤销这项重复授权？'),
+        context.trLegacy('确认撤销'),
       );
       if (!accepted ||
           !mounted ||
@@ -373,7 +375,7 @@ class _NaConnectorGrantListState extends State<NaConnectorGrantList> {
       );
       if (!mounted || generation != _generation) return;
       final changed = _map(result['grant']);
-      if (changed['id'] != grant['id']) throw StateError('授权归属不符');
+      if (changed['id'] != grant['id']) throw StateError(context.trLegacy('授权归属不符'));
       setState(
         () => _grants = _grants
             .map((row) => row['id'] == grant['id'] ? changed : row)
@@ -381,7 +383,7 @@ class _NaConnectorGrantListState extends State<NaConnectorGrantList> {
       );
     } catch (_) {
       if (mounted && generation == _generation) {
-        setState(() => _error = '撤销结果未能确认，请刷新后核对。');
+        setState(() => _error = context.trLegacy('撤销结果未能确认，请刷新后核对。'));
       }
     } finally {
       if (mounted && generation == _generation) setState(() => _busy = null);
@@ -393,12 +395,12 @@ class _NaConnectorGrantListState extends State<NaConnectorGrantList> {
     key: const Key('na-connector-grants'),
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text('重复操作授权', style: Theme.of(context).textTheme.titleMedium),
+      Text(context.trLegacy('重复操作授权'), style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 6),
-      const Text('保存后，该职责再次执行相同操作无需重复审核。'),
+      Text(context.trLegacy('保存后，该职责再次执行相同操作无需重复审核。')),
       TextButton(
         onPressed: widget.disabled || _loading || _busy != null ? null : _load,
-        child: Text(_loading ? '正在读取授权…' : '刷新重复授权'),
+        child: Text(_loading ? context.trLegacy('正在读取授权…') : context.trLegacy('刷新重复授权')),
       ),
       if (_error != null)
         Text(
@@ -406,7 +408,7 @@ class _NaConnectorGrantListState extends State<NaConnectorGrantList> {
           style: TextStyle(color: Theme.of(context).colorScheme.error),
         ),
       if (!_loading && _error == null && _grants.isEmpty)
-        const Text('还没有重复操作授权。'),
+        Text(context.trLegacy('还没有重复操作授权。')),
       for (final grant in _grants)
         Padding(
           padding: const EdgeInsets.only(top: 12),
@@ -416,10 +418,10 @@ class _NaConnectorGrantListState extends State<NaConnectorGrantList> {
               Text(
                 '${grant['routineTitle'] ?? grant['routineId']} · ${_grantStatus(grant['status'])}',
               ),
-              Text('操作：${grant['tool']}'),
-              if (grant['noAuth'] != true) Text('账号：${grant['accountId']}'),
+              Text(context.trLegacy('操作：${grant['tool']}')),
+              if (grant['noAuth'] != true) Text(context.trLegacy('账号：${grant['accountId']}')),
               Text(
-                '到期：${DateTime.tryParse(grant['expiresAt']?.toString() ?? '')?.toLocal().toString().split('.').first ?? '待确认'}',
+                context.trLegacy('到期：${DateTime.tryParse(grant['expiresAt']?.toString() ?? '')?.toLocal().toString().split('.').first ?? context.trLegacy('待确认')}'),
               ),
               if (grant['status'] != 'active')
                 Text(_grantReason(grant['reason'])),
@@ -429,7 +431,7 @@ class _NaConnectorGrantListState extends State<NaConnectorGrantList> {
                   onPressed: widget.disabled || _busy != null
                       ? null
                       : () => _revoke(grant),
-                  child: Text(_busy == grant['id'] ? '正在确认…' : '撤销授权'),
+                  child: Text(_busy == grant['id'] ? context.trLegacy('正在确认…') : context.trLegacy('撤销授权')),
                 ),
             ],
           ),

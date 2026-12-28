@@ -41,6 +41,14 @@ class ChatMessageList extends StatefulWidget {
   final void Function(ChatMessageModel message, LongPressStartDetails details)?
   onUserMessageLongPressStart;
   final ValueChanged<ChatMessageModel>? onLatestUserMessageEditTap;
+
+  /// Tells which actions a finished reply offers now; null hides them.
+  final ChatReplyCapabilities? Function(
+    ChatMessageModel message,
+    bool isLatest,
+  )?
+  replyCapabilitiesFor;
+  final OnChatReplyAction? onReplyAction;
   final Future<void> Function()? onLoadMore;
   final bool hasMore;
   final Set<String> activeAgentTurnIds;
@@ -74,6 +82,8 @@ class ChatMessageList extends StatefulWidget {
     this.bottomOverlayInset = 0,
     this.onUserMessageLongPressStart,
     this.onLatestUserMessageEditTap,
+    this.replyCapabilitiesFor,
+    this.onReplyAction,
     this.onLoadMore,
     this.hasMore = false,
     this.activeAgentTurnIds = const <String>{},
@@ -614,17 +624,62 @@ class _ChatMessageListState extends State<ChatMessageList> {
     });
   }
 
+  static bool _isReplyText(ChatMessageModel message) =>
+      message.user == 2 &&
+      message.type == 1 &&
+      !message.isLoading &&
+      !message.isSummarizing &&
+      (message.text ?? '').trim().isNotEmpty;
+
+  static ChatMessageModel? _replyTextOf(AgentRunTimelineEntry entry) {
+    final group = entry.group;
+    if (group == null) {
+      return _isReplyText(entry.message!) ? entry.message : null;
+    }
+    return group.isRunning
+        ? null
+        : group.visibleMessagesOldestFirst.where(_isReplyText).lastOrNull;
+  }
+
+  /// The actions of a turn sit under its last text only.
+  ({ChatMessageModel message, ChatReplyCapabilities capabilities})?
+  _replyActionsOf(AgentRunTimelineEntry entry, int dataIndex) {
+    final capabilitiesFor = widget.replyCapabilitiesFor;
+    final reply = capabilitiesFor == null ? null : _replyTextOf(entry);
+    if (reply == null) return null;
+    final entries = _resolveTimelineEntries(
+      _observableMessages ?? widget.messages,
+    );
+    var isLatest = true;
+    for (var index = dataIndex - 1; index >= 0; index--) {
+      if (entries[index].isUserMessage) {
+        isLatest = false;
+        break;
+      }
+      if (_replyTextOf(entries[index]) != null) return null;
+    }
+    final capabilities = capabilitiesFor!(reply, isLatest);
+    return capabilities == null
+        ? null
+        : (message: reply, capabilities: capabilities);
+  }
+
   Widget _buildTimelineListRow({
     required List<ChatMessageModel> messageSource,
     required AgentRunTimelineEntry entry,
+    required int dataIndex,
     required String? latestUserMessageId,
     required EdgeInsets padding,
   }) {
     final rowKey = ValueKey('chat-message-list-item-${entry.key}');
 
     Widget buildRow(AgentRunTimelineEntry rowEntry, {Key? key}) {
+      final reply = _replyActionsOf(rowEntry, dataIndex);
       return _ChatTimelineListRow(
         key: key,
+        reply: reply?.message,
+        replyCapabilities: reply?.capabilities,
+        onReplyAction: widget.onReplyAction,
         entry: rowEntry,
         latestUserMessageId: latestUserMessageId,
         onLatestUserMessageEditTap: widget.onLatestUserMessageEditTap,
@@ -778,6 +833,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
           child: _buildTimelineListRow(
             messageSource: messageSource,
             entry: entry,
+            dataIndex: dataIndex,
             latestUserMessageId: latestUserMessageId,
             padding: EdgeInsets.only(top: needTopPadding ? 24.0 : 0.0),
           ),
@@ -883,6 +939,9 @@ class _ChatTimelineListRow extends StatelessWidget {
     required this.onBeforeTaskExecute,
     this.latestUserMessageId,
     this.onLatestUserMessageEditTap,
+    this.reply,
+    this.replyCapabilities,
+    this.onReplyAction,
     this.onCancelTask,
     this.onRetryAgentMessage,
     this.parentScrollController,
@@ -900,6 +959,9 @@ class _ChatTimelineListRow extends StatelessWidget {
   final Future<void> Function() onBeforeTaskExecute;
   final String? latestUserMessageId;
   final ValueChanged<ChatMessageModel>? onLatestUserMessageEditTap;
+  final ChatMessageModel? reply;
+  final ChatReplyCapabilities? replyCapabilities;
+  final OnChatReplyAction? onReplyAction;
   final void Function(String taskId)? onCancelTask;
   final ValueChanged<ChatMessageModel>? onRetryAgentMessage;
   final ScrollController? parentScrollController;
@@ -926,6 +988,9 @@ class _ChatTimelineListRow extends StatelessWidget {
         onBeforeTaskExecute: onBeforeTaskExecute,
         onCancelTask: onCancelTask,
         onRetryAgentMessage: onRetryAgentMessage,
+        reply: reply,
+        replyCapabilities: replyCapabilities,
+        onReplyAction: onReplyAction,
         parentScrollController: parentScrollController,
         onParentScrollHandoff: onParentScrollHandoff,
         onRequestAuthorize: onRequestAuthorize,
@@ -948,6 +1013,8 @@ class _ChatTimelineListRow extends StatelessWidget {
       onBeforeTaskExecute: onBeforeTaskExecute,
       onCancelTask: onCancelTask,
       onRetryAgentMessage: () => onRetryAgentMessage?.call(currentMessage),
+      replyCapabilities: replyCapabilities,
+      onReplyAction: onReplyAction,
       enableThinkingCollapse: true,
       useAgentToolPresentation: useAcpPresentation,
       showThinkingAvatarOverride: null,

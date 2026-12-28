@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
+import 'package:ui/l10n/l10n.dart';
 import 'package:ui/services/agent_runtime_service.dart';
 
 typedef NaLocalTimeResolver = Future<Map<String, dynamic>> Function({
@@ -10,15 +12,15 @@ typedef NaLocalTimeResolver = Future<Map<String, dynamic>> Function({
   required String timezone,
 });
 
-const _weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-const _modes = {
-  'once': '只运行一次',
-  'interval': '按间隔',
-  'daily': '每天',
-  'weekly': '每周',
-  'monthly': '每月',
-  'event': '应用事件',
-  'cron': 'Cron（高级）',
+List<String> get _weekdays => [LegacyTextLocalizer.localize('周日'), LegacyTextLocalizer.localize('周一'), LegacyTextLocalizer.localize('周二'), LegacyTextLocalizer.localize('周三'), LegacyTextLocalizer.localize('周四'), LegacyTextLocalizer.localize('周五'), LegacyTextLocalizer.localize('周六')];
+Map<String, String> get _modes => {
+  'once': LegacyTextLocalizer.localize('只运行一次'),
+  'interval': LegacyTextLocalizer.localize('按间隔'),
+  'daily': LegacyTextLocalizer.localize('每天'),
+  'weekly': LegacyTextLocalizer.localize('每周'),
+  'monthly': LegacyTextLocalizer.localize('每月'),
+  'event': LegacyTextLocalizer.localize('应用事件'),
+  'cron': LegacyTextLocalizer.localize('Cron（高级）'),
 };
 Map<String, dynamic> _map(dynamic value) =>
     value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
@@ -135,11 +137,11 @@ class NaRoutineDraft {
 
   Future<Map<String, dynamic>> payload(NaLocalTimeResolver resolve) async {
     if (title.trim().isEmpty || prompt.trim().isEmpty) {
-      throw const FormatException('请填写职责名称和检查内容。');
+      throw FormatException(LegacyTextLocalizer.localize('请填写职责名称和检查内容。'));
     }
     final max = int.tryParse(maxRunsPerDay);
     if (max == null || max < 1 || max > 1440) {
-      throw const FormatException('每日上限需为 1 至 1440 次。');
+      throw FormatException(LegacyTextLocalizer.localize('每日上限需为 1 至 1440 次。'));
     }
     final body = <String, dynamic>{
       'title': title.trim(),
@@ -159,13 +161,13 @@ class NaRoutineDraft {
             ).firstMatch(explicit);
             final parsed = DateTime.tryParse(explicit);
             if (match == null || parsed == null) {
-              throw const FormatException('高级时间需带 Z 或明确时区偏移。');
+              throw FormatException(LegacyTextLocalizer.localize('高级时间需带 Z 或明确时区偏移。'));
             }
             final offset = match.group(7)!;
             if (offset != 'Z' &&
                 (int.parse(offset.substring(1, 3)) > 23 ||
                     int.parse(offset.substring(4)) > 59)) {
-              throw const FormatException('时区偏移无效。');
+              throw FormatException(LegacyTextLocalizer.localize('时区偏移无效。'));
             }
             final parts = [
               for (var i = 1; i <= 6; i++) int.parse(match.group(i) ?? '0'),
@@ -184,7 +186,7 @@ class NaRoutineDraft {
                 calendar.hour != parts[3] ||
                 calendar.minute != parts[4] ||
                 calendar.second != parts[5]) {
-              throw const FormatException('日期或时间无效。');
+              throw FormatException(LegacyTextLocalizer.localize('日期或时间无效。'));
             }
             at = parsed.toUtc().toIso8601String();
           } else {
@@ -196,14 +198,14 @@ class NaRoutineDraft {
         } else if (mode == 'interval') {
           final every = num.tryParse(interval);
           if (every == null || !every.isFinite || every < 1 || every > 525600) {
-            throw const FormatException('间隔需为 1 至 525600 分钟。');
+            throw FormatException(LegacyTextLocalizer.localize('间隔需为 1 至 525600 分钟。'));
           }
           Map<String, String>? window;
           if (windowStart.isNotEmpty || windowEnd.isNotEmpty) {
             if (!_validTime(windowStart) ||
                 !_validTime(windowEnd) ||
                 windowStart.compareTo(windowEnd) >= 0) {
-              throw const FormatException('执行时段需完整填写，结束时间须晚于开始时间。');
+              throw FormatException(LegacyTextLocalizer.localize('执行时段需完整填写，结束时间须晚于开始时间。'));
             }
             window = {'start': windowStart, 'end': windowEnd};
           }
@@ -216,12 +218,12 @@ class NaRoutineDraft {
           };
         } else {
           if (mode != 'cron' && !_validTime(time)) {
-            throw const FormatException('请选择有效的执行时间。');
+            throw FormatException(LegacyTextLocalizer.localize('请选择有效的执行时间。'));
           }
           final parts = time.split(':');
           final day = int.tryParse(monthDay);
           if (mode == 'monthly' && (day == null || day < 1 || day > 31)) {
-            throw const FormatException('每月日期需为 1 至 31。');
+            throw FormatException(LegacyTextLocalizer.localize('每月日期需为 1 至 31。'));
           }
           final expression = mode == 'cron'
               ? cron.trim()
@@ -229,7 +231,7 @@ class NaRoutineDraft {
           if (expression.split(RegExp(r'\s+')).length != 5 ||
               RegExp(r'[@?]').hasMatch(expression) ||
               expression.length > 200) {
-            throw const FormatException('Cron 需为五个字段：分、时、日、月、星期。');
+            throw FormatException(LegacyTextLocalizer.localize('Cron 需为五个字段：分、时、日、月、星期。'));
           }
           body['schedule'] = {
             'type': 'cron',
@@ -266,21 +268,21 @@ bool _validTime(String value) =>
     RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(value);
 
 String naRoutineStatus(Map<String, dynamic> routine) {
-  if (routine['enabled'] != true) return '已暂停';
+  if (routine['enabled'] != true) return LegacyTextLocalizer.localize('已暂停');
   if (routine['waitingReview'] != null || routine['heldReason'] == 'review') {
-    return '等待你审核应用操作';
+    return LegacyTextLocalizer.localize('等待你审核应用操作');
   }
-  if (routine['heldReason'] == 'daily_cap') return '已达每日运行上限';
-  if (routine['lastCheckFailureCause'] != null) return '应用读取未完成，不代表没有新内容';
-  if (routine['heldReason'] == 'check_unavailable') return '等待可用的检查结果或读取授权';
-  if (routine['heldReason'] == 'boot_hold') return '启动后等待首次检查';
-  if (routine['heldReason'] != null) return '暂缓执行：${routine['heldReason']}';
+  if (routine['heldReason'] == 'daily_cap') return LegacyTextLocalizer.localize('已达每日运行上限');
+  if (routine['lastCheckFailureCause'] != null) return LegacyTextLocalizer.localize('应用读取未完成，不代表没有新内容');
+  if (routine['heldReason'] == 'check_unavailable') return LegacyTextLocalizer.localize('等待可用的检查结果或读取授权');
+  if (routine['heldReason'] == 'boot_hold') return LegacyTextLocalizer.localize('启动后等待首次检查');
+  if (routine['heldReason'] != null) return LegacyTextLocalizer.localize('暂缓执行：${routine['heldReason']}');
   if (routine['nextAllowedAt'] != null ||
       routine['nextCheckAllowedAt'] != null) {
-    return '暂缓，等待下次重试';
+    return LegacyTextLocalizer.localize('暂缓，等待下次重试');
   }
-  if (routine['scheduleDone'] == true) return '本次计划已完成';
-  return routine['trigger'] == 'event' ? '等待应用事件' : '计划已启用';
+  if (routine['scheduleDone'] == true) return LegacyTextLocalizer.localize('本次计划已完成');
+  return routine['trigger'] == 'event' ? LegacyTextLocalizer.localize('等待应用事件') : LegacyTextLocalizer.localize('计划已启用');
 }
 
 Future<Map<String, dynamic>?> showNaRoutineEditor(
@@ -349,8 +351,8 @@ class _NaRoutineEditorState extends State<NaRoutineEditor> {
           _error = error is FormatException
               ? error.message
               : error is PlatformException
-              ? (error.message ?? '日期或时区无效。')
-              : '日期或时区无效，请检查后重试。';
+              ? (error.message ?? context.trLegacy('日期或时区无效。'))
+              : context.trLegacy('日期或时区无效，请检查后重试。');
         });
       }
     } finally {
@@ -382,7 +384,7 @@ class _NaRoutineEditorState extends State<NaRoutineEditor> {
       onSaved: (value) => change(value ?? ''),
       validator: required
           ? (value) =>
-                value == null || value.trim().isEmpty ? '请填写$label' : null
+                value == null || value.trim().isEmpty ? context.trLegacy('请填写$label') : null
           : null,
     ),
   );
@@ -431,7 +433,7 @@ class _NaRoutineEditorState extends State<NaRoutineEditor> {
     title: Text(label),
     trailing: TextButton(
       onPressed: _saving ? null : () => _pickTime(current, change),
-      child: Text(current.isEmpty ? '选择时间' : current),
+      child: Text(current.isEmpty ? context.trLegacy('选择时间') : current),
     ),
   );
 
@@ -439,7 +441,7 @@ class _NaRoutineEditorState extends State<NaRoutineEditor> {
   Widget build(BuildContext context) {
     final local = DateTime.tryParse(draft.localTime);
     return AlertDialog(
-      title: Text(draft.original == null ? '新增职责' : '编辑职责'),
+      title: Text(draft.original == null ? context.trLegacy('新增职责') : context.trLegacy('编辑职责')),
       content: SizedBox(
         width: 520,
         child: SingleChildScrollView(
@@ -450,20 +452,20 @@ class _NaRoutineEditorState extends State<NaRoutineEditor> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _text(
-                  '职责名称',
+                  context.trLegacy('职责名称'),
                   draft.title,
                   (v) => draft.title = v,
                   required: true,
                 ),
                 _text(
-                  '检查内容与提醒条件',
+                  context.trLegacy('检查内容与提醒条件'),
                   draft.prompt,
                   (v) => draft.prompt = v,
                   lines: 3,
                   required: true,
                 ),
                 _select(
-                  '执行方式',
+                  context.trLegacy('执行方式'),
                   draft.mode,
                   _modes.entries
                       .map(
@@ -478,12 +480,12 @@ class _NaRoutineEditorState extends State<NaRoutineEditor> {
                 if (draft.mode != 'event')
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: Text('计划时区：${draft.timezone}'),
+                    child: Text(context.trLegacy('计划时区：${draft.timezone}')),
                   ),
                 if (draft.mode == 'once') ...[
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('执行日期'),
+                    title: Text(context.trLegacy('执行日期')),
                     trailing: TextButton(
                       onPressed: _saving
                           ? null
@@ -505,7 +507,7 @@ class _NaRoutineEditorState extends State<NaRoutineEditor> {
                     ),
                   ),
                   _timeButton(
-                    '执行时间',
+                    context.trLegacy('执行时间'),
                     draft.localTime.split('T').last,
                     (v) => draft.localTime =
                         '${draft.localTime.split('T').first}T$v',
@@ -513,16 +515,16 @@ class _NaRoutineEditorState extends State<NaRoutineEditor> {
                 ],
                 if (draft.mode == 'interval')
                   _text(
-                    '重复间隔（分钟）',
+                    context.trLegacy('重复间隔（分钟）'),
                     draft.interval,
                     (v) => draft.interval = v,
                     keyboard: TextInputType.number,
                   ),
                 if (['daily', 'weekly', 'monthly'].contains(draft.mode))
-                  _timeButton('执行时间', draft.time, (v) => draft.time = v),
+                  _timeButton(context.trLegacy('执行时间'), draft.time, (v) => draft.time = v),
                 if (draft.mode == 'weekly')
                   _select(
-                    '星期',
+                    context.trLegacy('星期'),
                     draft.weekday,
                     List.generate(
                       7,
@@ -533,59 +535,59 @@ class _NaRoutineEditorState extends State<NaRoutineEditor> {
                   ),
                 if (draft.mode == 'monthly')
                   _text(
-                    '每月几号',
+                    context.trLegacy('每月几号'),
                     draft.monthDay,
                     (v) => draft.monthDay = v,
                     keyboard: TextInputType.number,
-                    hint: '所选日期在当月不存在时跳过该月。',
+                    hint: context.trLegacy('所选日期在当月不存在时跳过该月。'),
                   ),
                 if (draft.mode == 'cron')
                   _text(
-                    'Cron 表达式',
+                    context.trLegacy('Cron 表达式'),
                     draft.cron,
                     (v) => draft.cron = v,
-                    hint: '五个字段：分 时 日 月 星期，例如 0 9 * * 1-5。',
+                    hint: context.trLegacy('五个字段：分 时 日 月 星期，例如 0 9 * * 1-5。'),
                   ),
                 if (draft.mode == 'event')
-                  const Text('保存后，在“连接应用”的应用事件中绑定此职责；仅收到匹配事件时触发。'),
+                  Text(context.trLegacy('保存后，在“连接应用”的应用事件中绑定此职责；仅收到匹配事件时触发。')),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('持续跟进'),
-                  subtitle: const Text('检查有新变化时继续处理，没有变化时保持安静。'),
+                  title: Text(context.trLegacy('持续跟进')),
+                  subtitle: Text(context.trLegacy('检查有新变化时继续处理，没有变化时保持安静。')),
                   value: draft.continuity,
                   onChanged: _saving
                       ? null
                       : (v) => setState(() => draft.continuity = v),
                 ),
-                _select('结果送达', draft.deliver, const [
-                  DropdownMenuItem(value: 'chat', child: Text('原会话')),
-                  DropdownMenuItem(value: 'brief', child: Text('每日简报')),
+                _select(context.trLegacy('结果送达'), draft.deliver, [
+                  DropdownMenuItem(value: 'chat', child: Text(context.trLegacy('原会话'))),
+                  DropdownMenuItem(value: 'brief', child: Text(context.trLegacy('每日简报'))),
                 ], (v) => draft.deliver = v),
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
-                  title: const Text('高级设置'),
+                  title: Text(context.trLegacy('高级设置')),
                   children: [
                     _text(
-                      '计划时区',
+                      context.trLegacy('计划时区'),
                       draft.timezone,
                       (v) => draft.timezone = v,
-                      hint: '默认使用 Na 服务资料中的 IANA 时区。',
+                      hint: context.trLegacy('默认使用 Na 服务资料中的 IANA 时区。'),
                     ),
                     _text(
-                      '每日最多运行次数',
+                      context.trLegacy('每日最多运行次数'),
                       draft.maxRunsPerDay,
                       (v) => draft.maxRunsPerDay = v,
                       keyboard: TextInputType.number,
                     ),
                     if (draft.mode == 'once')
                       _text(
-                        '明确偏移的执行时间（可选）',
+                        context.trLegacy('明确偏移的执行时间（可选）'),
                         draft.explicitAt,
                         (v) => draft.explicitAt = v,
-                        hint: '夏令时重叠时可填 2026-11-01T01:30:00-05:00；填写后优先使用。',
+                        hint: context.trLegacy('夏令时重叠时可填 2026-11-01T01:30:00-05:00；填写后优先使用。'),
                       ),
                     if (draft.mode == 'interval') ...[
-                      const Text('仅在这些星期执行（不选则每天）'),
+                      Text(context.trLegacy('仅在这些星期执行（不选则每天）')),
                       Wrap(
                         spacing: 6,
                         children: List.generate(
@@ -602,12 +604,12 @@ class _NaRoutineEditorState extends State<NaRoutineEditor> {
                         ),
                       ),
                       _timeButton(
-                        '每日开始时间（可选）',
+                        context.trLegacy('每日开始时间（可选）'),
                         draft.windowStart,
                         (v) => draft.windowStart = v,
                       ),
                       _timeButton(
-                        '每日结束时间（可选）',
+                        context.trLegacy('每日结束时间（可选）'),
                         draft.windowEnd,
                         (v) => draft.windowEnd = v,
                       ),
@@ -618,17 +620,17 @@ class _NaRoutineEditorState extends State<NaRoutineEditor> {
                             draft.windowStart = '';
                             draft.windowEnd = '';
                           }),
-                          child: const Text('清除执行时段'),
+                          child: Text(context.trLegacy('清除执行时段')),
                         ),
                     ],
-                    const Align(
+                    Align(
                       alignment: Alignment.centerLeft,
-                      child: Text('先检查变化，再决定是否需要 AI 跟进'),
+                      child: Text(context.trLegacy('先检查变化，再决定是否需要 AI 跟进')),
                     ),
                     for (final check in {
-                      'mail': '邮件',
-                      'calendar': '日历',
-                      'runs': '任务进展',
+                      'mail': context.trLegacy('邮件'),
+                      'calendar': context.trLegacy('日历'),
+                      'runs': context.trLegacy('任务进展'),
                     }.entries)
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
@@ -640,15 +642,15 @@ class _NaRoutineEditorState extends State<NaRoutineEditor> {
                               : draft.checks.remove(check.key);
                         }),
                       ),
-                    const Text(
-                      '邮件和日历需先手动运行一次，再为对应读取操作保存重复授权。未获得授权或读取失败会显示等待或失败，不会当作“没有新内容”。',
+                    Text(
+                      context.trLegacy('邮件和日历需先手动运行一次，再为对应读取操作保存重复授权。未获得授权或读取失败会显示等待或失败，不会当作“没有新内容”。'),
                     ),
                   ],
                 ),
                 if (draft.original != null)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 12),
-                    child: Text('修改职责或计划会使原重复授权失效，需要重新审核后保存授权。'),
+                    child: Text(context.trLegacy('修改职责或计划会使原重复授权失效，需要重新审核后保存授权。')),
                   ),
                 if (_error != null)
                   Padding(
@@ -668,11 +670,11 @@ class _NaRoutineEditorState extends State<NaRoutineEditor> {
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text(context.trLegacy('取消')),
         ),
         FilledButton(
           onPressed: _saving ? null : _save,
-          child: Text(_saving ? '正在保存…' : '保存职责'),
+          child: Text(_saving ? context.trLegacy('正在保存…') : context.trLegacy('保存职责')),
         ),
       ],
     );

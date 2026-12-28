@@ -1,3 +1,4 @@
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -38,7 +39,7 @@ class TerminalOutputUtils {
     final segments = <String>[];
     final liveFallbackReason = (source['liveFallbackReason'] ?? '').toString();
     if (liveFallbackReason.trim().isNotEmpty) {
-      segments.add('[实时输出已回退]\n$liveFallbackReason');
+      segments.add(LegacyTextLocalizer.localize('[实时输出已回退]\n$liveFallbackReason'));
     }
 
     final stdout = (source['stdout'] ?? '').toString().trimRight();

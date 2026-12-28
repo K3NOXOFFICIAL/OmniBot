@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ui/theme/app_colors.dart';
 import 'package:ui/theme/omni_theme_palette.dart';
+import 'package:ui/theme/omni_theme_style.dart';
 import 'package:ui/widgets/omni_menu.dart';
 
 class AppTheme {
@@ -19,6 +20,23 @@ class AppTheme {
     brightness: Brightness.dark,
     palette: OmniThemePalette.dark,
   );
+
+  static final Map<Brightness, (OmniThemeStyle, ThemeData)> _styled = {};
+
+  /// The last theme per brightness is reused, so rebuilds stay cheap.
+  static ThemeData themeFor(Brightness brightness, OmniThemeStyle style) {
+    if (style.isDefault) {
+      return brightness == Brightness.dark ? darkTheme : lightTheme;
+    }
+    final cached = _styled[brightness];
+    if (cached != null && cached.$1 == style) return cached.$2;
+    final theme = _buildTheme(
+      brightness: brightness,
+      palette: style.palette(brightness),
+    );
+    _styled[brightness] = (style, theme);
+    return theme;
+  }
 
   static ThemeData _buildTheme({
     required Brightness brightness,
@@ -306,8 +324,10 @@ class AppTheme {
   }
 
   static Color _foregroundForAccent(Color accentColor) {
-    return accentColor.computeLuminance() > 0.35
-        ? const Color(0xFF161616)
+    const dark = Color(0xFF161616);
+    return contrastRatio(accentColor, dark) >
+            contrastRatio(accentColor, Colors.white)
+        ? dark
         : Colors.white;
   }
 }

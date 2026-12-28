@@ -586,6 +586,33 @@ class WorkspaceScheduledTaskReliabilityTest {
     }
 
     @Test
+    fun `a sync from the app during the run of a one-shot that died does not run it again`() = withPendingIntents {
+        report = { it(WebAgentRunOutcome.COMPLETED, null) }
+        listOf("edited", "once").forEach { id ->
+            scheduler().upsertTask(input(id))
+            makeDue(id)
+            var died = emptyMap<String, String>()
+            fire(id) {
+                // The app starts and syncs its tasks; the user changed one of them.
+                scheduler().syncTasks(scheduler().listTasks().map {
+                    if (id == "edited" && it["taskId"] == id) it + ("countdownMinutes" to 90) else it
+                })
+                died = HashMap(storage)
+            }
+            // The process died during the run: storage is as it was then.
+            storage.clear()
+            storage.putAll(died)
+        }
+        clearInvocations(alarms)
+        scheduler().rescheduleAllEnabled()
+        listOf("edited", "once").forEach { assertEquals(listOf("interrupted"), outcomes(it)) }
+        assertEquals(false, task("once")!!["enabled"])
+        assertEquals(true, task("edited")!!["enabled"])
+        assertEquals(90, task("edited")!!["countdownMinutes"])
+        assertEquals(listOf(task("edited")!!["nextExecutionTime"] as Long), armedTimes())
+    }
+
+    @Test
     fun `many skipped occurrences do not push the running one out of the history`() = withPendingIntents {
         report = { it(WebAgentRunOutcome.COMPLETED, null) }
         scheduler().upsertTask(input("r", "recurrence" to "every 30m"))

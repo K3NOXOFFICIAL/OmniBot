@@ -373,6 +373,60 @@ object DatabaseHelper {
         }
     }
 
+    // Group chats. Only new tables, so a merge can renumber this migration freely.
+    private val MIGRATION_20_21 = object : Migration(20, 21) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `agent_groups` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `turnPolicy` TEXT NOT NULL,
+                    `maxTurns` INTEGER NOT NULL,
+                    `tokenBudget` INTEGER,
+                    `state` TEXT NOT NULL,
+                    `createdAt` INTEGER NOT NULL,
+                    `updatedAt` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `agent_group_members` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `groupId` INTEGER NOT NULL,
+                    `conversationId` INTEGER NOT NULL,
+                    `agentId` TEXT NOT NULL,
+                    `displayName` TEXT NOT NULL,
+                    `role` TEXT NOT NULL,
+                    `position` INTEGER NOT NULL,
+                    `muted` INTEGER NOT NULL,
+                    FOREIGN KEY(`groupId`) REFERENCES `agent_groups`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`conversationId`) REFERENCES `conversations`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_agent_group_members_groupId` ON `agent_group_members` (`groupId`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_agent_group_members_conversationId` ON `agent_group_members` (`conversationId`)")
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `agent_group_messages` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `groupId` INTEGER NOT NULL,
+                    `seq` INTEGER NOT NULL,
+                    `authorMemberId` INTEGER,
+                    `text` TEXT NOT NULL,
+                    `sourceEntryId` TEXT,
+                    `state` TEXT NOT NULL,
+                    `createdAt` INTEGER NOT NULL,
+                    FOREIGN KEY(`groupId`) REFERENCES `agent_groups`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_agent_group_messages_groupId_seq` ON `agent_group_messages` (`groupId`, `seq`)")
+        }
+    }
+
     private val MIGRATION_18_19 = object : Migration(18, 19) {
         override fun migrate(database: SupportSQLiteDatabase) {
             database.execSQL(
@@ -401,7 +455,8 @@ object DatabaseHelper {
         MIGRATION_16_17,
         MIGRATION_17_18,
         MIGRATION_18_19,
-        MIGRATION_19_20
+        MIGRATION_19_20,
+        MIGRATION_20_21
     )
 
     fun init(context: Context) {
@@ -417,6 +472,8 @@ object DatabaseHelper {
     fun getDatabase(): AppDatabase {
         return database ?: throw IllegalStateException("Database not initialized")
     }
+
+    fun agentGroupDao(): AgentGroupDao = getDatabase().agentGroupDao()
 
     // AppIcons相关方法
     suspend fun getAppIconByPackageName(packageName: String): AppIcons? {

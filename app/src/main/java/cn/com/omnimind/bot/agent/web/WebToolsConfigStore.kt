@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.web
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.llm.DeepSeekProvider
 import cn.com.omnimind.baselib.llm.ModelProviderConfigStore
 import cn.com.omnimind.baselib.util.AppSecretStore
@@ -267,25 +268,25 @@ object WebToolsConfigStore {
             settings.fetchBackend == WebToolBackend.DEEPSEEK
         if (usesDeepSeek) {
             if (credentials.deepSeekApiKey.isBlank() && !hasProviderDeepSeekKey) {
-                throw WebToolsValidationException("请填写 DeepSeek API Key，或先在模型提供商中配置 DeepSeek")
+                throw WebToolsValidationException(t("请填写 DeepSeek API Key，或先在模型提供商中配置 DeepSeek", "Enter a DeepSeek API key, or set up DeepSeek in the model providers first"))
             }
             runCatching {
                 ConfigurableWebBackends.deepSeekEndpoint(settings.deepSeek.baseUrl, "search")
             }.getOrElse {
-                throw WebToolsValidationException("DeepSeek Base URL 须为合法的 HTTP(S) 地址")
+                throw WebToolsValidationException(t("DeepSeek Base URL 须为合法的 HTTP(S) 地址", "The DeepSeek Base URL must be a valid HTTP(S) URL"))
             }
         }
         if (settings.searchBackend == WebToolBackend.CUSTOM) {
             val rawUrl = settings.customSearch.url.trim()
             if (rawUrl.isEmpty()) {
-                throw WebToolsValidationException("请填写自定义搜索接口地址")
+                throw WebToolsValidationException(t("请填写自定义搜索接口地址", "Enter the custom search endpoint URL"))
             }
             val probeUrl = rawUrl
                 .replace("{{query}}", "omnibot")
                 .replace("{{raw_query}}", "omnibot")
                 .replace("{{count}}", "5")
             runCatching { WebHttpTransport.validateUrl(probeUrl) }.getOrElse {
-                throw WebToolsValidationException("自定义搜索接口须为合法的 HTTP(S) 地址")
+                throw WebToolsValidationException(t("自定义搜索接口须为合法的 HTTP(S) 地址", "The custom search endpoint must be a valid HTTP(S) URL"))
             }
             runCatching {
                 ConfigurableWebBackends.parseCustomHeaders(
@@ -293,19 +294,19 @@ object WebToolsConfigStore {
                     credentials.customSearchApiKey,
                 )
             }.getOrElse {
-                throw WebToolsValidationException(it.message ?: "自定义搜索请求头格式无效")
+                throw WebToolsValidationException(it.message ?: t("自定义搜索请求头格式无效", "Invalid custom search request header format"))
             }
         }
         if (settings.fetchBackend == WebToolBackend.CUSTOM) {
             val rawUrl = settings.customFetch.url.trim()
             if (rawUrl.isEmpty()) {
-                throw WebToolsValidationException("请填写自定义读取接口地址")
+                throw WebToolsValidationException(t("请填写自定义读取接口地址", "Enter the custom reading endpoint URL"))
             }
             val probeUrl = rawUrl
                 .replace("{{url}}", "https%3A%2F%2Fexample.com")
                 .replace("{{raw_url}}", "https://example.com")
             runCatching { WebHttpTransport.validateUrl(probeUrl) }.getOrElse {
-                throw WebToolsValidationException("自定义读取接口须为合法的 HTTP(S) 地址")
+                throw WebToolsValidationException(t("自定义读取接口须为合法的 HTTP(S) 地址", "The custom reading endpoint must be a valid HTTP(S) URL"))
             }
             runCatching {
                 ConfigurableWebBackends.parseCustomHeaders(
@@ -313,7 +314,7 @@ object WebToolsConfigStore {
                     credentials.customFetchApiKey,
                 )
             }.getOrElse {
-                throw WebToolsValidationException(it.message ?: "自定义读取请求头格式无效")
+                throw WebToolsValidationException(it.message ?: t("自定义读取请求头格式无效", "Invalid custom reading request header format"))
             }
         }
     }
@@ -403,3 +404,5 @@ object WebToolsConfigStore {
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

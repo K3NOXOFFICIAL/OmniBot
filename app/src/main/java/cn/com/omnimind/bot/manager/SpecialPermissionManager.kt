@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.manager
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -19,6 +20,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CancellationException
 import cn.com.omnimind.baselib.util.OmniLog
 import cn.com.omnimind.bot.agent.AgentWorkspaceManager
+import cn.com.omnimind.bot.assistant.AssistantInteractionService
 import cn.com.omnimind.bot.terminal.EmbeddedTerminalAutoStartManager
 import cn.com.omnimind.bot.terminal.EmbeddedTerminalInitCoordinator
 import cn.com.omnimind.bot.terminal.EmbeddedTerminalLaunchHelper
@@ -111,7 +113,7 @@ class SpecialPermissionManager(private val context: Context) {
             OmniLog.e(TAG, "请求忽略电池优化时发生异常，可能没有 Activity 能处理此 Intent。", e)
             result.error(
                 "INTENT_FAILED",
-                "无法打开电池优化设置页面，可能没有 Activity 能处理此 Intent。",
+                t("无法打开电池优化设置页面，可能没有 Activity 能处理此 Intent。", "Cannot open the battery optimization settings. No Activity may be able to handle this Intent."),
                 e.message
             )
         }
@@ -137,7 +139,7 @@ class SpecialPermissionManager(private val context: Context) {
             OmniLog.e(TAG, "请求打开悬浮窗设置时发生异常，可能没有 Activity 能处理此 Intent。", e)
             result.error(
                 "INTENT_FAILED",
-                "无法打开打开悬浮窗设置页面，可能没有 Activity 能处理此 Intent。",
+                t("无法打开打开悬浮窗设置页面，可能没有 Activity 能处理此 Intent。", "Cannot open the overlay settings. No Activity may be able to handle this Intent."),
                 e.message
             )
         }
@@ -194,7 +196,7 @@ class SpecialPermissionManager(private val context: Context) {
             )
             result.error(
                 "INTENT_FAILED",
-                "无法打开已安装应用列表权限设置页面，可能没有 Activity 能处理此 Intent。",
+                t("无法打开已安装应用列表权限设置页面，可能没有 Activity 能处理此 Intent。", "Cannot open the installed apps permission settings. No Activity may be able to handle this Intent."),
                 e.message
             )
         }
@@ -213,7 +215,7 @@ class SpecialPermissionManager(private val context: Context) {
             )
             result.error(
                 "INTENT_FAILED",
-                "无法打开应用启动管理设置页面，可能没有 Activity 能处理此 Intent。",
+                t("无法打开应用启动管理设置页面，可能没有 Activity 能处理此 Intent。", "Cannot open the app launch management settings. No Activity may be able to handle this Intent."),
                 e.message
             )
         }
@@ -308,7 +310,7 @@ class SpecialPermissionManager(private val context: Context) {
             OmniLog.e(TAG, "请求打开内嵌终端时发生异常。", e)
             result.error(
                 "INTENT_FAILED",
-                "无法打开内嵌终端。",
+                t("无法打开内嵌终端。", "Cannot open the embedded terminal."),
                 e.message
             )
         }
@@ -352,7 +354,28 @@ class SpecialPermissionManager(private val context: Context) {
             OmniLog.e(TAG, "请求打开应用详情页时发生异常。", e)
             result.error(
                 "INTENT_FAILED",
-                "无法打开应用详情页，可能没有 Activity 能处理此 Intent。",
+                t("无法打开应用详情页，可能没有 Activity 能处理此 Intent。", "Cannot open the app details page. No Activity may be able to handle this Intent."),
+                e.message
+            )
+        }
+    }
+
+    fun isDefaultAssistant(result: MethodChannel.Result) {
+        result.success(AssistantInteractionService.isSelected(context))
+    }
+
+    fun openAssistantSettings(result: MethodChannel.Result) {
+        try {
+            val intent = Intent(Settings.ACTION_VOICE_INPUT_SETTINGS).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            context.startActivity(intent)
+            result.success(true)
+        } catch (e: Exception) {
+            OmniLog.e(TAG, "Could not open the default assistant settings", e)
+            result.error(
+                "INTENT_FAILED",
+                "Could not open the default assistant settings.",
                 e.message
             )
         }
@@ -477,7 +500,7 @@ class SpecialPermissionManager(private val context: Context) {
             OmniLog.e(TAG, "请求打开公共 workspace 存储设置页时发生异常。", e)
             result.error(
                 "INTENT_FAILED",
-                "无法打开公共 workspace 存储设置页，可能没有 Activity 能处理此 Intent。",
+                t("无法打开公共 workspace 存储设置页，可能没有 Activity 能处理此 Intent。", "Cannot open the public workspace storage settings. No Activity may be able to handle this Intent."),
                 e.message
             )
         }
@@ -496,7 +519,7 @@ class SpecialPermissionManager(private val context: Context) {
             OmniLog.e(TAG, "请求打开公共文件访问设置页时发生异常。", e)
             result.error(
                 "INTENT_FAILED",
-                "无法打开公共文件访问设置页，可能没有 Activity 能处理此 Intent。",
+                t("无法打开公共文件访问设置页，可能没有 Activity 能处理此 Intent。", "Cannot open the public file access settings. No Activity may be able to handle this Intent."),
                 e.message
             )
         }
@@ -1028,7 +1051,7 @@ class SpecialPermissionManager(private val context: Context) {
             OmniLog.e(TAG, "请求打开未知应用安装设置页时发生异常。", e)
             result.error(
                 "INTENT_FAILED",
-                "无法打开未知应用安装设置页，可能没有 Activity 能处理此 Intent。",
+                t("无法打开未知应用安装设置页，可能没有 Activity 能处理此 Intent。", "Cannot open the unknown app installation settings. No Activity may be able to handle this Intent."),
                 e.message
             )
         }
@@ -1039,7 +1062,7 @@ class SpecialPermissionManager(private val context: Context) {
             mapOf(
                 "success" to true,
                 "status" to "not_needed",
-                "message" to "终端能力已内置到应用中，无需下载安装独立 Termux。",
+                "message" to t("终端能力已内置到应用中，无需下载安装独立 Termux。", "The terminal is built into the app. You do not need to install Termux separately."),
                 "filePath" to null
             )
         )
@@ -1068,3 +1091,5 @@ class SpecialPermissionManager(private val context: Context) {
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

@@ -984,7 +984,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Provider 1'), findsOneWidget);
-    expect(find.text('OmniBot 官方 AI'), findsNothing);
+    expect(find.text('OmniBot official AI'), findsNothing);
   });
 
   for (final reasoning in <bool?>[true, false, null]) {
@@ -1065,7 +1065,7 @@ void main() {
       <String, String>{
         'sourceType': 'bailian',
         'baseUrl': 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-        'label': '阿里百炼',
+        'label': 'Alibaba Bailian',
       },
       <String, String>{
         'sourceType': 'custom',

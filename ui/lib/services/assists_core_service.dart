@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/services/agent_tool_call_parser.dart';
 import 'package:ui/services/agent_message_kinds.dart';
 
@@ -22,10 +23,10 @@ class ModelAvailabilityCheckResult {
 
   factory ModelAvailabilityCheckResult.fromMap(Map<dynamic, dynamic>? map) {
     if (map == null) {
-      return const ModelAvailabilityCheckResult(
+      return ModelAvailabilityCheckResult(
         available: false,
         code: null,
-        message: '检测失败：返回为空',
+        message: LegacyTextLocalizer.localize('检测失败：返回为空'),
       );
     }
 
@@ -476,7 +477,7 @@ class AssistsMessageService {
       return Map<String, dynamic>.from(result ?? const {});
     } on PlatformException catch (e) {
       print('保存闹钟设置失败: ${e.message}');
-      return {'success': false, 'message': e.message ?? '保存失败'};
+      return {'success': false, 'message': e.message ?? LegacyTextLocalizer.localize('保存失败')};
     }
   }
 
@@ -556,7 +557,7 @@ class AssistsMessageService {
       return {
         'compacted': false,
         'reason': 'failed',
-        'message': e.message ?? '手动压缩上下文失败',
+        'message': e.message ?? LegacyTextLocalizer.localize('手动压缩上下文失败'),
       };
     }
   }

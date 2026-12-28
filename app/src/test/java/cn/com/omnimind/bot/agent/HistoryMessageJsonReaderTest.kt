@@ -33,7 +33,7 @@ class HistoryMessageJsonReaderTest {
         )))
         val preview = projected.getAsJsonObject("content")["text"].asString
         assertTrue(preview.startsWith("text \\"))
-        assertTrue(preview.endsWith("完整内容见附件）"))
+        assertTrue(preview.endsWith("see the attachment for the full content)"))
         assertTrue(preview.length <= 8192)
         assertEquals(preview, AgentTextSanitizer.sanitizeUtf16(preview))
         assertEquals("m-late", projected["id"].asString)

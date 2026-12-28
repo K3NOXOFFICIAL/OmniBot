@@ -271,6 +271,9 @@
             android:enabled="true"
             android:exported="false" />
         <receiver
+            android:name="cn.com.omnimind.bot.task.watchdog.TaskWatchdogReceiver"
+            android:exported="false" />
+        <receiver
             android:name="cn.com.omnimind.bot.agent.WorkspaceScheduleBootReceiver"
             android:enabled="true"
             android:exported="true">
@@ -378,6 +381,43 @@
                 <data android:scheme="file" android:mimeType="*/*" />
             </intent-filter>
         </activity>
+
+        <!-- Selectable as the system's digital assistant; inactive until the user selects it. -->
+        <service
+            android:name=".assistant.AssistantInteractionService"
+            android:exported="true"
+            android:label="@string/omni_app_name"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/assistant_interaction_service" />
+        </service>
+        <service
+            android:name=".assistant.AssistantSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <service
+            android:name=".assistant.AssistantRecognitionService"
+            android:exported="true"
+            android:label="@string/omni_app_name">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.speech"
+                android:resource="@xml/assistant_recognition_service" />
+        </service>
+        <!-- Started only by AssistantSessionService; the services above qualify for the assistant role. -->
+        <activity
+            android:name=".assistant.AssistantActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/Theme.OmnibotApp.BottomSheet" />
 
         <!-- FileProvider用于APK安装 -->
         <provider

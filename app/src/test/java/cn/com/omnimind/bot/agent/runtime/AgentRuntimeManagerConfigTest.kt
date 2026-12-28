@@ -12,6 +12,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.mockito.Mockito.CALLS_REAL_METHODS
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when`
 import kotlinx.coroutines.runBlocking
 
 class AgentRuntimeManagerConfigTest {
@@ -38,6 +39,24 @@ class AgentRuntimeManagerConfigTest {
     }
 
     @Test
+    fun `stopping a conversation names its session, without which nothing is cancelled`() = runBlocking {
+        val sent = mutableListOf<Any?>()
+        val manager = mock(AgentRuntimeManager::class.java) { call ->
+            if (call.method.name == "handleMethod") sent.addAll(listOf(call.arguments[0], call.arguments[1])).let { null }
+            else call.callRealMethod()
+        }
+        fun set(name: String, value: Any) = AgentRuntimeManager::class.java.getDeclaredField(name)
+            .apply { isAccessible = true }.set(manager, value)
+        val bindings = mock(AgentSessionBindingRepository::class.java)
+        `when`(bindings.getBindingByConversationId(42))
+            .thenReturn(cn.com.omnimind.baselib.database.AgentSessionBinding(42, "session-42", "/workspace", 1, 1))
+        set("bindingRepository", bindings)
+        set("sessionConversationIds", java.util.concurrent.ConcurrentHashMap<String, Long>())
+        manager.stopConversation(42)
+        assertEquals(listOf("session/cancel", mapOf("conversationId" to 42L, "sessionId" to "session-42")), sent)
+    }
+
+    @Test
     fun `only unmodified official Agents that ask can run with approval`() {
         val store = AcpAgentProfileStore(acpProfileStoreTestContext(folder.root))
         fun refusal(id: String) = runCatching {
@@ -50,7 +69,8 @@ class AgentRuntimeManagerConfigTest {
         assertEquals(expected, store.list().filter { it.toPayload()["asksForApproval"] == true }.map { it.id })
 
         val custom = store.save(AcpAgentProfile(id = "", name = "Mine", command = "codex-acp"))
-        listOf("opencode-acp", custom.id).forEach {
+        val setup = store.duplicate("codex-acp")
+        listOf("opencode-acp", custom.id, setup.id).forEach {
             assertTrue(it, refusal(it).orEmpty().contains("not known to ask"))
         }
         store.save(store.requireProfile("codex-acp").copy(command = "my-codex"))

@@ -111,7 +111,7 @@ internal object ExecutionOverlay {
             background = rounded(Color.WHITE, context.dp(18).toFloat(), "#80A9FF")
         }
         val title = TextView(context).apply {
-            text = goal.trim().ifBlank { "视觉任务执行中" }.take(64)
+            text = goal.trim().ifBlank { t("视觉任务执行中", "Visual task in progress") }.take(64)
             setTextColor(Color.parseColor("#202F51"))
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
@@ -359,7 +359,7 @@ internal object ExecutionOverlay {
             paused.value = false
             setFeedbackRunning(false)
             view?.post {
-                status?.text = "正在完成"
+                status?.text = t("正在完成", "Finishing")
                 pause?.isEnabled = false
                 complete?.isEnabled = false
                 stop?.isEnabled = false
@@ -473,3 +473,5 @@ internal object ExecutionOverlayHostPolicy {
         else -> null
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

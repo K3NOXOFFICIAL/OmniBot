@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.runtime
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.account.AccountApiException
 import cn.com.omnimind.baselib.account.AccountNotAuthenticatedException
 import java.io.IOException
@@ -82,17 +83,19 @@ internal fun naConnectionFailure(error: Throwable, phase: String): Throwable {
 }
 
 internal fun naRuntimeFailureMessage(kind: String): String = when (kind) {
-    "na_connection_failed" -> "无法连接 Na 服务，请检查网络后重试。"
-    "na_request_timeout" -> "连接 Na 服务超时，请稍后重试。"
-    "na_tls_certificate_failure" -> "Na 安全连接验证失败，请检查网络和设备时间。"
-    "na_authentication_required" -> "Na 连接验证已失效，请重新登录或检查连接设置。"
-    "na_permission_denied" -> "当前账号没有此 Na 操作的权限，请检查账号授权。"
-    "na_connection_changed" -> "Na 连接已变化，请重新打开此对话。"
-    "na_owner_conflict" -> "此 Na 对话属于其他账号或连接，请切回原账号或新建对话。"
-    "na_service_unavailable" -> "Na 服务暂时不可用，请稍后重试。"
-    "na_rate_limited" -> "Na 请求过于频繁，请稍后重试。"
-    "na_request_rejected" -> "Na 未接受此请求，请重新打开对话后重试。"
-    "na_response_invalid" -> "Na 返回了无法识别的响应，请稍后重试。"
-    "na_admission_unconfirmed" -> "尚未确认 Na 是否已受理，请重新打开对话查看状态。"
-    else -> "Na 操作未完成，请重试。"
+    "na_connection_failed" -> t("无法连接 Na 服务，请检查网络后重试。", "Cannot connect to the Na service. Check the network and try again.")
+    "na_request_timeout" -> t("连接 Na 服务超时，请稍后重试。", "The connection to the Na service timed out. Try again later.")
+    "na_tls_certificate_failure" -> t("Na 安全连接验证失败，请检查网络和设备时间。", "The Na secure connection check failed. Check the network and the device time.")
+    "na_authentication_required" -> t("Na 连接验证已失效，请重新登录或检查连接设置。", "The Na sign-in expired. Sign in again or check the connection settings.")
+    "na_permission_denied" -> t("当前账号没有此 Na 操作的权限，请检查账号授权。", "This account has no permission for this Na action. Check the account authorization.")
+    "na_connection_changed" -> t("Na 连接已变化，请重新打开此对话。", "The Na connection changed. Open this conversation again.")
+    "na_owner_conflict" -> t("此 Na 对话属于其他账号或连接，请切回原账号或新建对话。", "This Na conversation belongs to another account or connection. Switch back to it or start a new conversation.")
+    "na_service_unavailable" -> t("Na 服务暂时不可用，请稍后重试。", "The Na service is temporarily unavailable. Try again later.")
+    "na_rate_limited" -> t("Na 请求过于频繁，请稍后重试。", "Too many Na requests. Try again later.")
+    "na_request_rejected" -> t("Na 未接受此请求，请重新打开对话后重试。", "Na did not accept this request. Open the conversation again and retry.")
+    "na_response_invalid" -> t("Na 返回了无法识别的响应，请稍后重试。", "Na returned an unrecognized response. Try again later.")
+    "na_admission_unconfirmed" -> t("尚未确认 Na 是否已受理，请重新打开对话查看状态。", "It is not confirmed that Na accepted the request. Open the conversation again to see its status.")
+    else -> t("Na 操作未完成，请重试。", "The Na action did not finish. Try again.")
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

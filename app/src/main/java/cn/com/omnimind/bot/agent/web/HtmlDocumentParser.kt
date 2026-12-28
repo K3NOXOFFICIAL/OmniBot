@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.web
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import java.net.URI
 import java.net.URISyntaxException
 import java.util.Locale
@@ -524,7 +525,7 @@ internal object HtmlContentExtractor {
                         "br" -> output.lineBreak(1)
                         "li" -> output.appendToken("- ")
                         "img" -> node.attr("alt").trim().takeIf { it.isNotBlank() }?.let { alt ->
-                            output.appendText("[图片：$alt]", preformatted = false)
+                            output.appendText(t("[图片：$alt]", "[Image: $alt]"), preformatted = false)
                         }
                     }
 
@@ -676,7 +677,7 @@ internal object WebPageContent {
             mime == "application/json" || (mime.startsWith("application/") && mime.endsWith("+json")) -> "json"
             mime == "application/xml" || mime == "text/xml" || (mime.startsWith("application/") && mime.endsWith("+xml")) -> "xml"
             mime.startsWith("text/") -> "text"
-            else -> throw WebPageContentException("UNSUPPORTED_CONTENT_TYPE", "此内容类型不支持文本正文解析")
+            else -> throw WebPageContentException("UNSUPPORTED_CONTENT_TYPE", t("此内容类型不支持文本正文解析", "This content type does not support text extraction"))
         }
         val reasons = mutableListOf<String>()
         if (sourceTruncated) reasons += "source_limit"
@@ -724,7 +725,7 @@ internal object WebPageContent {
         maxChars: Int = DEFAULT_PAGE_CHARS,
     ): WebPageContentPage {
         if (offsetChars !in 0..document.content.length || maxChars <= 0) {
-            throw WebPageContentException("INVALID_CONTENT_RANGE", "正文分页范围无效")
+            throw WebPageContentException("INVALID_CONTENT_RANGE", t("正文分页范围无效", "The content page range is invalid"))
         }
         if (offsetChars > 0 && offsetChars < document.content.length &&
             document.content[offsetChars].isLowSurrogate() &&
@@ -732,14 +733,17 @@ internal object WebPageContent {
         ) {
             throw WebPageContentException(
                 "INVALID_CONTENT_OFFSET",
-                "正文游标位于 Unicode 字符中间，请使用上次返回的 next_offset_chars",
+                t(
+                    "正文游标位于 Unicode 字符中间，请使用上次返回的 next_offset_chars",
+                    "The content offset is inside a Unicode character. Use the next_offset_chars from the last result",
+                ),
             )
         }
         val boundedMax = maxChars.coerceAtMost(MAX_PAGE_CHARS)
         val rawEnd = (offsetChars.toLong() + boundedMax).coerceAtMost(document.content.length.toLong()).toInt()
         val end = completeCharacterEnd(document.content, rawEnd)
         if (end == offsetChars && offsetChars < document.content.length) {
-            throw WebPageContentException("CONTENT_PAGE_TOO_SMALL", "分页上限不足以返回一个完整 Unicode 字符")
+            throw WebPageContentException("CONTENT_PAGE_TOO_SMALL", t("分页上限不足以返回一个完整 Unicode 字符", "The page limit is too small to return one complete Unicode character"))
         }
         return WebPageContentPage(
             offsetChars = offsetChars,
@@ -761,3 +765,5 @@ private fun completeCharacterEnd(text: String, end: Int): Int =
     } else {
         end
     }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

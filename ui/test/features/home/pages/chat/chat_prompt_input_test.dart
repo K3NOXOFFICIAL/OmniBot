@@ -7,6 +7,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 import 'package:ui/features/home/pages/chat/services/chat_conversation_runtime_coordinator.dart';
 import 'package:ui/models/chat_message_model.dart';
 import 'package:ui/models/conversation_model.dart';
+import 'package:ui/services/conversation_model_override_service.dart';
 import 'package:ui/services/storage_service.dart';
 import 'package:ui/services/conversation_service.dart';
 
@@ -834,6 +835,53 @@ void main() {
       expect(runtime.pendingPrompts.single.text, 'held');
     });
 
+    bool prioritize(int id, String name) => coordinator.prioritizeQueuedPrompt(
+      conversationId: id,
+      mode: kChatRuntimeModeNormal,
+      promptId: name,
+    );
+
+    test('a queued message can jump ahead and stop the turn', () async {
+      final runtime = start(6310);
+      await enqueue(6310, 'first');
+      await enqueue(6310, 'second');
+      expect(prioritize(6310, 'second'), isTrue);
+      expect(runtime.pendingPrompts.map((item) => item.text), [
+        'second',
+        'first',
+      ]);
+      cancelReply.complete({'ok': true});
+      expect(await stop(6310, 'second'), isTrue);
+      expect(cancels(), 1);
+      expect(sent(), isEmpty);
+      finish(6310, 'cancelled');
+      await flush();
+      expect(sent(), ['second']);
+      expect(runtime.pendingPrompts.single.text, 'first');
+      expect(prioritize(6310, 'second'), isFalse);
+    });
+
+    test('a message of a paused idle queue is sent alone', () async {
+      final runtime = start(6311);
+      await enqueue(6311, 'first');
+      await enqueue(6311, 'second');
+      finish(6311, 'cancelled');
+      await flush();
+      expect(runtime.promptQueuePaused, isTrue);
+      expect(prioritize(6311, 'second'), isTrue);
+      expect(await stop(6311, 'second'), isTrue);
+      await flush();
+      expect(cancels(), 0);
+      expect(sent(), ['second']);
+      replies.single.complete({
+        'sessionId': 'session-6311',
+        'stopReason': 'end_turn',
+      });
+      await flush();
+      expect(sent(), ['second']);
+      expect(runtime.pendingPrompts.single.text, 'first');
+    });
+
     test('a plain stop withdraws the send and keeps the message', () async {
       final runtime = start(6305);
       await admit(6305, 'urgent');
@@ -1040,6 +1088,32 @@ void main() {
       await endTest(tester);
     });
 
+    test('a queued message in a pending steer is not queued again', () async {
+      final runtime = start(6324);
+      await enqueue(6324, 'queued');
+      final prompt = runtime.pendingPrompts.single;
+      // The reset below stands for a killed app, so this never finishes.
+      coordinator
+          .steerActivePrompt(
+            conversationId: 6324,
+            mode: kChatRuntimeModeNormal,
+            agentId: prompt.agentId,
+            text: prompt.text,
+            requestId: prompt.id,
+            fallback: prompt,
+          )
+          .ignore();
+      await flush();
+      expect(runtime.pendingPrompts, isEmpty);
+      coordinator.resetForTest();
+      final restored = coordinator.ensureEphemeralRuntime(
+        conversationId: 6324,
+        mode: kChatRuntimeModeNormal,
+      );
+      expect(restored.pendingPrompts, isEmpty);
+      expect(restored.unconfirmedSteeringText, 'queued');
+    });
+
     test('a crash between queue and receipt restores one message', () async {
       final runtime = start(6323);
       await enqueue(6323, 'returned');
@@ -1060,6 +1134,490 @@ void main() {
       );
       expect(queued(restored), ['returned']);
       expect(restored.unconfirmedSteeringText, isNull);
+    });
+  });
+
+  group('settings chosen during a reply', () {
+    final requests = <String>[];
+    final settled = <Object?>[];
+    var busy = true;
+    Object? failure;
+    Completer<void>? gate;
+    const sceneChannel = MethodChannel('cn.com.omnimind.bot/AssistCoreEvent');
+
+    setUp(() {
+      requests.clear();
+      settled.clear();
+      busy = true;
+      failure = null;
+      gate = null;
+      messenger.setMockMethodCallHandler(sceneChannel, (call) async {
+        if (call.method == 'saveSceneModelBinding') {
+          final args = call.arguments as Map;
+          // The default of every other conversation: a chat never writes it.
+          requests.add(
+            'default ${args['providerProfileId']}/${args['modelId']}',
+          );
+        }
+        return null;
+      });
+      messenger.setMockMethodCallHandler(agentChannel, (call) async {
+        final args = call.arguments as Map? ?? const {};
+        if (call.method == 'session/set_config_option') {
+          requests.add(
+            '${args['sessionId']} ${args['configId']}=${args['value']}',
+          );
+          if (busy) {
+            throw PlatformException(
+              code: 'AGENT_RUNTIME_ERROR',
+              message: 'acp_session_busy: a reply is running',
+            );
+          }
+          await gate?.future;
+          final error = failure;
+          if (error != null) throw error;
+          return <String, dynamic>{'configOptions': <Object>[]};
+        }
+        if (call.method != 'session/prompt') return <String, dynamic>{};
+        requests.add(
+          'prompt ${args['text']} ${args['model']} ${args['effort']}',
+        );
+        final reply = Completer<Map<String, dynamic>>();
+        replies.add(reply);
+        return reply.future;
+      });
+    });
+
+    String? chosen(int id) {
+      final value = ConversationModelOverrideService.peekOverride(id);
+      return value == null ? null : '${value.providerProfileId}/${value.modelId}';
+    }
+
+    ChatConfigChoice choice(
+      int id,
+      String value, {
+      String configId = 'model',
+      ChatConfigChoiceRole role = ChatConfigChoiceRole.model,
+      String? provider,
+      bool updatesSession = true,
+    }) => ChatConfigChoice(
+      sessionId: 'session-$id',
+      agentId: 'xiaowan-acp',
+      configId: configId,
+      value: value,
+      role: role,
+      providerProfileId: provider,
+      updatesSession: updatesSession,
+      onSettled: settled.add,
+    );
+
+    Future<void> enqueueOld(int id, String name) => coordinator.enqueuePrompt(
+      conversationId: id,
+      mode: kChatRuntimeModeNormal,
+      prompt: ChatQueuedPrompt(
+        id: name,
+        sessionId: 'session-$id',
+        agentId: 'xiaowan-acp',
+        text: name,
+        conversationMode: 'normal',
+        model: 'old',
+        effort: 'low',
+      ),
+    );
+
+    Future<Map<String, dynamic>?> choose(
+      ChatConversationRuntimeState runtime,
+      ChatConfigChoice value,
+    ) => coordinator.chooseSessionConfig(
+      runtime: runtime,
+      choice: value,
+      conversationId: runtime.conversationId,
+    );
+
+    ChatConfigChoice effort(int id, String value) => choice(
+      id,
+      value,
+      configId: 'reasoning_effort',
+      role: ChatConfigChoiceRole.effort,
+    );
+
+    test('a choice in one conversation leaves the others alone', () async {
+      busy = false;
+      final one = start(6431);
+      final two = start(6432);
+      await choose(two, choice(6432, 'b', provider: 'p2'));
+      await choose(
+        one,
+        choice(6431, 'a', provider: 'p1', updatesSession: false),
+      );
+      expect(chosen(6431), 'p1/a');
+      expect(chosen(6432), 'p2/b');
+      expect(chosen(6433), isNull);
+      // Neither the default nor the session of the other conversation.
+      expect(requests, ['session-6432 model=b']);
+    });
+
+    test('a conversation keeps the default that it started with', () async {
+      Future<void> pin(String provider) =>
+          ConversationModelOverrideService.pinIfMissing(
+            ConversationModelOverride(
+              conversationId: 6434,
+              providerProfileId: provider,
+              modelId: 'm',
+            ),
+          );
+      await pin('first');
+      await pin('later-default');
+      expect(chosen(6434), 'first/m');
+    });
+
+    test('a queued prompt waits for a choice that is still in flight', () async {
+      final runtime = start(6410);
+      await enqueueOld(6410, 'next');
+      busy = false;
+      gate = Completer<void>();
+      final answer = choose(runtime, effort(6410, 'high'));
+      finish(6410, 'end_turn');
+      await flush();
+      expect(requests, ['session-6410 reasoning_effort=high']);
+      gate!.complete();
+      expect(await answer, isNotNull);
+      await flush();
+      expect(requests, [
+        'session-6410 reasoning_effort=high',
+        'prompt next old high',
+      ]);
+    });
+
+    test('a queued prompt waits for a late refusal and its retry', () async {
+      final runtime = start(6411);
+      await enqueueOld(6411, 'next');
+      busy = false;
+      gate = Completer<void>();
+      failure = PlatformException(
+        code: 'AGENT_RUNTIME_ERROR',
+        message: 'acp_session_busy: a reply is running',
+      );
+      final answer = choose(runtime, effort(6411, 'high'));
+      finish(6411, 'end_turn');
+      await flush();
+      gate!.complete();
+      expect(await answer, isNull);
+      failure = null;
+      // The retry after the refusal waits for the busy delay at most.
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(requests.last, 'prompt next old high');
+      expect(settled, [null]);
+    });
+
+    testWidgets('a hung choice holds back a prompt for a limited time', (
+      tester,
+    ) async {
+      final runtime = start(6412);
+      await enqueueOld(6412, 'next');
+      busy = false;
+      gate = Completer<void>();
+      unawaited(choose(runtime, effort(6412, 'high')));
+      finish(6412, 'end_turn');
+      await tester.pump(
+        kSessionConfigSettleTimeout - const Duration(milliseconds: 1),
+      );
+      expect(requests, ['session-6412 reasoning_effort=high']);
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump();
+      expect(requests.last, 'prompt next old low');
+      gate!.complete();
+      await tester.pump();
+    });
+
+    testWidgets('a hung kept choice is reported and frees the queue', (
+      tester,
+    ) async {
+      final runtime = start(6413);
+      await enqueueOld(6413, 'next');
+      await choose(runtime, effort(6413, 'high'));
+      requests.clear();
+      busy = false;
+      gate = Completer<void>();
+      finish(6413, 'end_turn');
+      await tester.pump();
+      expect(requests, ['session-6413 reasoning_effort=high']);
+      await tester.pump(kSessionConfigSettleTimeout);
+      await tester.pump();
+      expect(requests.last, 'prompt next old low');
+      expect(settled.single, isA<TimeoutException>());
+      expect(runtime.pendingConfigValues, isEmpty);
+      gate!.complete();
+      await tester.pump();
+      expect(settled, hasLength(1));
+      expect(runtime.isApplyingPendingConfig, isFalse);
+    });
+
+    test('a kept choice is not sent after a newer one in flight', () async {
+      final runtime = start(6420);
+      await enqueueOld(6420, 'next');
+      await choose(runtime, choice(6420, 'a'));
+      requests.clear();
+      busy = false;
+      gate = Completer<void>();
+      final answer = choose(runtime, choice(6420, 'b'));
+      finish(6420, 'end_turn');
+      await flush();
+      expect(requests, ['session-6420 model=b']);
+      gate!.complete();
+      expect(await answer, isNotNull);
+      await flush();
+      expect(requests, ['session-6420 model=b', 'prompt next b low']);
+      expect(runtime.pendingConfigValues, isEmpty);
+      expect(settled, isEmpty);
+    });
+
+    test('a kept choice is applied once the newer one has failed', () async {
+      final runtime = start(6421);
+      await enqueueOld(6421, 'next');
+      await choose(runtime, choice(6421, 'a', provider: 'p'));
+      requests.clear();
+      busy = false;
+      gate = Completer<void>();
+      failure = PlatformException(code: 'x', message: 'unknown model');
+      final answer = expectLater(
+        choose(runtime, choice(6421, 'b', provider: 'p')),
+        throwsA(isA<PlatformException>()),
+      );
+      finish(6421, 'end_turn');
+      await flush();
+      expect(requests, ['session-6421 model=b']);
+      final newer = gate!;
+      gate = null;
+      newer.complete();
+      await answer;
+      failure = null;
+      await flush();
+      expect(requests, [
+        'session-6421 model=b',
+        'session-6421 model=a',
+        'prompt next a low',
+      ]);
+      expect(chosen(6421), 'p/a');
+      expect(settled, [null]);
+    });
+
+    test('a choice made while a kept one is applied wins', () async {
+      final runtime = start(6422);
+      await choose(runtime, choice(6422, 'a', provider: 'p'));
+      requests.clear();
+      busy = false;
+      final first = gate = Completer<void>();
+      finish(6422, 'end_turn');
+      await flush();
+      final second = gate = Completer<void>();
+      final answer = choose(runtime, choice(6422, 'b', provider: 'p'));
+      first.complete();
+      await flush();
+      second.complete();
+      expect(await answer, isNotNull);
+      await flush();
+      expect(requests, [
+        'session-6422 model=a',
+        'session-6422 model=b',
+      ]);
+      expect(chosen(6422), 'p/b');
+      expect(settled, isEmpty);
+      expect(runtime.pendingConfigValues, isEmpty);
+    });
+
+    testWidgets('a hung newer choice still replaces the kept one', (
+      tester,
+    ) async {
+      final runtime = start(6423);
+      await enqueueOld(6423, 'next');
+      await choose(runtime, choice(6423, 'a'));
+      requests.clear();
+      busy = false;
+      gate = Completer<void>();
+      unawaited(choose(runtime, choice(6423, 'b')));
+      finish(6423, 'end_turn');
+      await tester.pump(kSessionConfigSettleTimeout);
+      await tester.pump();
+      expect(requests, ['session-6423 model=b', 'prompt next old low']);
+      expect(runtime.pendingConfigValues, isEmpty);
+      gate!.complete();
+      await tester.pump();
+    });
+
+    testWidgets('a kept model given up on is not bound by a late answer', (
+      tester,
+    ) async {
+      final runtime = start(6424);
+      await enqueueOld(6424, 'next');
+      await choose(runtime, choice(6424, 'new', provider: 'p'));
+      requests.clear();
+      busy = false;
+      gate = Completer<void>();
+      finish(6424, 'end_turn');
+      await tester.pump(kSessionConfigSettleTimeout);
+      await tester.pump();
+      expect(settled.single, isA<TimeoutException>());
+      gate!.complete();
+      await tester.pump();
+      expect(requests, ['session-6424 model=new', 'prompt next old low']);
+      expect(chosen(6424), isNull);
+      expect(settled, hasLength(1));
+    });
+
+    test('a late answer to an older choice changes nothing', () async {
+      final runtime = start(6425);
+      busy = false;
+      final first = gate = Completer<void>();
+      final older = choose(runtime, choice(6425, 'a', provider: 'p'));
+      gate = null;
+      expect(
+        await choose(runtime, choice(6425, 'b', provider: 'p')),
+        isNotNull,
+      );
+      first.complete();
+      expect(await older, isNull);
+      expect(requests, [
+        'session-6425 model=a',
+        'session-6425 model=b',
+      ]);
+      expect(chosen(6425), 'p/b');
+    });
+
+    test('going back outdates a choice that is still in flight', () async {
+      final runtime = start(6426);
+      busy = false;
+      gate = Completer<void>();
+      final older = choose(runtime, choice(6426, 'a', provider: 'p'));
+      coordinator.dropPendingSessionConfig(runtime: runtime, configId: 'model');
+      gate!.complete();
+      expect(await older, isNull);
+      expect(requests, ['session-6426 model=a']);
+    });
+
+    test('a refused choice is applied before the queued prompt', () async {
+      final runtime = start(6401);
+      await enqueueOld(6401, 'next');
+      expect(await choose(runtime, choice(6401, 'new')), isNull);
+      expect(
+        await choose(
+          runtime,
+          choice(
+            6401,
+            'high',
+            configId: 'reasoning_effort',
+            role: ChatConfigChoiceRole.effort,
+          ),
+        ),
+        isNull,
+      );
+      expect(runtime.pendingConfigValues, {
+        'model': 'new',
+        'reasoning_effort': 'high',
+      });
+      expect(runtime.isAiResponding, isTrue);
+      requests.clear();
+      busy = false;
+      gate = Completer<void>();
+      finish(6401, 'end_turn');
+      await flush();
+      expect(requests, ['session-6401 model=new']);
+      gate!.complete();
+      await flush();
+      expect(requests, [
+        'session-6401 model=new',
+        'session-6401 reasoning_effort=high',
+        'prompt next new high',
+      ]);
+      expect(runtime.pendingConfigValues, isEmpty);
+      expect(settled, [null, null]);
+    });
+
+    test('a choice is applied without a queue and after a stop', () async {
+      final ended = start(6402);
+      final stopped = start(6403);
+      await choose(ended, choice(6402, 'a'));
+      await choose(stopped, choice(6403, 'b'));
+      requests.clear();
+      busy = false;
+      finish(6402, 'end_turn');
+      await flush();
+      expect(requests, ['session-6402 model=a']);
+      expect(stopped.pendingConfigValues, {'model': 'b'});
+      coordinator.unregisterTask(
+        'original-6403-ai',
+        conversationId: 6403,
+        mode: kChatRuntimeModeNormal,
+      );
+      await coordinator.applyPendingSessionConfig(stopped);
+      expect(requests, ['session-6402 model=a', 'session-6403 model=b']);
+    });
+
+    test('the last choice wins and an accepted one replaces it', () async {
+      final runtime = start(6404);
+      await enqueueOld(6404, 'next');
+      await choose(runtime, choice(6404, 'first'));
+      await choose(runtime, choice(6404, 'second'));
+      expect(runtime.pendingConfigValues, {'model': 'second'});
+      busy = false;
+      expect(await choose(runtime, choice(6404, 'live')), isNotNull);
+      expect(runtime.pendingConfigValues, isEmpty);
+      requests.clear();
+      finish(6404, 'end_turn');
+      await flush();
+      expect(requests, ['prompt next live low']);
+    });
+
+    test('going back to the current value drops the choice', () async {
+      final runtime = start(6405);
+      await choose(runtime, choice(6405, 'new'));
+      coordinator.dropPendingSessionConfig(runtime: runtime, configId: 'model');
+      requests.clear();
+      busy = false;
+      finish(6405, 'end_turn');
+      await flush();
+      expect(requests, isEmpty);
+      expect(settled, isEmpty);
+    });
+
+    test('a cleared session forgets its choice', () async {
+      final runtime = start(6406);
+      await choose(runtime, choice(6406, 'new'));
+      coordinator.clearConversationRuntimeSession(
+        conversationId: 6406,
+        mode: kChatRuntimeModeNormal,
+      );
+      expect(runtime.pendingConfigValues, isEmpty);
+    });
+
+    test('a failed choice is reported, dropped and not used', () async {
+      final runtime = start(6407);
+      await enqueueOld(6407, 'next');
+      await choose(runtime, choice(6407, 'new'));
+      requests.clear();
+      busy = false;
+      failure = PlatformException(code: 'x', message: 'unknown model');
+      finish(6407, 'end_turn');
+      await flush();
+      expect(settled.single, isA<PlatformException>());
+      expect(runtime.pendingConfigValues, isEmpty);
+      expect(requests, ['session-6407 model=new', 'prompt next old low']);
+    });
+
+    test('a model of another provider is bound at turn end only', () async {
+      final runtime = start(6408);
+      await enqueueOld(6408, 'next');
+      coordinator.deferSessionConfig(
+        runtime: runtime,
+        choice: choice(6408, 'new', provider: 'other', updatesSession: false),
+      );
+      await flush();
+      expect(requests, isEmpty);
+      expect(chosen(6408), isNull);
+      finish(6408, 'end_turn');
+      await flush();
+      expect(requests, ['prompt next new low']);
+      expect(chosen(6408), 'other/new');
     });
   });
 

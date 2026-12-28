@@ -53,9 +53,13 @@ const double _kToolActivityTrailingSlotWidth = 24;
 const double _kCommandToggleWidth = 40;
 const double _kCommandEffortSliderWidth = 156;
 const double _kToolActivityAttachedBorderReveal = 1.5;
+const double _kCommandPanelBottomGap = 6;
 const BorderRadius _kToolActivitySurfaceBorderRadius = BorderRadius.only(
   topLeft: Radius.circular(_kToolActivitySurfaceRadius),
   topRight: Radius.circular(_kToolActivitySurfaceRadius),
+);
+const BorderRadius _kCommandPanelBorderRadius = BorderRadius.all(
+  Radius.circular(_kToolActivitySurfaceRadius),
 );
 const BorderRadius _kToolActivityPreviewBorderRadius = BorderRadius.all(
   Radius.circular(18),
@@ -465,7 +469,10 @@ class _ChatCommandActivityStripState extends State<ChatCommandActivityStrip> {
         : 0.0;
     final dividerHeight = showHistory ? 1.0 : 0.0;
     final surfaceHeight =
-        _kToolActivityRowHeight + historyHeight + dividerHeight;
+        _kToolActivityRowHeight +
+        historyHeight +
+        dividerHeight +
+        _kCommandPanelBottomGap;
     _reportOccupiedHeight(surfaceHeight);
 
     return AnimatedSize(
@@ -481,7 +488,7 @@ class _ChatCommandActivityStripState extends State<ChatCommandActivityStrip> {
             Positioned(
               left: _kToolActivitySurfaceHorizontalInset,
               right: _kToolActivitySurfaceHorizontalInset,
-              bottom: 0,
+              bottom: _kCommandPanelBottomGap,
               child: _CommandDrawerSurface(
                 activeCard: activeCard,
                 historyCards: historyCards,
@@ -600,6 +607,7 @@ class _CommandDrawerSurface extends StatelessWidget {
       expanded: expanded,
       suppressShadow: suppressShadow,
       showPreviewCutout: false,
+      detached: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -629,7 +637,6 @@ class _CommandDrawerSurface extends StatelessWidget {
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
             height: expanded ? 1 : 0,
-            margin: const EdgeInsets.only(left: 18, right: 10),
             color: dividerColor,
           ),
           ToolActivityRow(
@@ -727,7 +734,6 @@ class _ActivityDrawerSurface extends StatelessWidget {
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
             height: expanded ? 1 : 0,
-            margin: const EdgeInsets.only(left: 18, right: 10),
             color: dividerColor,
           ),
           ToolActivityRow(
@@ -763,6 +769,7 @@ class _ActivitySurface extends StatelessWidget {
     required this.suppressShadow,
     required this.showPreviewCutout,
     required this.child,
+    this.detached = false,
   });
 
   final bool expanded;
@@ -770,15 +777,23 @@ class _ActivitySurface extends StatelessWidget {
   final bool showPreviewCutout;
   final Widget child;
 
+  /// A panel that floats free of the composer closes with rounded corners and
+  /// a border on every side; an attached one runs straight into the composer.
+  final bool detached;
+
   @override
   Widget build(BuildContext context) {
     final palette = context.omniPalette;
-    final bottomReveal = suppressShadow
+    final bottomReveal = suppressShadow && !detached
         ? _kToolActivityAttachedBorderReveal
         : 0.0;
+    final borderRadius = detached
+        ? _kCommandPanelBorderRadius
+        : _kToolActivitySurfaceBorderRadius;
+    final side = BorderSide(color: palette.borderSubtle, width: 0.5);
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: _kToolActivitySurfaceBorderRadius,
+        borderRadius: borderRadius,
         boxShadow: suppressShadow
             ? const <BoxShadow>[]
             : <BoxShadow>[
@@ -793,16 +808,18 @@ class _ActivitySurface extends StatelessWidget {
         clipper: _ActivityDrawerClipper(
           showPreviewCutout: showPreviewCutout,
           bottomReveal: bottomReveal,
+          borderRadius: borderRadius,
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: palette.surfacePrimary,
             border: Border(
-              top: BorderSide(color: palette.borderSubtle, width: 0.5),
-              left: BorderSide(color: palette.borderSubtle, width: 0.5),
-              right: BorderSide(color: palette.borderSubtle, width: 0.5),
+              top: side,
+              left: side,
+              right: side,
+              bottom: detached ? side : BorderSide.none,
             ),
-            borderRadius: _kToolActivitySurfaceBorderRadius,
+            borderRadius: borderRadius,
           ),
           child: child,
         ),
@@ -1019,18 +1036,18 @@ class ToolActivityRow extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(10 + leadingInset, 0, 8, 0),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final trailingSlotWidth = math
-                .min(
-                  _resolveActivityTrailingSlotWidth(card),
-                  math.max(
-                    _kToolActivityTrailingSlotWidth,
-                    constraints.maxWidth * 0.52,
-                  ),
-                )
-                .toDouble();
-            final commandDescriptionMaxWidth = math
-                .min(constraints.maxWidth * 0.42, 180.0)
-                .toDouble();
+            // A plain command has no control: its description gets that room.
+            final trailingSlotWidth = isCommandCard && trailing == null
+                ? 0.0
+                : math
+                      .min(
+                        _resolveActivityTrailingSlotWidth(card),
+                        math.max(
+                          _kToolActivityTrailingSlotWidth,
+                          constraints.maxWidth * 0.52,
+                        ),
+                      )
+                      .toDouble();
             final showTypeLabel =
                 !isCommandCard &&
                 constraints.maxWidth >=
@@ -1061,7 +1078,10 @@ class ToolActivityRow extends StatelessWidget {
                                 )
                               : Row(
                                   children: [
-                                    Expanded(
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        maxWidth: constraints.maxWidth * 0.5,
+                                      ),
                                       child: Text(
                                         titleText,
                                         maxLines: 1,
@@ -1069,9 +1089,8 @@ class ToolActivityRow extends StatelessWidget {
                                         style: titleStyle,
                                       ),
                                     ),
-                                    const SizedBox(width: 8),
-                                    SizedBox(
-                                      width: commandDescriptionMaxWidth,
+                                    const SizedBox(width: 12),
+                                    Expanded(
                                       child: Align(
                                         alignment: Alignment.centerRight,
                                         child: Text(
@@ -1833,10 +1852,12 @@ class _ActivityDrawerClipper extends CustomClipper<Path> {
   const _ActivityDrawerClipper({
     required this.showPreviewCutout,
     this.bottomReveal = 0,
+    this.borderRadius = _kToolActivitySurfaceBorderRadius,
   });
 
   final bool showPreviewCutout;
   final double bottomReveal;
+  final BorderRadius borderRadius;
 
   @override
   Path getClip(Size size) {
@@ -1844,9 +1865,7 @@ class _ActivityDrawerClipper extends CustomClipper<Path> {
     final surfaceHeight = math.max(0.0, size.height - resolvedBottomReveal);
     final surfacePath = Path()
       ..addRRect(
-        _kToolActivitySurfaceBorderRadius.toRRect(
-          Rect.fromLTWH(0, 0, size.width, surfaceHeight),
-        ),
+        borderRadius.toRRect(Rect.fromLTWH(0, 0, size.width, surfaceHeight)),
       );
     if (!showPreviewCutout) {
       return surfacePath;
@@ -1867,6 +1886,7 @@ class _ActivityDrawerClipper extends CustomClipper<Path> {
   @override
   bool shouldReclip(covariant _ActivityDrawerClipper oldClipper) {
     return oldClipper.showPreviewCutout != showPreviewCutout ||
-        oldClipper.bottomReveal != bottomReveal;
+        oldClipper.bottomReveal != bottomReveal ||
+        oldClipper.borderRadius != borderRadius;
   }
 }

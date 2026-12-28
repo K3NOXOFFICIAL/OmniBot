@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.webchat
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.bot.agent.BrowserUseAction
 import cn.com.omnimind.bot.agent.BrowserUseOutcome
@@ -21,7 +22,7 @@ class BrowserMirrorService(
     suspend fun executeAction(arguments: Map<String, Any?>): Map<String, Any?> {
         val request = buildRequest(arguments)
         val outcome = LiveAgentBrowserSessionManager.executeCurrent(request)
-            ?: throw IllegalStateException("浏览器会话当前不可用")
+            ?: throw IllegalStateException(t("浏览器会话当前不可用", "The browser session is currently unavailable"))
         val snapshot = snapshot()
         val payload = outcome.toPayload() + mapOf("snapshot" to snapshot)
         RealtimeHub.publish(
@@ -34,7 +35,7 @@ class BrowserMirrorService(
 
     internal fun buildRequest(arguments: Map<String, Any?>): BrowserUseRequest {
         val action = BrowserUseAction.fromWire(arguments["action"]?.toString())
-            ?: throw IllegalArgumentException("缺少合法的 browser action")
+            ?: throw IllegalArgumentException(t("缺少合法的 browser action", "A valid browser action is missing"))
         val request = BrowserUseRequest(
             toolTitle = arguments["tool_title"]?.toString()?.trim()?.ifEmpty {
                 "Web Chat Browser"
@@ -64,18 +65,18 @@ class BrowserMirrorService(
 
     private fun validateRequest(request: BrowserUseRequest) {
         when (request.action) {
-            BrowserUseAction.NAVIGATE -> require(!request.url.isNullOrBlank()) { "navigate 缺少 url" }
+            BrowserUseAction.NAVIGATE -> require(!request.url.isNullOrBlank()) { t("navigate 缺少 url", "navigate requires url") }
             BrowserUseAction.CLICK,
             BrowserUseAction.HOVER -> require(request.hasSelectorOrCoordinates()) {
-                "${request.action.wireName} 需要 selector 或坐标"
+                t("${request.action.wireName} 需要 selector 或坐标", "${request.action.wireName} requires selector or coordinates")
             }
             BrowserUseAction.TYPE -> {
-                require(!request.text.isNullOrBlank()) { "type 缺少 text" }
-                require(request.hasSelectorOrCoordinates()) { "type 需要 selector 或坐标" }
+                require(!request.text.isNullOrBlank()) { t("type 缺少 text", "type requires text") }
+                require(request.hasSelectorOrCoordinates()) { t("type 需要 selector 或坐标", "type requires selector or coordinates") }
             }
-            BrowserUseAction.EXECUTE_JS -> require(!request.script.isNullOrBlank()) { "execute_js 缺少 script" }
-            BrowserUseAction.SET_USER_AGENT -> require(request.userAgent != null) { "set_user_agent 缺少 user_agent" }
-            BrowserUseAction.FETCH -> require(!request.url.isNullOrBlank()) { "fetch 缺少 url" }
+            BrowserUseAction.EXECUTE_JS -> require(!request.script.isNullOrBlank()) { t("execute_js 缺少 script", "execute_js requires script") }
+            BrowserUseAction.SET_USER_AGENT -> require(request.userAgent != null) { t("set_user_agent 缺少 user_agent", "set_user_agent requires user_agent") }
+            BrowserUseAction.FETCH -> require(!request.url.isNullOrBlank()) { t("fetch 缺少 url", "fetch requires url") }
             else -> Unit
         }
     }
@@ -122,3 +123,5 @@ class BrowserMirrorService(
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

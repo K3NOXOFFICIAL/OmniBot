@@ -13,13 +13,13 @@ PROJECT_ROOT=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --base)
-      [ -n "$2" ] || { echo "缺少 --base 参数值" >&2; exit 1; }
+      [ -n "$2" ] || { echo "Missing value for --base" >&2; exit 1; }
       BASE="$2"
       MODE="custom"
       shift 2
       ;;
     --project)
-      [ -n "$2" ] || { echo "缺少 --project 参数值" >&2; exit 1; }
+      [ -n "$2" ] || { echo "Missing value for --project" >&2; exit 1; }
       PROJECT_ROOT="$2"
       BASE="$2/.learnings"
       MODE="project"
@@ -61,17 +61,17 @@ EOF
 
 project_meta_line() {
   if [ -n "$PROJECT_ROOT" ]; then
-    printf '%s\n' "- 项目路径: $PROJECT_ROOT"
+    printf '%s\n' "- Project path: $PROJECT_ROOT"
   fi
 }
 
 meta_block() {
-  printf '%s\n' "- 来源: conversation"
-  printf '%s\n' "- 作用域: $MODE"
-  printf '%s\n' "- 基础路径: $BASE"
+  printf '%s\n' "- Source: conversation"
+  printf '%s\n' "- Scope: $MODE"
+  printf '%s\n' "- Base path: $BASE"
   project_meta_line
-  printf '%s\n' "- 关联文件: (可选)"
-  printf '%s\n' "- 标签: (可选)"
+  printf '%s\n' "- Related files: (optional)"
+  printf '%s\n' "- Tags: (optional)"
 }
 
 new_id() {
@@ -86,21 +86,21 @@ log_learning() {
   TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   ID=$(new_id LRN)
   SUMMARY="$1"
-  DETAILS="${2:-（可选）}"
+  DETAILS="${2:-(optional)}"
   {
     printf '## [%s] category\n\n' "$ID"
-    printf '**记录时间**: %s\n' "$TS"
-    printf '**优先级**: medium\n'
-    printf '**状态**: pending\n'
-    printf '**领域**: docs\n\n'
-    printf '### 摘要\n%s\n\n' "$SUMMARY"
-    printf '### 详情\n%s\n\n' "$DETAILS"
-    printf '### 建议动作\n（待补充）\n\n'
-    printf '### 元数据\n'
+    printf '**Logged**: %s\n' "$TS"
+    printf '**Priority**: medium\n'
+    printf '**Status**: pending\n'
+    printf '**Area**: docs\n\n'
+    printf '### Summary\n%s\n\n' "$SUMMARY"
+    printf '### Details\n%s\n\n' "$DETAILS"
+    printf '### Suggested Action\n(to be filled in)\n\n'
+    printf '### Metadata\n'
     meta_block
     printf '\n---\n'
   } >> "$LEARN"
-  printf '已记录：%s → %s\n' "$ID" "$LEARN"
+  printf 'Logged: %s → %s\n' "$ID" "$LEARN"
 }
 
 log_error() {
@@ -108,26 +108,26 @@ log_error() {
   TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   ID=$(new_id ERR)
   SUMMARY="$1"
-  DETAILS="${2:-（粘贴错误信息）}"
+  DETAILS="${2:-(paste the error output)}"
   {
     printf '## [%s] command\n\n' "$ID"
-    printf '**记录时间**: %s\n' "$TS"
-    printf '**优先级**: high\n'
-    printf '**状态**: pending\n'
-    printf '**领域**: infra\n\n'
-    printf '### 摘要\n%s\n\n' "$SUMMARY"
+    printf '**Logged**: %s\n' "$TS"
+    printf '**Priority**: high\n'
+    printf '**Status**: pending\n'
+    printf '**Area**: infra\n\n'
+    printf '### Summary\n%s\n\n' "$SUMMARY"
     printf '### Error\n```\n%s\n```\n\n' "$DETAILS"
-    printf '### Context\n- 尝试的命令/操作：\n- 输入或参数：\n- 环境细节：\n\n'
-    printf '### 建议修复\n（待补充）\n\n'
-    printf '### 元数据\n'
-    printf '%s\n' '- 可复现: unknown'
-    printf '%s\n' "- 作用域: $MODE"
-    printf '%s\n' "- 基础路径: $BASE"
+    printf '### Context\n- Command or action tried:\n- Input or arguments:\n- Environment details:\n\n'
+    printf '### Suggested Fix\n(to be filled in)\n\n'
+    printf '### Metadata\n'
+    printf '%s\n' '- Reproducible: unknown'
+    printf '%s\n' "- Scope: $MODE"
+    printf '%s\n' "- Base path: $BASE"
     project_meta_line
-    printf '%s\n\n' '- 关联文件: (可选)'
+    printf '%s\n\n' '- Related files: (optional)'
     printf '%s\n' '---'
   } >> "$ERRS"
-  printf '已记录：%s → %s\n' "$ID" "$ERRS"
+  printf 'Logged: %s → %s\n' "$ID" "$ERRS"
 }
 
 log_feature() {
@@ -135,26 +135,26 @@ log_feature() {
   TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   ID=$(new_id FEAT)
   SUMMARY="$1"
-  DETAILS="${2:-（可选）}"
+  DETAILS="${2:-(optional)}"
   {
     printf '## [%s] capability\n\n' "$ID"
-    printf '**记录时间**: %s\n' "$TS"
-    printf '**优先级**: medium\n'
-    printf '**状态**: pending\n'
-    printf '**领域**: docs\n\n'
-    printf '### 需求能力\n%s\n\n' "$SUMMARY"
-    printf '### 用户背景\n%s\n\n' "$DETAILS"
-    printf '### 复杂度评估\nmedium\n\n'
-    printf '### 建议实现\n（待补充）\n\n'
-    printf '### 元数据\n'
-    printf '%s\n' '- 频次: first_time'
-    printf '%s\n' "- 作用域: $MODE"
-    printf '%s\n' "- 基础路径: $BASE"
+    printf '**Logged**: %s\n' "$TS"
+    printf '**Priority**: medium\n'
+    printf '**Status**: pending\n'
+    printf '**Area**: docs\n\n'
+    printf '### Requested Capability\n%s\n\n' "$SUMMARY"
+    printf '### User Context\n%s\n\n' "$DETAILS"
+    printf '### Complexity Estimate\nmedium\n\n'
+    printf '### Suggested Implementation\n(to be filled in)\n\n'
+    printf '### Metadata\n'
+    printf '%s\n' '- Frequency: first_time'
+    printf '%s\n' "- Scope: $MODE"
+    printf '%s\n' "- Base path: $BASE"
     project_meta_line
-    printf '%s\n\n' '- 关联功能: (可选)'
+    printf '%s\n\n' '- Related features: (optional)'
     printf '%s\n' '---'
   } >> "$FEAT"
-  printf '已记录：%s → %s\n' "$ID" "$FEAT"
+  printf 'Logged: %s → %s\n' "$ID" "$FEAT"
 }
 
 list_candidate_logs() {
@@ -165,7 +165,7 @@ list_candidate_logs() {
 search_all() {
   ensure_headers
   KEYWORD="$1"
-  [ -n "$KEYWORD" ] || { echo "缺少搜索关键词" >&2; exit 1; }
+  [ -n "$KEYWORD" ] || { echo "Missing search keyword" >&2; exit 1; }
   list_candidate_logs | xargs grep -n -i -- "$KEYWORD" 2>/dev/null || true
 }
 
@@ -190,19 +190,19 @@ ensure_target_header() {
 promote_to_public() {
   ensure_headers
   ENTRY_ID="$1"
-  [ -n "$ENTRY_ID" ] || { echo "缺少条目 ID" >&2; exit 1; }
+  [ -n "$ENTRY_ID" ] || { echo "Missing entry ID" >&2; exit 1; }
   SRC=$(find_entry_file "$ENTRY_ID")
-  [ -n "$SRC" ] || { echo "未找到条目：$ENTRY_ID" >&2; exit 1; }
+  [ -n "$SRC" ] || { echo "Entry not found: $ENTRY_ID" >&2; exit 1; }
   case "$SRC" in
     "$PUBLIC_BASE"/*)
-      printf '条目已在公共区：%s\n' "$SRC"
+      printf 'Entry is already in the public area: %s\n' "$SRC"
       exit 0
       ;;
   esac
   TARGET="$PUBLIC_BASE/$(basename "$SRC")"
   ensure_target_header "$TARGET"
   if grep -q "\[$ENTRY_ID\]" "$TARGET" 2>/dev/null; then
-    printf '条目已存在于公共区：%s\n' "$TARGET"
+    printf 'Entry already exists in the public area: %s\n' "$TARGET"
     exit 0
   fi
   awk -v id="$ENTRY_ID" '
@@ -213,35 +213,58 @@ promote_to_public() {
   ' "$SRC" >> "$TARGET"
   printf '\n' >> "$TARGET"
 
+  # New labels follow the entry: Chinese only for an entry written in Chinese.
+  if awk -v id="$ENTRY_ID" '
+    $0 ~ "^## \\[" id "\\]" {in_block=1}
+    in_block && (index($0, "**状态**:") == 1 || $0 == "### 解决记录") {found=1}
+    in_block && $0 == "---" {exit}
+    END {exit !found}
+  ' "$SRC"; then
+    PROMOTED_LABEL='已提升到'
+    RESOLUTION_HEADING='解决记录'
+    TIME_LABEL='解决时间'
+    NOTE_LINE='- **说明**: 已提升到技能公共学习区'
+    DONE_FORMAT='已提升：%s → %s\n'
+  else
+    PROMOTED_LABEL='Promoted to'
+    RESOLUTION_HEADING='Resolution'
+    TIME_LABEL='Resolved at'
+    NOTE_LINE='- **Note**: Promoted to the public learning area of the skill'
+    DONE_FORMAT='Promoted: %s → %s\n'
+  fi
+
   TMP=$(mktemp)
   TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-  awk -v id="$ENTRY_ID" -v target="$TARGET" -v ts="$TS" '
+  awk -v id="$ENTRY_ID" -v target="$TARGET" -v ts="$TS" \
+    -v promoted_label="$PROMOTED_LABEL" -v heading="$RESOLUTION_HEADING" \
+    -v time_label="$TIME_LABEL" -v note_line="$NOTE_LINE" '
     BEGIN {in_block=0; promoted_done=0; resolution_seen=0}
     {
       if ($0 ~ "^## \\[" id "\\]") {
         in_block=1
       }
 
-      if (in_block && $0 == "**状态**: pending") {
-        print "**状态**: promoted"
+      if (in_block && ($0 == "**状态**: pending" || $0 == "**Status**: pending")) {
+        sub(/pending$/, "promoted")
+        print
         next
       }
 
-      if (in_block && $0 ~ /^\*\*已提升到\*\*:/) {
+      if (in_block && (index($0, "**已提升到**:") == 1 || index($0, "**Promoted to**:") == 1)) {
         promoted_done=1
       }
 
-      if (in_block && $0 == "### 解决记录") {
+      if (in_block && ($0 == "### 解决记录" || $0 == "### Resolution")) {
         resolution_seen=1
       }
 
       if (in_block && $0 == "---") {
-        if (!promoted_done) print "**已提升到**: " target
+        if (!promoted_done) print "**" promoted_label "**: " target
         if (!resolution_seen) {
           print ""
-          print "### 解决记录"
-          print "- **解决时间**: " ts
-          print "- **说明**: 已提升到技能公共学习区"
+          print "### " heading
+          print "- **" time_label "**: " ts
+          print note_line
         }
         print
         in_block=0
@@ -255,31 +278,31 @@ promote_to_public() {
   ' "$SRC" > "$TMP"
   mv "$TMP" "$SRC"
 
-  printf '已提升：%s → %s\n' "$ENTRY_ID" "$TARGET"
+  printf "$DONE_FORMAT" "$ENTRY_ID" "$TARGET"
 }
 
 status() {
   ensure_headers
-  printf '模式: %s\n' "$MODE"
-  printf '技能根目录: %s\n' "$SKILL_ROOT"
-  printf '基础路径: %s\n' "$BASE"
-  [ -n "$PROJECT_ROOT" ] && printf '项目路径: %s\n' "$PROJECT_ROOT"
-  printf '技能默认区: %s\n' "$DEFAULT_BASE"
-  printf '公共区: %s\n' "$PUBLIC_BASE"
+  printf 'Mode: %s\n' "$MODE"
+  printf 'Skill root: %s\n' "$SKILL_ROOT"
+  printf 'Base path: %s\n' "$BASE"
+  [ -n "$PROJECT_ROOT" ] && printf 'Project path: %s\n' "$PROJECT_ROOT"
+  printf 'Skill default area: %s\n' "$DEFAULT_BASE"
+  printf 'Public area: %s\n' "$PUBLIC_BASE"
   printf 'LEARNINGS: %s\n' "$LEARN"
   printf 'ERRORS: %s\n' "$ERRS"
   printf 'FEATURES: %s\n' "$FEAT"
 }
 
 usage() {
-  echo "用法：$0 [--skill | --project 项目目录 | --public | --base 路径] init | status | learning <摘要> [详情] | error <摘要> [错误] | feature <摘要> [背景] | search <关键词> | promote <条目ID>" >&2
+  echo "Usage: $0 [--skill | --project <dir> | --public | --base <path>] init | status | learning <summary> [details] | error <summary> [error] | feature <summary> [context] | search <keyword> | promote <ENTRY_ID>" >&2
   exit 1
 }
 
 case "$1" in
   init)
     ensure_headers
-    printf '已初始化：%s\n' "$BASE"
+    printf 'Initialized: %s\n' "$BASE"
     ;;
   status)
     status

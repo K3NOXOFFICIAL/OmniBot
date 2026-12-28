@@ -1,6 +1,10 @@
 package cn.com.omnimind.bot
 
+import cn.com.omnimind.bot.task.watchdog.TaskWatchdogRuntime
+import cn.com.omnimind.bot.util.TaskRuntimeSettings
+import cn.com.omnimind.bot.agent.LiveAgentBrowserSessionManager
 import BaseApplication
+import android.content.res.Configuration
 import android.os.SystemClock
 import cn.com.omnimind.baselib.account.AccountCredentialStorageException
 import cn.com.omnimind.baselib.account.OmniAccount
@@ -11,8 +15,6 @@ import cn.com.omnimind.baselib.llm.PlatformAiProvisioner
 import cn.com.omnimind.baselib.util.AppSecretStore
 import cn.com.omnimind.baselib.util.CredentialEndpointSecurity
 import cn.com.omnimind.baselib.util.OmniLog
-import cn.com.omnimind.bot.agent.LiveAgentBrowserSessionManager
-import cn.com.omnimind.bot.util.TaskRuntimeSettings
 import cn.com.omnimind.bot.agent.AgentPromptSettingsStore
 import cn.com.omnimind.bot.agent.AgentConversationHistoryRepository
 import cn.com.omnimind.bot.agent.AgentRuntimeFeatureFlags
@@ -90,6 +92,12 @@ class App : BaseApplication(), TerminalHost {
             return checkNotNull(cachedMainPlatformChannel)
         }
 
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Android puts the system locale back on a configuration change; keep the chosen language.
+        AppLocaleManager.applyAppLocale(this)
     }
 
     override fun onTrimMemory(level: Int) {
@@ -202,6 +210,8 @@ class App : BaseApplication(), TerminalHost {
             // local MCP listener or background MCP work at all.
             McpServerManager.stopServer()
         }
+        runCatching { TaskWatchdogRuntime.restore(this) }
+            .onFailure { OmniLog.e("AppStartup", "Unable to continue interrupted tasks", it) }
         // MainActivity starts the shared environment installer after Flutter's
         // first frame. Background-only process starts do not trigger setup.
         OmniLog.d(

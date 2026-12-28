@@ -2,6 +2,7 @@
 
 package cn.com.omnimind.bot.agent.runtime
 
+import cn.com.omnimind.bot.agent.AgentPersonalizationBlock
 import com.agentclientprotocol.model.Annotations
 import com.agentclientprotocol.model.ContentBlock
 import com.agentclientprotocol.model.EmbeddedResourceResource
@@ -202,16 +203,19 @@ internal fun SessionUpdate.toAcpSessionNotification(
     // whether it is a replay or a live echo and merges it idempotently with
     // the locally committed user message. Dropping it here makes the DSH
     // prompt disappear before it can reach the shared ACP projection.
-    is SessionUpdate.UserMessageChunk -> AcpSessionNotification(
-        sessionId = threadId,
-        update = linkedMapOf<String, Any?>(
-            "sessionUpdate" to "user_message_chunk",
-            "content" to content.acpPayload(),
-        ).apply {
-            messageId?.value?.let { put("messageId", it) }
-            putAcpMeta(_meta)
-        }
-    )
+    // Only the host's own personalization block is removed from the echo.
+    is SessionUpdate.UserMessageChunk -> content.withoutPersonalization()?.let { visible ->
+        AcpSessionNotification(
+            sessionId = threadId,
+            update = linkedMapOf<String, Any?>(
+                "sessionUpdate" to "user_message_chunk",
+                "content" to visible.acpPayload(),
+            ).apply {
+                messageId?.value?.let { put("messageId", it) }
+                putAcpMeta(_meta)
+            }
+        )
+    }
 }
 
 /**
@@ -268,6 +272,13 @@ private fun SessionConfigOption.Select.acpFlatOptions() = when (val value = opti
 private fun SessionConfigOption.acpCurrentValuePayload(): Any? = when (this) {
     is SessionConfigOption.Select -> currentValue.value
     is SessionConfigOption.BooleanOption -> currentValue
+}
+
+/** Removes the personalization block; null if the content held nothing else. */
+private fun ContentBlock.withoutPersonalization(): ContentBlock? {
+    if (this !is ContentBlock.Text) return this
+    val visible = AgentPersonalizationBlock.strip(text)
+    return if (visible == text) this else copy(text = visible).takeIf { visible.isNotBlank() }
 }
 
 /** Preserve the official ACP content-block union at the platform boundary. */

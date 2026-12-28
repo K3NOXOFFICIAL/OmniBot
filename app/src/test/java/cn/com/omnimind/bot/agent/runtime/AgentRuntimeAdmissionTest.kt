@@ -5,13 +5,18 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.AssetManager
 import cn.com.omnimind.baselib.database.DatabaseHelper
+import com.ai.assistance.operit.terminal.TerminalManager
+import com.ai.assistance.operit.terminal.provider.type.HiddenExecResult
 import cn.com.omnimind.bot.webchat.ConversationDomainService
 import com.google.gson.Gson
 import com.google.gson.JsonNull
 import com.google.gson.JsonParser
+import com.rk.terminal.runtime.TerminalDistribution
+import com.tencent.mmkv.MMKV
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -52,6 +57,160 @@ class AgentRuntimeAdmissionTest {
     private fun field(manager: AgentRuntimeManager, name: String): Any? =
         AgentRuntimeManager::class.java.getDeclaredField(name).apply { isAccessible = true }.get(manager)
 
+    /** Stands in for a connected Agent process and records what reaches it. */
+    private fun connectedRuntime(
+        manager: AgentRuntimeManager, agentId: String, offersOption: Boolean, activeTurn: Boolean, calls: MutableList<String>,
+    ) {
+        var connected = true
+        val runtime = Mockito.mock(LocalAcpRuntime::class.java) { call ->
+            when (call.method.name) {
+                "isConnected" -> connected
+                "hasActiveTurns" -> activeTurn
+                "disconnect" -> { connected = false; calls += "disconnect"; Unit }
+                "connect" -> { connected = true; calls += "connect"; Unit }
+                "prepareRequest" -> {
+                    val method = call.getArgument<String>(0)
+                    val args = call.getArgument<Map<String, Any?>>(1)
+                    val operation: suspend () -> Any? = {
+                        val value = args["value"]?.let { " ${args["configId"]}=$it" }.orEmpty()
+                        calls += "$method ${args["conversationId"]}$value"
+                        check(method == "session/prompt" || offersOption) { "no such option" }
+                        emptyMap<String, Any?>()
+                    }
+                    operation
+                }
+                else -> Mockito.RETURNS_DEFAULTS.answer(call)
+            }
+        }
+        // connect() reads its default distribution from the instance; a mock has none.
+        LocalAcpRuntime::class.java.getDeclaredField("currentDistribution").apply { isAccessible = true }
+            .set(runtime, { TerminalDistribution.ubuntu })
+        @Suppress("UNCHECKED_CAST")
+        (field(manager, "localAcpRuntimes") as MutableMap<String, LocalAcpRuntime>)[agentId] = runtime
+    }
+
+    private suspend fun chatWithLimit(domain: ConversationDomainService, agentId: String, limit: Int): Long {
+        val chat = domain.createConversation("Chat $limit", "agent", agentId = agentId)
+        val id = (chat.getValue("id") as Number).toLong()
+        DatabaseHelper.updateConversationPromptThreshold(id, limit)
+        return id
+    }
+
+    private suspend fun prompt(manager: AgentRuntimeManager, agentId: String, conversationId: Long) =
+        manager.handleMethod("session/prompt", mapOf("agentId" to agentId, "conversationId" to conversationId))
+
+    @Test fun eachChatOnARunningAgentGetsItsOwnStoredContextLimitBeforeItsPrompt() = runBlocking {
+        val (context, manager) = fixture()
+        val domain = ConversationDomainService(context)
+        val agent = AcpAgentProfileStore(context).list()
+            .first { AcpHarnessAdapters.forProfile(it).configAdapterId == "claude-code" }.id
+        val large = chatWithLimit(domain, agent, 512_000)
+        val small = chatWithLimit(domain, agent, 200_000)
+        val calls = mutableListOf<String>()
+        connectedRuntime(manager, agent, offersOption = true, activeTurn = false, calls)
+        for (id in listOf(large, small, large)) prompt(manager, agent, id)
+        assertEquals(listOf(
+            "session/set_config_option $large context_window=512000", "session/prompt $large",
+            "session/set_config_option $small context_window=200000", "session/prompt $small",
+            "session/prompt $large",
+        ), calls)
+    }
+
+    @Test fun anAgentWithoutTheOptionReconnectsWithTheLimitOnlyWhileNoTurnIsActive() = runBlocking {
+        for (activeTurn in listOf(false, true)) {
+            val (context, manager) = fixture()
+            val agent = AcpAgentProfileStore(context).list()
+                .first { AcpHarnessAdapters.forProfile(it).configAdapterId == "claude-code" }.id
+            val id = chatWithLimit(ConversationDomainService(context), agent, 512_000)
+            val calls = mutableListOf<String>()
+            connectedRuntime(manager, agent, offersOption = false, activeTurn = activeTurn, calls)
+            // During a turn of another chat, this one gets its limit in an additional process.
+            val additionalCalls = mutableListOf<String>()
+            if (activeTurn) connectedRuntime(manager, "$agent#2", offersOption = false, activeTurn = false, additionalCalls)
+            prompt(manager, agent, id)
+            assertEquals(if (activeTurn) 0 else 1, calls.count { it == "disconnect" })
+            assertEquals(if (activeTurn) 0 else 1, calls.count { it == "connect" })
+            val served = if (activeTurn) additionalCalls else calls
+            assertEquals("session/prompt $id", served.last())
+            assertEquals(1, served.count { it == "connect" })
+            assertEquals(0, calls.count { activeTurn && it.startsWith("session/prompt") })
+            val requested = field(manager, "requestedContextLimits") as Map<*, *>
+            assertEquals(if (activeTurn) null else 512_000, requested[agent])
+            assertEquals(if (activeTurn) 512_000 else null, requested["$agent#2"])
+        }
+    }
+
+    @Test fun aChatCreatedBeforeAnyLimitKeepsTheAgentDefaultUntilItsUserChoosesOne() = runBlocking {
+        val (context, manager) = fixture()
+        val domain = ConversationDomainService(context)
+        val agent = AcpAgentProfileStore(context).list()
+            .first { AcpHarnessAdapters.forProfile(it).configAdapterId == "claude-code" }.id
+        val old = (domain.createConversation("Old", "agent", agentId = agent).getValue("id") as Number).toLong()
+        assertEquals(128_000, domain.promptTokenThreshold(old))
+        chatWithLimit(domain, agent, 512_000)
+        UserContextLimits.remember(context, "chat-model", 512_000)
+        assertNotNull(UserContextLimits.latest(context))
+        val calls = mutableListOf<String>()
+        connectedRuntime(manager, agent, offersOption = false, activeTurn = false, calls)
+        prompt(manager, agent, old)
+        assertEquals(listOf("session/prompt $old"), calls)
+
+        // The same value chosen by the user is applied.
+        domain.updateConversationPromptTokenThreshold(old, 128_000)
+        calls.clear()
+        prompt(manager, agent, old)
+        assertEquals("session/set_config_option $old context_window=128000", calls.first())
+    }
+
+    @Test fun anOwnLoginAgentThatIgnoresTheLaunchLimitGetsTheChatLimitAsAnOption() = runBlocking {
+        val (context, manager) = fixture()
+        val profile = AcpAgentProfileStore(context).list()
+            .first { AcpHarnessAdapters.forProfile(it).configAdapterId == "kimi-code" }.copy(ownLogin = true)
+        val agent = profile.id
+        assertFalse(AcpAgentProfileStore.usesSharedProvider(profile))
+        val id = chatWithLimit(ConversationDomainService(context), agent, 512_000)
+        // The launch gets the user's default, which equals the chat limit.
+        UserContextLimits.remember(context, "chat-model", 512_000)
+        // The launch reads and writes its config through the terminal; an empty file stands in.
+        val terminal = TerminalManager::class.java.getDeclaredField("INSTANCE").apply { isAccessible = true }
+        terminal.set(null, Mockito.mock(TerminalManager::class.java) { call ->
+            if (call.method.name == "executeHiddenCommand") HiddenExecResult(output = "", exitCode = 0)
+            else Mockito.RETURNS_DEFAULTS.answer(call)
+        })
+        try {
+            suspendCoroutineUninterceptedOrReturn<Any?> { continuation ->
+                AgentRuntimeManager::class.java.declaredMethods
+                    .first { it.name == "prepareLocalAcpLaunch" && it.parameterCount == 4 }
+                    .apply { isAccessible = true }
+                    .invoke(manager, profile, AcpLaunchPreparation.PROCESS, profile.id, continuation)
+            }
+        } finally {
+            terminal.set(null, null)
+        }
+        val calls = mutableListOf<String>()
+        connectedRuntime(manager, agent, offersOption = true, activeTurn = false, calls)
+        prompt(manager, agent, id)
+        assertEquals(listOf("session/set_config_option $id context_window=512000", "session/prompt $id"), calls)
+    }
+
+    @Test fun aLimitIsSavedUnderTheModelOfTheConversationAndNewChatsKeepIt() = runBlocking {
+        val (context, _) = fixture()
+        val domain = ConversationDomainService(context)
+        val id = chatWithLimit(domain, "opencode-acp", 128_000)
+        context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE).edit().putString(
+            "flutter.conversation_model_overrides_v1",
+            """{"$id":{"conversationId":$id,"providerProfileId":"p","modelId":"chat-model"}}""",
+        ).commit()
+        domain.updateConversationPromptTokenThreshold(id, 512_000)
+        assertEquals(512_000, UserContextLimits.forModel(context, "chat-model"))
+        val next = domain.createConversation("Next", "agent", agentId = "opencode-acp")
+        assertEquals(512_000, (next.getValue("promptTokenThreshold") as Number).toInt())
+        val remote = domain.createConversation("Remote", "agent", agentId = REMOTE_CODEX_AGENT_ID)
+        val remoteId = (remote.getValue("id") as Number).toLong()
+        assertTrue(runCatching { domain.updateConversationPromptTokenThreshold(remoteId, 256_000) }.isFailure)
+        assertEquals(512_000, domain.promptTokenThreshold(remoteId))
+    }
+
     @Test fun directoryAndMissingIdentityNeverCreateAnAgentTransport() = runBlocking {
         val (_, manager) = fixture()
         val catalog = manager.handleMethod("agent/list", emptyMap()) as Map<*, *>
@@ -63,6 +222,45 @@ class AgentRuntimeAdmissionTest {
         }
         assertTrue((field(manager, "localAcpRuntimes") as Map<*, *>).isEmpty())
         assertNull(field(manager, "session"))
+    }
+
+    @Test fun remoteCodexGetsThePersonalizationUntilAPromptSucceeds() = runBlocking {
+        val (context, manager) = fixture()
+        CodexRemoteBridgeConfigStore(context).write(CodexRemoteBridgeConfig(
+            enabled = true, bridgeUrl = "http://127.0.0.1:1", cwd = "/remote",
+        ))
+        val prompts = mutableListOf<List<*>>()
+        val session = Mockito.mock(RemoteCodexAppServerSession::class.java) { call ->
+            when (call.method.name) {
+                "isRunning" -> true
+                "sendRequest" -> {
+                    prompts += (call.getArgument<Any?>(1) as Map<*, *>)["prompt"] as List<*>
+                    if (prompts.size == 1) throw IllegalStateException("connection lost")
+                    mapOf("result" to mapOf("stopReason" to "end_turn"))
+                }
+                else -> Mockito.RETURNS_DEFAULTS.answer(call)
+            }
+        }
+        AgentRuntimeManager::class.java.getDeclaredField("session").apply { isAccessible = true }.set(manager, session)
+        val settings = Mockito.mock(MMKV::class.java)
+        Mockito.`when`(settings.decodeString("agent_personalization_v1"))
+            .thenReturn("""{"global":{"instructions":"Say please."}}""")
+        Mockito.mockStatic(MMKV::class.java).use { store ->
+            store.`when`<MMKV> { MMKV.defaultMMKV() }.thenReturn(settings)
+            for (turn in 1..3) runCatching {
+                manager.handleMethod("session/prompt", mapOf("agentId" to REMOTE_CODEX_AGENT_ID,
+                    "sessionId" to "remote", "requestId" to "turn-$turn", "text" to "hello"))
+            }.onFailure { assertEquals("connection lost", it.message) }
+        }
+        assertEquals(listOf(2, 2, 1), prompts.map { it.size })
+        val block = (prompts[1][1] as Map<*, *>)["text"].toString()
+        assertTrue(block.contains("Say please."))
+
+        fun echo(text: String) = withoutPersonalizationEcho(linkedMapOf("method" to "session/update", "params" to mapOf(
+            "update" to mapOf("sessionUpdate" to "user_message_chunk", "content" to mapOf("type" to "text", "text" to text)))))
+        assertNull(echo(block))
+        assertFalse(echo("hello$block").toString().contains("Say please."))
+        assertEquals("hello", RemoteHistoryUserContent.extract(prompts[1]).text)
     }
 
     @Test fun unknownMethodDoesNotLaunchItsExplicitAgentAndRemoteSettingsCannotRedirectLocalStatus() = runBlocking {

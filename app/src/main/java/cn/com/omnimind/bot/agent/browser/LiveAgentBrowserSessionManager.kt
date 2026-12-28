@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import android.view.ViewGroup
 
@@ -83,7 +84,7 @@ object LiveAgentBrowserSessionManager {
             ) {
                 BrowserUseEngine.unavailableSnapshot()
             } else {
-                throw IllegalStateException("当前没有可用的浏览器会话")
+                throw IllegalStateException(t("当前没有可用的浏览器会话", "There is no available browser session"))
             }
         } else {
             engine.handleHostCall(method = method, arguments = arguments)
@@ -118,3 +119,5 @@ object LiveAgentBrowserSessionManager {
         // 浏览器会话改为全局保活；run 结束时不销毁会话。
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

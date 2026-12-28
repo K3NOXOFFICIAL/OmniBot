@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.ui.channel
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.database.DatabaseHelper
 import com.tencent.mmkv.MMKV
 import io.flutter.embedding.engine.FlutterEngine
@@ -38,7 +39,7 @@ class CacheChannel {
 
                     result.error(
                         "NATIVE_CACHE_ERROR",
-                        "未找到对应的值类型,请检查是否为空或者类型格式",
+                        t("未找到对应的值类型,请检查是否为空或者类型格式", "The value type was not found. Check whether it is empty or has the wrong format"),
                         null
                     )
                 }
@@ -55,7 +56,7 @@ class CacheChannel {
                     }
                     result.error(
                         "NATIVE_CACHE_ERROR",
-                        "未找到对应的值类型,请检查是否为空或者类型格式",
+                        t("未找到对应的值类型,请检查是否为空或者类型格式", "The value type was not found. Check whether it is empty or has the wrong format"),
                         null
                     )
 
@@ -73,7 +74,7 @@ class CacheChannel {
                     }
                     result.error(
                         "NATIVE_CACHE_ERROR",
-                        "未找到对应的值类型,请检查是否为空或者类型格式",
+                        t("未找到对应的值类型,请检查是否为空或者类型格式", "The value type was not found. Check whether it is empty or has the wrong format"),
                         null
                     )
                 }
@@ -90,7 +91,7 @@ class CacheChannel {
                     }
                     result.error(
                         "NATIVE_CACHE_ERROR",
-                        "未找到对应的值类型,请检查是否为空或者类型格式",
+                        t("未找到对应的值类型,请检查是否为空或者类型格式", "The value type was not found. Check whether it is empty or has the wrong format"),
                         null
                     )
                 }
@@ -232,7 +233,7 @@ class CacheChannel {
                     mainJob.launch {
                         try {
                             val idNum = call.argument<Number>("id")
-                                ?: return@launch result.error("ARG_ERROR", "id 不能为空", null)
+                                ?: return@launch result.error("ARG_ERROR", t("id 不能为空", "id cannot be empty"), null)
                             val id = idNum.toLong()
                             val messageId = call.argument<String>("messageId") ?: ""
                             val type = call.argument<Int>("type") ?: 1
@@ -265,7 +266,7 @@ class CacheChannel {
                     mainJob.launch {
                         try {
                             val idNum = call.argument<Number>("id")
-                                ?: return@launch result.error("ARG_ERROR", "id 不能为空", null)
+                                ?: return@launch result.error("ARG_ERROR", t("id 不能为空", "id cannot be empty"), null)
                             val id = idNum.toLong()
 
                             val message = withContext(Dispatchers.IO) {
@@ -327,7 +328,7 @@ class CacheChannel {
                     mainJob.launch {
                         try {
                             val idNum = call.argument<String>("ids")
-                                ?: return@launch result.error("ARG_ERROR", "id 不能为空", null)
+                                ?: return@launch result.error("ARG_ERROR", t("id 不能为空", "id cannot be empty"), null)
                             val id = idNum.toLong()
 
                             withContext(Dispatchers.IO) {
@@ -379,3 +380,5 @@ class CacheChannel {
         channel = null
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

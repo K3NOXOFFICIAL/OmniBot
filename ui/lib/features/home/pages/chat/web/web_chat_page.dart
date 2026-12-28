@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/features/home/pages/command_overlay/widgets/chat_input_area.dart';
 import 'package:ui/features/home/widgets/home_conversation_tile_content.dart';
 import 'package:ui/features/home/widgets/home_drawer_search_field.dart';
@@ -154,7 +155,7 @@ class _WebChatPageState extends State<WebChatPage>
       }
     } catch (_) {
       if (mounted && _selection == selection) {
-        _chats.showError(const WebChatFailure(0, '无法读取所选文件'));
+        _chats.showError(WebChatFailure(0, LegacyTextLocalizer.localize('无法读取所选文件')));
       }
     }
   }
@@ -191,16 +192,16 @@ class _WebChatPageState extends State<WebChatPage>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('删除会话？'),
-        content: Text('“${item.title}”将从手机删除，此操作无法撤销。'),
+        title: Text(LegacyTextLocalizer.localize('删除会话？')),
+        content: Text(LegacyTextLocalizer.localize('“${item.title}”将从手机删除，此操作无法撤销。')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(LegacyTextLocalizer.localize('取消')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
+            child: Text(LegacyTextLocalizer.localize('删除')),
           ),
         ],
       ),
@@ -232,12 +233,12 @@ class _WebChatPageState extends State<WebChatPage>
                 BackButton(onPressed: () => setState(() => _mobilePane = 1)),
               Expanded(
                 child: Text(
-                  _archived ? '已归档' : '会话',
+                  _archived ? LegacyTextLocalizer.localize('已归档') : LegacyTextLocalizer.localize('会话'),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
               IconButton(
-                tooltip: _archived ? '返回会话' : '已归档',
+                tooltip: _archived ? LegacyTextLocalizer.localize('返回会话') : LegacyTextLocalizer.localize('已归档'),
                 onPressed: () => setState(() => _archived = !_archived),
                 icon: Icon(
                   _archived ? LucideIcons.arrowLeft : LucideIcons.archive,
@@ -245,7 +246,7 @@ class _WebChatPageState extends State<WebChatPage>
                 ),
               ),
               IconButton(
-                tooltip: '新对话',
+                tooltip: LegacyTextLocalizer.localize('新对话'),
                 icon: const Icon(LucideIcons.squarePen, size: 20),
                 onPressed: () => _select(null),
               ),
@@ -259,7 +260,7 @@ class _WebChatPageState extends State<WebChatPage>
             focusNode: _searchFocus,
             isSearching: false,
             textColor: palette.textPrimary,
-            hintText: '搜索会话',
+            hintText: LegacyTextLocalizer.localize('搜索会话'),
           ),
         ),
         const SizedBox(height: 8),
@@ -268,10 +269,10 @@ class _WebChatPageState extends State<WebChatPage>
               ? Center(
                   child: Text(
                     term.isNotEmpty
-                        ? '未找到会话'
+                        ? LegacyTextLocalizer.localize('未找到会话')
                         : _archived
-                        ? '暂无归档'
-                        : '暂无会话',
+                        ? LegacyTextLocalizer.localize('暂无归档')
+                        : LegacyTextLocalizer.localize('暂无会话'),
                     style: TextStyle(color: palette.textSecondary),
                   ),
                 )
@@ -296,7 +297,7 @@ class _WebChatPageState extends State<WebChatPage>
                                 child: HomeConversationTileContent(
                                   conversation: item,
                                   title: item.title.isEmpty
-                                      ? '新对话'
+                                      ? LegacyTextLocalizer.localize('新对话')
                                       : item.title,
                                   badge: item.isPinned
                                       ? const Icon(LucideIcons.pin, size: 13)
@@ -307,7 +308,7 @@ class _WebChatPageState extends State<WebChatPage>
                                 ),
                               ),
                               PopupMenuButton<String>(
-                                tooltip: '会话操作',
+                                tooltip: LegacyTextLocalizer.localize('会话操作'),
                                 icon: const Icon(
                                   LucideIcons.ellipsis,
                                   size: 18,
@@ -337,15 +338,15 @@ class _WebChatPageState extends State<WebChatPage>
                                 itemBuilder: (_) => [
                                   PopupMenuItem(
                                     value: 'pin',
-                                    child: Text(item.isPinned ? '取消置顶' : '置顶'),
+                                    child: Text(item.isPinned ? LegacyTextLocalizer.localize('取消置顶') : LegacyTextLocalizer.localize('置顶')),
                                   ),
                                   PopupMenuItem(
                                     value: 'archive',
-                                    child: Text(item.isArchived ? '恢复' : '归档'),
+                                    child: Text(item.isArchived ? LegacyTextLocalizer.localize('恢复') : LegacyTextLocalizer.localize('归档')),
                                   ),
-                                  const PopupMenuItem(
+                                  PopupMenuItem(
                                     value: 'delete',
-                                    child: Text('删除'),
+                                    child: Text(LegacyTextLocalizer.localize('删除')),
                                   ),
                                 ],
                               ),
@@ -412,14 +413,14 @@ class _WebChatPageState extends State<WebChatPage>
           isPureChatSelected: pure,
           actions: [
             ChatAppBarAction(
-              label: '新对话',
+              label: LegacyTextLocalizer.localize('新对话'),
               icon: LucideIcons.squarePen,
               onSelected: (_) => _select(null),
             ),
             for (final step in [-1, 1])
               if (_chats.historyTarget(step) != null)
                 ChatAppBarAction(
-                  label: step < 0 ? '上一会话' : '下一会话',
+                  label: step < 0 ? LegacyTextLocalizer.localize('上一会话') : LegacyTextLocalizer.localize('下一会话'),
                   icon: step < 0
                       ? LucideIcons.arrowLeft
                       : LucideIcons.arrowRight,
@@ -433,7 +434,7 @@ class _WebChatPageState extends State<WebChatPage>
               const SizedBox(width: 16),
               Expanded(
                 child: Text(
-                  _chats.error ?? '与手机的连接已断开',
+                  _chats.error ?? LegacyTextLocalizer.localize('与手机的连接已断开'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
@@ -445,7 +446,7 @@ class _WebChatPageState extends State<WebChatPage>
                     setState(() => _closed = false);
                     _listen();
                   },
-                  child: const Text('重新连接'),
+                  child: Text(LegacyTextLocalizer.localize('重新连接')),
                 ),
               if (_chats.error != null)
                 IconButton(

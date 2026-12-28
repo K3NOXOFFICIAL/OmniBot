@@ -513,13 +513,13 @@ class AgentWorkspaceManager(
     ): File {
         ensureRuntimeDirectories()
         val trimmed = inputPath.trim()
-        require(trimmed.isNotEmpty()) { "path 不能为空" }
+        require(trimmed.isNotEmpty()) { t("path 不能为空", "path cannot be empty") }
 
         val resolved = when {
             trimmed.startsWith("$URI_SCHEME://") -> resolveUri(trimmed)
             trimmed.startsWith("$SHELL_ROOT_PATH/") || trimmed == SHELL_ROOT_PATH -> {
                 androidPathForShell(trimmed)
-                    ?: throw IllegalArgumentException("无法解析 shell 路径：$inputPath")
+                    ?: throw IllegalArgumentException(t("无法解析 shell 路径：$inputPath", "Cannot resolve the shell path: ${inputPath}"))
             }
             trimmed.startsWith("/") -> File(trimmed)
             else -> File(workspace.androidCurrentCwd, trimmed)
@@ -532,7 +532,7 @@ class AgentWorkspaceManager(
         } else {
             isWithinWritableRoots(resolved, workspace)
         }
-        require(allowed) { "路径超出允许范围：$inputPath" }
+        require(allowed) { t("路径超出允许范围：$inputPath", "The path is outside the allowed range: ${inputPath}") }
         return resolved
     }
 
@@ -580,7 +580,7 @@ class AgentWorkspaceManager(
         allowPublicStorage: Boolean = false
     ): String {
         val trimmed = inputPath.trim()
-        require(trimmed.isNotEmpty()) { "path 不能为空" }
+        require(trimmed.isNotEmpty()) { t("path 不能为空", "path cannot be empty") }
         val androidFile = resolvePath(
             trimmed,
             workspace,
@@ -588,7 +588,7 @@ class AgentWorkspaceManager(
             allowPublicStorage = allowPublicStorage
         )
         return shellPathForAndroid(androidFile)
-            ?: throw IllegalArgumentException("无法映射 shell 路径：$inputPath")
+            ?: throw IllegalArgumentException(t("无法映射 shell 路径：$inputPath", "Cannot map the shell path: ${inputPath}"))
     }
 
     private fun resolveUri(uriText: String): File {
@@ -610,7 +610,7 @@ class AgentWorkspaceManager(
             DIR_SKILLS -> skillsDir
             DIR_MEMORY -> memoryDir
             DIR_PETS -> petsDir
-            else -> throw IllegalArgumentException("未知 omnibot uri：$uriText")
+            else -> throw IllegalArgumentException(t("未知 omnibot uri：$uriText", "Unknown omnibot uri: ${uriText}"))
         }
         var target = base
         uri.pathSegments.forEach { segment ->
@@ -713,13 +713,13 @@ class AgentWorkspaceManager(
         return listOf(
             ArtifactAction(
                 type = "preview",
-                label = "预览",
+                label = t("预览", "Preview"),
                 target = uri,
                 payload = mapOf("path" to path, "shellPath" to shellPath)
             ),
             ArtifactAction(
                 type = "save",
-                label = "保存到本地",
+                label = t("保存到本地", "Save to device"),
                 target = uri,
                 payload = mapOf("path" to path, "shellPath" to shellPath)
             )
@@ -870,3 +870,5 @@ class AgentWorkspaceManager(
         return androidPathForShell(absoluteShellPath)?.absolutePath
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

@@ -112,45 +112,55 @@ class CommonAppBar extends StatelessWidget implements PreferredSizeWidget {
     final resolvedActions = actions ?? (trailing == null ? null : [trailing!]);
 
     final bar = OmniContentWidth(
-      child: AppBar(
-        // Elastic controls may paint below the toolbar while being pulled.
-        clipBehavior: Clip.none,
-        primary: primary,
-        automaticallyImplyLeading: false,
-        toolbarHeight: height,
-        backgroundColor: resolvedBackgroundColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: resolvedBackgroundColor,
-        shadowColor: Colors.transparent,
-        leadingWidth: resolvedLeading == null
-            ? leadingWidth
-            : leadingWidth ?? 72,
-        leading: resolvedLeading,
-        centerTitle: centerTitle,
-        title:
-            titleWidget ??
-            (title == null
-                ? null
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        context.trLegacy(title!),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style:
-                            titleStyle ??
-                            TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w600,
-                              color: palette.textPrimary,
-                            ),
+      child: LayoutBuilder(
+        builder: (context, constraints) => AppBar(
+          // Elastic controls may paint below the toolbar while being pulled.
+          clipBehavior: Clip.none,
+          primary: primary,
+          automaticallyImplyLeading: false,
+          toolbarHeight: height,
+          backgroundColor: resolvedBackgroundColor,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          surfaceTintColor: resolvedBackgroundColor,
+          shadowColor: Colors.transparent,
+          leadingWidth: resolvedLeading == null
+              ? leadingWidth
+              : leadingWidth ?? 72,
+          leading: resolvedLeading,
+          centerTitle: centerTitle,
+          titleSpacing: centerTitle && titleWidget == null ? 0 : null,
+          title:
+              titleWidget ??
+              (title == null
+                  ? null
+                  : _CenteredTitle(
+                      // AppBar moves a title that is wider than the gap between
+                      // equal side slots off centre. Fit it into that gap.
+                      maxWidth: centerTitle && resolvedLeading != null
+                          ? constraints.maxWidth - 2 * (leadingWidth ?? 72)
+                          : null,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            context.trLegacy(title!),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                titleStyle ??
+                                TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w600,
+                                  color: palette.textPrimary,
+                                ),
+                          ),
+                          if (showAiBadge) const AiGeneratedBadge(),
+                        ],
                       ),
-                      if (showAiBadge) const AiGeneratedBadge(),
-                    ],
-                  )),
-        actions: resolvedActions,
+                    )),
+          actions: resolvedActions,
+        ),
       ),
     );
     if (!frostedBackdrop) return bar;
@@ -166,6 +176,33 @@ class CommonAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
         bar,
       ],
+    );
+  }
+}
+
+class _CenteredTitle extends StatelessWidget {
+  const _CenteredTitle({required this.maxWidth, required this.child});
+
+  /// The gap the title has to fit, or null to leave the title as it is.
+  final double? maxWidth;
+  final Widget child;
+
+  /// Below this scale the title ellipsizes instead of shrinking further.
+  static const _minScale = 0.75;
+
+  @override
+  Widget build(BuildContext context) {
+    final available = maxWidth;
+    if (available == null || available <= 0) return child;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: available),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: available / _minScale),
+          child: child,
+        ),
+      ),
     );
   }
 }

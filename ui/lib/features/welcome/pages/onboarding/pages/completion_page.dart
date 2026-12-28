@@ -94,7 +94,7 @@ class OnboardingCompletionPage extends StatelessWidget {
                                 onbTr(
                                   context,
                                   '现在可以开始使用。小万所需的系统与基础工具会在后台自动准备。',
-                                  'You can start exploring. The system and basic tools for Xiaowan are prepared automatically in the background.',
+                                  'You can start exploring. The system and basic tools for Omnibot are prepared automatically in the background.',
                                 ),
                                 textAlign: TextAlign.center,
                                 style: Theme.of(context).textTheme.bodyMedium

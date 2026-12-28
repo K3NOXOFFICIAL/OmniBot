@@ -1,5 +1,6 @@
 package cn.com.omnimind.androidgui
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.ComponentName
@@ -483,7 +484,7 @@ internal class AccessibilityAndroidGuiPlatform(
                 contentDescription?.toString(),
                 text?.toString(),
                 viewIdResourceName,
-            ).firstOrNull { it.isNotBlank() }.orEmpty().ifBlank { "输入框" },
+            ).firstOrNull { it.isNotBlank() }.orEmpty().ifBlank { t("输入框", "Input field") },
             x = bounds.exactCenterX(),
             y = bounds.exactCenterY(),
             nodeResourceId = viewIdResourceName.orEmpty(),
@@ -540,3 +541,5 @@ internal enum class InputNodeLookup(
 internal val OPEN_APP_INTENT_FLAGS: Int =
     android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
         android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

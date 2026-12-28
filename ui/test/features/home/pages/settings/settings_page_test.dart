@@ -125,6 +125,7 @@ void main() {
     await expectEntryIcon('模型提供商', LucideIcons.box);
     await expectEntryIcon('场景模型配置', LucideIcons.fileBox);
     await expectEntryIcon('Workspace 记忆配置', LucideIcons.database);
+    await expectEntryIcon('个性与指令', LucideIcons.userPen);
     expect(find.text('Agent 模式'), findsNothing);
     await expectEntryIcon('本机服务', LucideIcons.monitorSmartphone);
     await expectEntryIcon('MCP 工具', LucideIcons.hammer);

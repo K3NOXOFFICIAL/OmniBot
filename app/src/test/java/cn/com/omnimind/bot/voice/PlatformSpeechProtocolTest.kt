@@ -1,5 +1,8 @@
 package cn.com.omnimind.bot.voice
 
+import java.util.Locale
+import org.junit.After
+import org.junit.Before
 import cn.com.omnimind.baselib.llm.SceneVoiceConfig
 import cn.com.omnimind.baselib.llm.SceneVoiceConfigStore
 import com.google.gson.JsonParser
@@ -10,6 +13,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlatformSpeechProtocolTest {
+    private val originalLocale = Locale.getDefault()
+
+    @Before
+    fun useChinese() = Locale.setDefault(Locale.SIMPLIFIED_CHINESE)
+
+    @After
+    fun restoreLocale() = Locale.setDefault(originalLocale)
+
     @Test
     fun buildsStandardNonStreamingSpeechRequest() {
         val body = PlatformSpeechProtocol.buildRequestBody(

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/l10n/l10n.dart';
 import 'package:ui/services/model_provider_config_service.dart';
 import 'package:ui/theme/theme_context.dart';
@@ -469,7 +470,7 @@ class _ModelProviderSettingPageState extends State<ModelProviderSettingPage>
             onPressed: () => unawaited(_openAddProvider()),
             style: FilledButton.styleFrom(
               backgroundColor: palette.accentPrimary,
-              foregroundColor: Colors.white,
+              foregroundColor: context.onAccent,
               minimumSize: const Size(180, 44),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -508,7 +509,7 @@ class _ModelProviderSettingPageState extends State<ModelProviderSettingPage>
                         ? resolveVendorForProfile(
                             ModelProviderProfileSummary(
                               id: '',
-                              name: preset.label,
+                              name: LegacyTextLocalizer.localize(preset.label),
                               baseUrl: preset.baseUrl,
                               apiKey: '',
                               customHeaders: const {},
@@ -616,7 +617,7 @@ class _ModelProviderSettingPageState extends State<ModelProviderSettingPage>
                     const SizedBox(height: 3),
                     Text(
                       subtitle,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12.5,
@@ -670,6 +671,7 @@ class _ModelProviderSettingPageState extends State<ModelProviderSettingPage>
                 key: const Key('provider-list-add-button'),
                 icon: LucideIcons.plus,
                 tooltip: _text('添加服务商', 'Add Provider'),
+                size: 40,
                 onPressed: () => unawaited(_openAddProvider()),
               ),
             ),

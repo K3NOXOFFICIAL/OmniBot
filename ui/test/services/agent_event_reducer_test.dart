@@ -1,3 +1,4 @@
+import 'dart:ui' show Locale;
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,12 +11,19 @@ import 'package:ui/features/home/pages/chat/chat_page.dart'
 import 'package:ui/features/home/pages/chat/chat_page_models.dart';
 import 'package:ui/features/home/pages/chat/services/chat_conversation_runtime_coordinator.dart';
 import 'package:ui/features/home/pages/chat/utils/agent_run_timeline.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/models/chat_message_model.dart';
 import 'package:ui/models/conversation_model.dart';
 import 'package:ui/services/agent_event_reducer.dart';
 import 'package:ui/services/agent_identity.dart';
 
 void main() {
+  // These tests check the Chinese text.
+  setUp(
+    () => LegacyTextLocalizer.setResolvedLocale(const Locale('zh')),
+  );
+  tearDown(LegacyTextLocalizer.clearResolvedLocale);
+
   late AgentEventReducer reducer;
   late ChatConversationRuntimeState runtime;
 
@@ -313,6 +321,97 @@ void main() {
 
     expect(acpEventSessionId(event), 'session-nested');
     expect(acpEventTurnId(event), 'turn-nested');
+  });
+
+  group('text blocks around a tool call without message ids', () {
+    void send(Map<String, dynamic> update) => reducer.reduce(
+      runtime: runtime,
+      event: {
+        'method': 'session/update',
+        'params': {'sessionId': 's', 'turnId': 't', 'update': update},
+      },
+    );
+    void text(String value) => send({
+      'sessionUpdate': 'agent_message_chunk',
+      'content': {'type': 'text', 'text': value},
+    });
+    void tool(String id) => send({
+      'sessionUpdate': 'tool_call',
+      'toolCallId': id,
+      'kind': 'read',
+      'title': 'Read',
+      'status': 'completed',
+    });
+    String answer() => runtime.messages.firstWhere((m) => m.type == 1).text!;
+
+    test('are separated once per tool call', () {
+      text('Check');
+      text('ing:');
+      tool('a');
+      text("Termux's");
+      text(' script.');
+      tool('b');
+      tool('c');
+      text('Done');
+      text('.');
+      expect(answer(), "Checking:\n\nTermux's script.\n\nDone.");
+    });
+
+    test('keep their own whitespace', () {
+      text('One.\n');
+      tool('a');
+      text('Two');
+      expect(answer(), 'One.\nTwo');
+    });
+
+    test('are separated before a lowercase word', () {
+      text('Let me check');
+      tool('a');
+      text('now it works');
+      expect(answer(), 'Let me check\n\nnow it works');
+    });
+
+    test('stay whole when the agent names its messages', () {
+      void part(String value) => send({
+        'sessionUpdate': 'agent_message_chunk',
+        'messageId': 'm',
+        'content': {'type': 'text', 'text': value},
+      });
+      part('The **result');
+      tool('parallel');
+      part('** is 3');
+      expect(answer(), 'The **result** is 3');
+    });
+
+    test('accept cumulative and repeated chunks', () {
+      text('Checking:');
+      tool('a');
+      text('Checking:The file');
+      text('Checking:The file is here.');
+      text('Checking:The file is here.');
+      expect(answer(), 'Checking:\n\nThe file is here.');
+    });
+
+    test('accept a replay in one chunk', () {
+      text('Checking:');
+      tool('a');
+      text('Then.');
+      final before = answer();
+      runtime.currentAiMessages.clear();
+      text('Checking:Then.');
+      expect(answer(), before);
+    });
+
+    test('replay over restored text adds nothing', () {
+      text('Checking:');
+      tool('a');
+      text('Then.');
+      final before = answer();
+      runtime.currentAiMessages.clear();
+      text('Checking:');
+      text('Then.');
+      expect(answer(), before);
+    });
   });
 
   test('ignores a duplicated host ACP notification by explicit event id', () {
@@ -861,6 +960,7 @@ void main() {
     expect(runtime.messages.single.cardData?['type'], 'agent_request');
     expect(runtime.messages.single.cardData?['requestKind'], 'user_input');
     expect(runtime.messages.single.cardData?['requestId'], 'elicitation-1');
+    expect(runtime.liveUserInputRequestIds, {'elicitation-1'});
   });
 
   test('preserves request ownership when a later ACP update omits it', () {
@@ -2011,6 +2111,7 @@ void main() {
         title: 'ACP usage',
         status: 0,
         messageCount: 0,
+        promptTokenThreshold: 512000,
         createdAt: 1,
         updatedAt: 1,
       );
@@ -2032,7 +2133,8 @@ void main() {
 
       expect(result.handled, isTrue);
       expect(runtime.conversation?.latestPromptTokens, 12345);
-      expect(runtime.conversation?.promptTokenThreshold, 128000);
+      // The Harness reports its own capacity; the user's limit stays.
+      expect(runtime.conversation?.promptTokenThreshold, 512000);
       expect(runtime.conversation?.latestPromptTokensUpdatedAt, greaterThan(0));
     },
   );
@@ -7396,4 +7498,5 @@ List<ChatMessageModel> remoteCodexMessagesFromThreadResponseForTesting(
     active: active,
     activeTurnId: activeTurnId,
   );
+
 }

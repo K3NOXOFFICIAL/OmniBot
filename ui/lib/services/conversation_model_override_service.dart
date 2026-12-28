@@ -40,7 +40,10 @@ class ConversationModelOverrideService {
 
   static Future<ConversationModelOverride?> getOverride(
     int conversationId,
-  ) async {
+  ) async => peekOverride(conversationId);
+
+  /// The stored choice of [conversationId] at once, for a widget build.
+  static ConversationModelOverride? peekOverride(int conversationId) {
     final map = _readOverrideMap();
     final raw = map[conversationId.toString()];
     if (raw is! Map<String, dynamic>) {
@@ -56,10 +59,25 @@ class ConversationModelOverrideService {
   static Future<void> saveOverride(ConversationModelOverride value) async {
     final map = _readOverrideMap();
     map[value.conversationId.toString()] = value.toMap();
-    await StorageService.setString(
+    final write = StorageService.setString(
       _kConversationModelOverridesKey,
       jsonEncode(map),
     );
+    _lastWrite = write;
+    await write;
+  }
+
+  static Future<void>? _lastWrite;
+
+  /// Call before the first prompt. The conversation keeps the Provider and
+  /// model that it starts with, whatever becomes the default later. Completes
+  /// when the native runtime can read the record.
+  static Future<void> pinIfMissing(ConversationModelOverride value) async {
+    if (peekOverride(value.conversationId) != null) {
+      await _lastWrite;
+      return;
+    }
+    await saveOverride(value);
   }
 
   static Future<void> clearOverride(int conversationId) async {
@@ -79,16 +97,21 @@ class ConversationModelOverrideService {
     if (raw == null || raw.trim().isEmpty) {
       return <String, dynamic>{};
     }
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is Map<String, dynamic>) {
-        return Map<String, dynamic>.from(decoded);
+    if (raw != _decodedFrom) {
+      _decoded = const <String, dynamic>{};
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) _decoded = decoded;
+      } catch (_) {
+        // ignore broken cache
       }
-    } catch (_) {
-      // ignore broken cache
+      _decodedFrom = raw;
     }
-    return <String, dynamic>{};
+    return Map<String, dynamic>.from(_decoded);
   }
+
+  static String? _decodedFrom;
+  static Map<String, dynamic> _decoded = const <String, dynamic>{};
 }
 
 class ConversationReasoningEffortService {

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/features/home/pages/omnibot_workspace/omnibot_artifact_preview_page.dart';
 import 'package:ui/services/chat_detail_sheet_preferences.dart';
 import 'package:ui/services/omnibot_resource_service.dart';
@@ -14,6 +15,8 @@ import 'package:ui/widgets/omni_glass.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // These expectations are the Chinese texts.
+  setUp(() => LegacyTextLocalizer.setResolvedLocale(const Locale('zh')));
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late Directory directory;

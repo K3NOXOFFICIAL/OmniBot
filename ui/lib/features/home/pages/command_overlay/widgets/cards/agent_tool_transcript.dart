@@ -1286,7 +1286,7 @@ List<Map<String, dynamic>> _resolveAgentToolActions(
       if (path.isEmpty) continue;
       actions.add({
         'type': 'open',
-        'label': (artifact['title'] ?? artifact['fileName'] ?? '完整工具记录')
+        'label': (artifact['title'] ?? artifact['fileName'] ?? LegacyTextLocalizer.localize('完整工具记录'))
             .toString(),
         'target': artifact['uri'],
         'payload': {

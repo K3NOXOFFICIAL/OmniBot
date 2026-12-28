@@ -21,6 +21,7 @@ import 'package:ui/models/conversation_model.dart';
 import 'package:ui/models/conversation_thread_target.dart';
 import 'package:ui/models/habitual_hand.dart';
 import 'package:ui/services/app_update_service.dart';
+import 'package:ui/services/default_agent_settings.dart';
 import 'package:ui/services/embedded_terminal_preparation_service.dart';
 import 'package:ui/services/scheduled_task_storage_service.dart';
 import 'package:ui/services/assists_core_service.dart';
@@ -2366,6 +2367,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('home starts with the default agent and follows a change', (
+    tester,
+  ) async {
+    nativeAgents = [
+      ...nativeAgents,
+      {
+        'id': 'opencode-acp',
+        'name': 'OpenCode',
+        'enabled': true,
+        'installed': true,
+        'status': 'online',
+      },
+    ];
+    String agentName() => tester
+        .widget<Text>(find.byKey(const ValueKey('home-agent-name')))
+        .data!;
+    final add = find.byKey(const ValueKey('home-new-conversation'));
+    await DefaultAgentSettings.save('opencode-acp', name: 'OpenCode');
+    ConversationThreadTarget? opened;
+    await pumpSelectionHome(tester, onOpen: (target) => opened = target);
+    expect(agentName(), 'OpenCode');
+    await tester.tap(add);
+    expect(opened?.agentId, 'opencode-acp');
+    expect(opened?.mode, ConversationMode.agent);
+
+    await selectHomeCategory(tester, 'all');
+    opened = null;
+    await tester.tap(add);
+    expect(opened?.agentId, 'opencode-acp');
+
+    await DefaultAgentSettings.save(DefaultAgentSettings.pureChatId);
+    await tester.pumpAndSettle();
+    await tester.tap(add);
+    expect(opened?.mode, ConversationMode.chatOnly);
+  });
+
+  testWidgets('home leaves a default agent that is not installed', (
+    tester,
+  ) async {
+    await DefaultAgentSettings.save('gone-acp', name: 'Gone');
+    ConversationThreadTarget? opened;
+    await pumpSelectionHome(tester, onOpen: (target) => opened = target);
+    await tester.tap(find.byKey(const ValueKey('home-new-conversation')));
+    expect(opened?.agentId, 'xiaowan-acp');
+  });
+
   testWidgets(
     'home uses FlClash search group and menu retains other shortcuts',
     (tester) async {
@@ -2465,7 +2512,7 @@ void main() {
         find.byWidgetPredicate(
           (widget) => widget is PopupMenuItem<VoidCallback>,
         ),
-        findsNWidgets(6),
+        findsNWidgets(7),
       );
       expect(find.text('设置'), findsNothing);
       expect(find.text('轨迹'), findsNothing);
@@ -2991,7 +3038,7 @@ void main() {
     expect(registryReads, initialRegistryReads + 1);
     expect(
       find.byWidgetPredicate((widget) => widget is PopupMenuItem<VoidCallback>),
-      findsNWidgets(6),
+      findsNWidgets(7),
     );
     await press.up();
     await tester.pumpAndSettle();
@@ -3006,7 +3053,7 @@ void main() {
     );
     expect(
       find.byWidgetPredicate((widget) => widget is PopupMenuItem<VoidCallback>),
-      findsNWidgets(6),
+      findsNWidgets(7),
     );
     await tester.tapAt(const Offset(4, 4));
     await tester.pumpAndSettle();
@@ -3020,7 +3067,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.byWidgetPredicate((widget) => widget is PopupMenuItem<VoidCallback>),
-      findsNWidgets(6),
+      findsNWidgets(7),
     );
     expect(registryReads, initialRegistryReads + 2);
     expect(tester.takeException(), isNull);

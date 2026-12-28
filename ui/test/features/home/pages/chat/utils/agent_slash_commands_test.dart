@@ -17,6 +17,19 @@ void main() {
     }
   });
 
+  test('commands stay ordinary prompts until the session advertises them', () {
+    for (final command in ['/goal ship it', '/rename New name', '/review']) {
+      expect(
+        resolveAgentSlashSubmitIntent(command, commandsKnown: false).kind,
+        AgentSlashSubmitKind.none,
+      );
+    }
+    expect(
+      resolveAgentSlashSubmitIntent('/init', commandsKnown: false).kind,
+      AgentSlashSubmitKind.startInit,
+    );
+  });
+
   test('routes codex model command intents', () {
     expect(
       resolveAgentSlashSubmitIntent('/model').kind,
@@ -69,5 +82,27 @@ void main() {
       resolveAgentSlashSubmitIntent('/openclaw http://example.com').kind,
       AgentSlashSubmitKind.unsupported,
     );
+  });
+
+  test('typed text matches the middle of a name, prefix matches first', () {
+    final cards = <Map<String, dynamic>>[
+      for (final name in ['/export', '/effort', '/port', '/mcp'])
+        <String, dynamic>{'toolTitle': name},
+    ];
+    List<Object?> names(String text) => [
+      for (final card in filterSlashCommandCards(cards, text))
+        card['toolTitle'],
+    ];
+    expect(names('/'), hasLength(4));
+    expect(names('/Port'), ['/port', '/export']);
+    expect(names('/ort'), ['/export', '/effort', '/port']);
+    expect(names('/mcp now'), isEmpty);
+  });
+
+  test('host commands match the exact name only', () {
+    expect(AgentHostCommand.forText(' /MCP '), AgentHostCommand.mcp);
+    expect(AgentHostCommand.forText('/new'), AgentHostCommand.newChat);
+    expect(AgentHostCommand.forText('/new idea'), isNull);
+    expect(AgentHostCommand.forText('/compact'), isNull);
   });
 }

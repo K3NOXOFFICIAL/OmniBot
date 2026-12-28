@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/services/omnibot_resource_service.dart';
 import 'package:ui/services/workspace_mount_service.dart';
 import 'package:ui/theme/app_colors.dart';
@@ -1186,7 +1187,7 @@ class OmnibotWorkspaceBrowserState extends State<OmnibotWorkspaceBrowser> {
                 const SizedBox(height: 6),
                 Text(
                   mountEntry == null
-                      ? '长按左侧图标并拖动到目标文件夹可移动位置'
+                      ? LegacyTextLocalizer.localize('长按左侧图标并拖动到目标文件夹可移动位置')
                       : (Localizations.localeOf(context).languageCode == 'en'
                             ? 'This entry is a mounted host directory'
                             : '这是一个挂载进 /workspace 的宿主目录'),
@@ -1202,7 +1203,7 @@ class OmnibotWorkspaceBrowserState extends State<OmnibotWorkspaceBrowser> {
                     onTap: () =>
                         Navigator.of(sheetContext)
                             .pop(_WorkspaceEntryAction.edit),
-                    label: '编辑',
+                    label: LegacyTextLocalizer.localize('编辑'),
                     leading: const Icon(Icons.edit_outlined),
                   ),
                 if (mountEntry == null)
@@ -1210,7 +1211,7 @@ class OmnibotWorkspaceBrowserState extends State<OmnibotWorkspaceBrowser> {
                     onTap: () =>
                         Navigator.of(sheetContext)
                             .pop(_WorkspaceEntryAction.rename),
-                    label: '重命名',
+                    label: LegacyTextLocalizer.localize('重命名'),
                     leading: const Icon(
                       Icons.drive_file_rename_outline_rounded,
                     ),
@@ -1221,7 +1222,7 @@ class OmnibotWorkspaceBrowserState extends State<OmnibotWorkspaceBrowser> {
                         ? _WorkspaceEntryAction.delete
                         : _WorkspaceEntryAction.unmount,
                   ),
-                  label: mountEntry == null ? '删除' : '卸载挂载',
+                  label: mountEntry == null ? LegacyTextLocalizer.localize('删除') : LegacyTextLocalizer.localize('卸载挂载'),
                   leading: Icon(
                     mountEntry == null
                         ? Icons.delete_outline_rounded
@@ -1231,7 +1232,7 @@ class OmnibotWorkspaceBrowserState extends State<OmnibotWorkspaceBrowser> {
                 ),
                 OmniMenuItem(
                   onTap: () => Navigator.of(sheetContext).pop(),
-                  label: '取消',
+                  label: LegacyTextLocalizer.localize('取消'),
                   leading: const Icon(Icons.close_rounded),
                 ),
               ],
@@ -1297,11 +1298,11 @@ class OmnibotWorkspaceBrowserState extends State<OmnibotWorkspaceBrowser> {
     final isDirectory = sourceType == FileSystemEntityType.directory;
     final nextName = (await AppDialog.input(
       context,
-      title: isDirectory ? '重命名文件夹' : '重命名文件',
-      hintText: '请输入新名称',
+      title: isDirectory ? LegacyTextLocalizer.localize('重命名文件夹') : LegacyTextLocalizer.localize('重命名文件'),
+      hintText: LegacyTextLocalizer.localize('请输入新名称'),
       initialValue: oldName,
-      confirmText: '保存',
-      cancelText: '取消',
+      confirmText: LegacyTextLocalizer.localize('保存'),
+      cancelText: LegacyTextLocalizer.localize('取消'),
     ))?.trim();
 
     if (nextName == null) return;
@@ -1342,11 +1343,11 @@ class OmnibotWorkspaceBrowserState extends State<OmnibotWorkspaceBrowser> {
   }
 
   String? _validateEntryName(String name) {
-    if (name.trim().isEmpty) return '名称不能为空';
-    if (name == '.' || name == '..') return '名称不能为 . 或 ..';
-    if (name.contains('/')) return '名称不能包含 /';
-    if (name.contains('\\')) return '名称不能包含 "\\"';
-    if (name.contains('\u0000')) return '名称包含非法字符';
+    if (name.trim().isEmpty) return LegacyTextLocalizer.localize('名称不能为空');
+    if (name == '.' || name == '..') return LegacyTextLocalizer.localize('名称不能为 . 或 ..');
+    if (name.contains('/')) return LegacyTextLocalizer.localize('名称不能包含 /');
+    if (name.contains('\\')) return LegacyTextLocalizer.localize('名称不能包含 "\\"');
+    if (name.contains('\u0000')) return LegacyTextLocalizer.localize('名称包含非法字符');
     return null;
   }
 
@@ -1368,10 +1369,10 @@ class OmnibotWorkspaceBrowserState extends State<OmnibotWorkspaceBrowser> {
     final isDirectory = sourceType == FileSystemEntityType.directory;
     final confirmed = await AppDialog.confirm(
       context,
-      title: isDirectory ? '删除文件夹' : '删除文件',
-      content: '确认删除“$name”？删除后不可恢复。',
-      cancelText: '取消',
-      confirmText: '删除',
+      title: isDirectory ? LegacyTextLocalizer.localize('删除文件夹') : LegacyTextLocalizer.localize('删除文件'),
+      content: LegacyTextLocalizer.localize('确认删除“$name”？删除后不可恢复。'),
+      cancelText: LegacyTextLocalizer.localize('取消'),
+      confirmText: LegacyTextLocalizer.localize('删除'),
       confirmButtonColor: const Color(0xFFE53935),
     );
     if (confirmed != true) return;
@@ -1605,7 +1606,7 @@ class OmnibotWorkspaceBrowserState extends State<OmnibotWorkspaceBrowser> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                '空文件夹',
+                LegacyTextLocalizer.localize('空文件夹'),
                 style: TextStyle(fontSize: 12, color: palette.textSecondary),
               ),
             ),
@@ -1798,7 +1799,7 @@ class WorkspaceInlineFilePreviewState
     } catch (error) {
       if (!mounted || revision != _revision) return;
       setState(() {
-        _error = '读取失败：$error';
+        _error = LegacyTextLocalizer.localize('读取失败：$error');
         _loadingText = false;
       });
     }
@@ -1811,10 +1812,10 @@ class WorkspaceInlineFilePreviewState
     }
     final confirmed = await AppDialog.confirm(
       context,
-      title: '放弃修改',
-      content: '当前有未保存修改，确认离开吗？',
-      cancelText: '继续编辑',
-      confirmText: '放弃',
+      title: LegacyTextLocalizer.localize('放弃修改'),
+      content: LegacyTextLocalizer.localize('当前有未保存修改，确认离开吗？'),
+      cancelText: LegacyTextLocalizer.localize('继续编辑'),
+      confirmText: LegacyTextLocalizer.localize('放弃'),
     );
     return confirmed == true;
   }
@@ -1868,10 +1869,10 @@ class WorkspaceInlineFilePreviewState
         _error = null;
         _isEditing = false;
       });
-      _report('文件已保存', ToastType.success);
+      _report(LegacyTextLocalizer.localize('文件已保存'), ToastType.success);
     } catch (error) {
       if (!mounted || revision != _revision) return;
-      _report('保存失败：$error', ToastType.error);
+      _report(LegacyTextLocalizer.localize('保存失败：$error'), ToastType.error);
     } finally {
       if (mounted && revision == _revision) {
         setState(() {

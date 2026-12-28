@@ -27,8 +27,10 @@ void main() {
     ],
   )..historyPage = (hasMore: false, nextOffset: 50);
 
-  Future<void> removeOne(ChatConversationRuntimeState state) =>
-      coordinator.persistConversationMessageSnapshot(
+  Future<void> removeOne(
+    ChatConversationRuntimeState state, {
+    bool forgetAgentContext = false,
+  }) => coordinator.persistConversationMessageSnapshot(
         conversationId: state.conversationId,
         mode: state.mode,
         messages: state.messages
@@ -36,6 +38,7 @@ void main() {
             .toList(),
         allowHistoryRemoval: true,
         removedMessageIds: ['remove'],
+        forgetAgentContext: forgetAgentContext,
       );
 
   test(
@@ -85,4 +88,50 @@ void main() {
       expect(state.historyPageRevision, 0);
     },
   );
+
+  test('forgetting the Agent context releases the session', () async {
+    final writes = <Map>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'replaceConversationMessages') {
+        writes.add(call.arguments as Map);
+      }
+      return 'SUCCESS';
+    });
+    final state = runtime()..activeAcpSessionId = 'old-session';
+    await removeOne(state);
+    expect(writes.single.containsKey('forgetAgentContext'), isFalse);
+    expect(state.activeAcpSessionId, 'old-session');
+
+    state.messages.insert(
+      0,
+      ChatMessageModel.assistantMessage('remove', id: 'remove'),
+    );
+    await removeOne(state, forgetAgentContext: true);
+    expect(writes.last['forgetAgentContext'], isTrue);
+    expect(writes.last['removedMessageIds'], ['remove']);
+    expect(state.activeAcpSessionId, isNull);
+    expect(state.retiredAcpSessionIds, contains('old-session'));
+  });
+
+  test('a failed forget keeps the session and names the reason', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'replaceConversationMessages') {
+        throw PlatformException(code: 'BUSY', message: 'Agent is busy');
+      }
+      return 'SUCCESS';
+    });
+    final state = runtime()..activeAcpSessionId = 'old-session';
+    await expectLater(
+      removeOne(state, forgetAgentContext: true),
+      throwsA(
+        isA<PlatformException>().having(
+          (error) => error.message,
+          'message',
+          'Agent is busy',
+        ),
+      ),
+    );
+    expect(state.activeAcpSessionId, 'old-session');
+    expect(state.messages.map((message) => message.id), ['remove', 'retain']);
+  });
 }

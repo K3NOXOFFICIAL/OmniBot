@@ -711,6 +711,13 @@ mixin ConversationManager<T extends StatefulWidget> on State<T> {
           DateTime.now().millisecondsSinceEpoch;
       final updatedAt = newest?.createAt.millisecondsSinceEpoch ?? createdAt;
 
+      final storedThreshold =
+          await ConversationService.getConversationPromptTokenThreshold(
+            conversationId,
+          );
+      if (!_isConversationOperationCurrent(token)) {
+        return false;
+      }
       final recovered = ConversationModel(
         id: conversationId,
         mode: mode,
@@ -719,6 +726,11 @@ mixin ConversationManager<T extends StatefulWidget> on State<T> {
         status: currentConversation?.status ?? 0,
         lastMessage: lastText,
         messageCount: savedMessages.length,
+        promptTokenThreshold:
+            storedThreshold ??
+            (currentConversation?.id == conversationId
+                ? currentConversation!.promptTokenThreshold
+                : 128000),
         createdAt: createdAt,
         updatedAt: updatedAt,
       );

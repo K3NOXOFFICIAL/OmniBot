@@ -132,9 +132,9 @@ class _AiRequestLogsPageState extends State<AiRequestLogsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SettingsSectionTitle(
-          label: '概览',
-          subtitle: '最近 10 条 AI 请求，按时间倒序展示。',
+        SettingsSectionTitle(
+          label: LegacyTextLocalizer.localize('概览'),
+          subtitle: LegacyTextLocalizer.localize('最近 10 条 AI 请求，按时间倒序展示。'),
         ),
         OmniSettingsCard(
           child: Column(
@@ -495,8 +495,8 @@ class _AiRequestLogsPageState extends State<AiRequestLogsPage> {
                               ),
                             ),
                             const SizedBox(height: 12),
-                            const SettingsSectionTitle(
-                              label: '基础信息',
+                            SettingsSectionTitle(
+                              label: LegacyTextLocalizer.localize('基础信息'),
                               bottomPadding: 8,
                             ),
                             _buildInfoRow(
@@ -516,8 +516,8 @@ class _AiRequestLogsPageState extends State<AiRequestLogsPage> {
                                 log.errorMessage,
                               ),
                             const SizedBox(height: 4),
-                            const SettingsSectionTitle(
-                              label: '载荷',
+                            SettingsSectionTitle(
+                              label: LegacyTextLocalizer.localize('载荷'),
                               bottomPadding: 8,
                             ),
                             _buildJsonBlock(
@@ -588,8 +588,8 @@ class _AiRequestLogsPageState extends State<AiRequestLogsPage> {
             const SizedBox(height: 24),
           ],
           SettingsSectionTitle(
-            label: '最近记录',
-            subtitle: _logs.isEmpty ? null : '点击条目展开查看请求与响应正文。',
+            label: LegacyTextLocalizer.localize('最近记录'),
+            subtitle: _logs.isEmpty ? null : LegacyTextLocalizer.localize('点击条目展开查看请求与响应正文。'),
           ),
           if (_errorMessage.isNotEmpty && _logs.isEmpty)
             _buildErrorState(context)
@@ -723,11 +723,11 @@ class _JsonNodeState extends State<_JsonNode> {
   String _collapsedPreview() {
     if (widget.data is Map) {
       final map = widget.data as Map;
-      return '{ ${map.length} 个字段 }';
+      return LegacyTextLocalizer.localize('{ ${map.length} 个字段 }');
     }
     if (widget.data is List) {
       final list = widget.data as List;
-      return '[ ${list.length} 项 ]';
+      return LegacyTextLocalizer.localize('[ ${list.length} 项 ]');
     }
     return '';
   }

@@ -3,10 +3,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui/features/home/pages/agent/na_personal_page.dart';
 import 'package:ui/l10n/generated/app_localizations.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/theme/app_theme.dart';
 import 'package:ui/widgets/omni_circle_button.dart';
 
 void main() {
+  // These tests check the Chinese text.
+  setUp(
+    () => LegacyTextLocalizer.setResolvedLocale(const Locale('zh')),
+  );
+  tearDown(LegacyTextLocalizer.clearResolvedLocale);
+
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('cn.com.omnimind.bot/AgentRuntime');
   final messenger =

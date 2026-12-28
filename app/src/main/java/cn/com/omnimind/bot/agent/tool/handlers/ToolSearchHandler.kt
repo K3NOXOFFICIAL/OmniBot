@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.tool.handlers
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.bot.agent.AgentCallback
 import cn.com.omnimind.bot.agent.AgentExecutionEnvironment
 import cn.com.omnimind.bot.agent.AgentToolExecutionHandle
@@ -34,7 +35,7 @@ class ToolSearchHandler(
     ): ToolExecutionResult {
         val query = args["query"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
         if (query.isBlank()) {
-            return ToolExecutionResult.Error(NAME, helper.localized("缺少工具搜索目标"))
+            return ToolExecutionResult.Error(NAME, helper.localized(t("缺少工具搜索目标", "Missing tool search query")))
         }
         val limit = args["limit"]?.jsonPrimitive?.intOrNull
             ?.takeIf { it > 0 }
@@ -62,8 +63,8 @@ class ToolSearchHandler(
         return ToolExecutionResult.ContextResult(
             toolName = NAME,
             summaryText = helper.localized(
-                if (matches.isEmpty()) "未找到匹配的工具。"
-                else "已找到 ${matches.size} 个能力，完整 schema 将注入下一轮。"
+                if (matches.isEmpty()) t("未找到匹配的工具。", "No matching tools found.")
+                else t("已找到 ${matches.size} 个能力，完整 schema 将注入下一轮。", "Found ${matches.size} capabilities. Their full schemas are added in the next round.")
             ),
             previewJson = payloadJson,
             rawResultJson = payloadJson,
@@ -71,3 +72,5 @@ class ToolSearchHandler(
         )
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

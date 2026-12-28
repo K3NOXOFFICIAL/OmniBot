@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:ui/l10n/l10n.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/services/agent_runtime_service.dart';
 import 'package:ui/core/router/go_router_manager.dart';
 import 'package:ui/theme/theme_context.dart';
@@ -36,7 +38,7 @@ class NaPersonalPage extends StatefulWidget {
 
 class _NaPersonalPageState extends State<NaPersonalPage>
     with WidgetsBindingObserver {
-  static const _labels = ['收件箱', '连接应用', '记忆', '职责', '资料'];
+  List<String> get _labels => [context.trLegacy('收件箱'), context.trLegacy('连接应用'), context.trLegacy('记忆'), context.trLegacy('职责'), context.trLegacy('资料')];
   String? _owner;
   String? _dataOwner;
   Set<String> _capabilities = {};
@@ -141,13 +143,13 @@ class _NaPersonalPageState extends State<NaPersonalPage>
       payload: payload,
     );
     if (capturedRevision != _revision) {
-      throw StateError('Na 页面请求已过期。');
+      throw StateError(LegacyTextLocalizer.localize('Na 页面请求已过期。'));
     }
     if (capturedOwner != null && response.owner != capturedOwner) {
-      throw StateError('Na 连接已更改，请重新载入连接。');
+      throw StateError(LegacyTextLocalizer.localize('Na 连接已更改，请重新载入连接。'));
     }
     if (!mounted) return {};
-    if (_owner != capturedOwner) throw StateError('Na 页面连接已更改。');
+    if (_owner != capturedOwner) throw StateError(context.trLegacy('Na 页面连接已更改。'));
     _owner = response.owner;
     return response.data;
   }
@@ -170,7 +172,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
           .whereType<String>()
           .toSet();
       if (!_capabilities.contains('profile')) {
-        throw StateError('此 Na 服务尚未提供个人助理管理能力，请升级开发服务。');
+        throw StateError(context.trLegacy('此 Na 服务尚未提供个人助理管理能力，请升级开发服务。'));
       }
       final tab = _tab;
       Map<String, dynamic> data;
@@ -192,7 +194,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
             // Recheck the Na owner separately: provider/key trouble should not
             // hide the very settings needed to repair that connection.
             await _request('status');
-            inventoryError = '账号列表暂不可用，请检查密钥或网络后刷新。';
+            inventoryError = LegacyTextLocalizer.localize('账号列表暂不可用，请检查密钥或网络后刷新。');
           }
           data = {
             'composio': inventory,
@@ -245,7 +247,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
         error.message?.trim().isNotEmpty == true) {
       return error.message!.trim();
     }
-    return formatAgentRuntimeErrorForUser(error, fallback: '操作未完成，请刷新状态后重试。');
+    return formatAgentRuntimeErrorForUser(error, fallback: context.trLegacy('操作未完成，请刷新状态后重试。'));
   }
 
   Future<void> _mutate(
@@ -264,7 +266,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
       final action = _map(result['action']);
       final message =
           result['warning']?.toString() ??
-          (action['status'] == 'unknown' ? '操作结果待核实，请先到对应应用检查，勿重复执行。' : '已更新。');
+          (action['status'] == 'unknown' ? context.trLegacy('操作结果待核实，请先到对应应用检查，勿重复执行。') : context.trLegacy('已更新。'));
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
       await _load();
@@ -291,11 +293,11 @@ class _NaPersonalPageState extends State<NaPersonalPage>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: Text(context.trLegacy('取消')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: Text(confirm),
+                child: Text(context.trLegacy(confirm)),
               ),
             ],
           ),
@@ -306,7 +308,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
         (displayedOwner == null ||
             displayedOwner != _owner ||
             displayedOwner != _dataOwner)) {
-      setState(() => _error = 'Na 连接已更改，请重新载入后审核。');
+      setState(() => _error = context.trLegacy('Na 连接已更改，请重新载入后审核。'));
       return false;
     }
     return confirmed;
@@ -326,7 +328,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
         (displayedOwner == null ||
             displayedOwner != _owner ||
             displayedOwner != _dataOwner)) {
-      setState(() => _error = 'Na 连接已更改，请重新载入后编辑。');
+      setState(() => _error = context.trLegacy('Na 连接已更改，请重新载入后编辑。'));
       return null;
     }
     return result;
@@ -396,8 +398,9 @@ class _NaPersonalPageState extends State<NaPersonalPage>
         Padding(
           padding: const EdgeInsets.only(right: 12),
           child: OmniCircleButton(
+            size: 40,
             key: const Key('na-personal-refresh'),
-            tooltip: '刷新',
+            tooltip: context.trLegacy('刷新'),
             onPressed: _loading || _busy ? null : () => _load(),
             icon: LucideIcons.refreshCw,
           ),
@@ -449,7 +452,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
                     ),
                     TextButton(
                       onPressed: _busy ? null : () => _load(reconnect: true),
-                      child: const Text('重新载入连接'),
+                      child: Text(context.trLegacy('重新载入连接')),
                     ),
                   ],
                 ),
@@ -528,30 +531,30 @@ class _NaPersonalPageState extends State<NaPersonalPage>
       NaNotificationSettings(disabled: _busy || _openingConnection),
       const SizedBox(height: 12),
       _heading(
-        '需要你确认',
+        context.trLegacy('需要你确认'),
         trailing: TextButton(
           onPressed: _disabled ? null : () => _mutate('notifications.readAll'),
-          child: const Text('全部已读'),
+          child: Text(context.trLegacy('全部已读')),
         ),
       ),
-      if (actions.isEmpty && !_loading) _note('暂无待确认操作'),
+      if (actions.isEmpty && !_loading) _note(context.trLegacy('暂无待确认操作')),
       for (final action in actions) _actionCard(action),
-      _heading('跟进消息'),
-      if (notices.isEmpty && !_loading) _note('暂无跟进消息'),
+      _heading(context.trLegacy('跟进消息')),
+      if (notices.isEmpty && !_loading) _note(context.trLegacy('暂无跟进消息')),
       for (final notice in notices)
         _record(
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                notice['title']?.toString() ?? '跟进消息',
+                notice['title']?.toString() ?? context.trLegacy('跟进消息'),
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 8),
               SelectableText(notice['body']?.toString() ?? ''),
               _note(
                 notice['deliveredAt'] == null
-                    ? '等待提醒时段'
+                    ? context.trLegacy('等待提醒时段')
                     : notice['createdAt']?.toString() ?? '',
               ),
               if (notice['readAt'] == null)
@@ -563,7 +566,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
                           id: notice['id'].toString(),
                           payload: {'read': true},
                         ),
-                  child: const Text('标为已读'),
+                  child: Text(context.trLegacy('标为已读')),
                 ),
             ],
           ),
@@ -571,13 +574,13 @@ class _NaPersonalPageState extends State<NaPersonalPage>
     ];
   }
 
-  static const _actionStatusLabels = {
-    'pending': '等待确认',
-    'executing': '执行中',
-    'completed': '已完成',
-    'unknown': '结果待核实',
-    'failed': '执行失败',
-    'rejected': '已拒绝',
+  Map<String, String> get _actionStatusLabels => {
+    'pending': context.trLegacy('等待确认'),
+    'executing': context.trLegacy('执行中'),
+    'completed': context.trLegacy('已完成'),
+    'unknown': context.trLegacy('结果待核实'),
+    'failed': context.trLegacy('执行失败'),
+    'rejected': context.trLegacy('已拒绝'),
   };
 
   Color _actionStatusColor(String status) {
@@ -605,7 +608,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (accountLabel != '—') Text('执行账号：$accountLabel'),
+        if (accountLabel != '—') Text(context.trLegacy('执行账号：$accountLabel')),
         if (account['id'] != null) SelectableText(account['id'].toString()),
         const SizedBox(height: 12),
         SelectableText(_json(action['args'] ?? {})),
@@ -633,14 +636,14 @@ class _NaPersonalPageState extends State<NaPersonalPage>
               ),
             ],
           ),
-          if (accountLabel != '—') _note('执行账号：$accountLabel'),
-          _details('详情', {
+          if (accountLabel != '—') _note(context.trLegacy('执行账号：$accountLabel')),
+          _details(context.trLegacy('详情'), {
             'operation': action['operation'],
             if (account['id'] != null) 'accountId': account['id'],
             if (connector['version'] != null) 'version': connector['version'],
             'args': action['args'] ?? {},
           }),
-          if (action['result'] != null) _details('执行结果', action['result']),
+          if (action['result'] != null) _details(context.trLegacy('执行结果'), action['result']),
           if (_map(_map(action['result'])['overflow']).isNotEmpty)
             NaConnectorResultViewer(
               overflow: _map(_map(action['result'])['overflow']),
@@ -671,9 +674,9 @@ class _NaPersonalPageState extends State<NaPersonalPage>
                       ? null
                       : () async {
                           if (await _confirm(
-                                '确认执行这一次操作',
+                                context.trLegacy('确认执行这一次操作'),
                                 content,
-                                confirm: '确认执行',
+                                confirm: context.trLegacy('确认执行'),
                               ) &&
                               mounted) {
                             await _mutate(
@@ -682,7 +685,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
                             );
                           }
                         },
-                  child: const Text('审核并执行'),
+                  child: Text(context.trLegacy('审核并执行')),
                 ),
                 TextButton(
                   onPressed: _disabled
@@ -691,7 +694,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
                           'actions.reject',
                           id: action['id'].toString(),
                         ),
-                  child: const Text('拒绝'),
+                  child: Text(context.trLegacy('拒绝')),
                 ),
               ],
             ),
@@ -717,7 +720,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
       if (!mounted) return null;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('设置已保存')));
+      ).showSnackBar(SnackBar(content: Text(context.trLegacy('设置已保存'))));
       await _load();
       return saved;
     } catch (error) {
@@ -728,18 +731,18 @@ class _NaPersonalPageState extends State<NaPersonalPage>
     }
   }
 
-  static const _connectionStatusLabels = {
-    'ACTIVE': '已连接',
-    'DISABLED': '已停用',
-    'EXPIRED': '授权已过期',
-    'INITIATED': '等待授权',
-    'INITIALIZING': '准备授权',
-    'FAILED': '连接失败',
-    'REVOKED': '已撤销',
+  Map<String, String> get _connectionStatusLabels => {
+    'ACTIVE': context.trLegacy('已连接'),
+    'DISABLED': context.trLegacy('已停用'),
+    'EXPIRED': context.trLegacy('授权已过期'),
+    'INITIATED': context.trLegacy('等待授权'),
+    'INITIALIZING': context.trLegacy('准备授权'),
+    'FAILED': context.trLegacy('连接失败'),
+    'REVOKED': context.trLegacy('已撤销'),
   };
 
   String _connectionStatus(dynamic status) =>
-      _connectionStatusLabels[status] ?? status?.toString() ?? '未知状态';
+      _connectionStatusLabels[status] ?? status?.toString() ?? context.trLegacy('未知状态');
 
   Color _connectionStatusColor(dynamic status) {
     final palette = context.omniPalette;
@@ -760,7 +763,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
     }
     final toolkit = account['toolkit']?.toString();
     if (toolkit != null && toolkit.isNotEmpty) return toolkit;
-    return '已连接账号';
+    return context.trLegacy('已连接账号');
   }
 
   List<Widget> _connections() {
@@ -769,12 +772,12 @@ class _NaPersonalPageState extends State<NaPersonalPage>
     final accounts = _list(composio['accounts']);
     return [
       _heading(
-        '应用连接',
+        context.trLegacy('应用连接'),
         trailing: TextButton.icon(
           key: const Key('na-composio-browse'),
           onPressed: _disabled || _openingCatalog ? null : _openCatalog,
           icon: const Icon(LucideIcons.layoutGrid, size: 16),
-          label: const Text('浏览所有应用'),
+          label: Text(context.trLegacy('浏览所有应用')),
         ),
       ),
       if (_capabilities.contains('composio_events'))
@@ -784,7 +787,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
             key: const Key('na-composio-events'),
             onPressed: _disabled || _openingCatalog ? null : _openEvents,
             icon: const Icon(LucideIcons.zap, size: 16),
-            label: const Text('管理应用事件'),
+            label: Text(context.trLegacy('管理应用事件')),
           ),
         ),
       if (_data['inventoryError'] != null)
@@ -798,7 +801,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
         ),
       if (composio['configured'] != true)
         _note(
-          settings['enabled'] == false ? '连接服务已关闭，可在上方开启。' : '请先保存项目密钥。',
+          settings['enabled'] == false ? context.trLegacy('连接服务已关闭，可在上方开启。') : context.trLegacy('请先保存项目密钥。'),
         )
       else ...[
         for (final account in accounts)
@@ -825,7 +828,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
                       ? null
                       : () async {
                           if (await _confirm(
-                                '断开此账号',
+                                context.trLegacy('断开此账号'),
                                 Text(
                                   '${_accountTitle(account)}\n${account['id']}',
                                 ),
@@ -840,27 +843,27 @@ class _NaPersonalPageState extends State<NaPersonalPage>
                             );
                           }
                         },
-                  child: const Text('断开此账号'),
+                  child: Text(context.trLegacy('断开此账号')),
                 ),
               ],
             ),
           ),
-        if (accounts.isEmpty) _note('暂无已连接账号'),
+        if (accounts.isEmpty) _note(context.trLegacy('暂无已连接账号')),
       ],
     ];
   }
 
   Future<void> _editMemory([Map<String, dynamic>? memory]) async {
-    final result = await _edit(memory == null ? '新增记忆' : '编辑记忆', [
+    final result = await _edit(memory == null ? context.trLegacy('新增记忆') : context.trLegacy('编辑记忆'), [
       (
         key: 'key',
-        label: '名称',
+        label: context.trLegacy('名称'),
         value: memory?['key']?.toString() ?? '',
         lines: 1,
       ),
       (
         key: 'value',
-        label: '记忆内容',
+        label: context.trLegacy('记忆内容'),
         value: memory?['value']?.toString() ?? '',
         lines: 3,
       ),
@@ -876,17 +879,17 @@ class _NaPersonalPageState extends State<NaPersonalPage>
 
   List<Widget> _memories() => [
     _heading(
-      '长期记忆',
+      context.trLegacy('长期记忆'),
       trailing: TextButton.icon(
         onPressed: _disabled ? null : _editMemory,
         icon: const Icon(LucideIcons.plus, size: 16),
-        label: const Text('新增'),
+        label: Text(context.trLegacy('新增')),
       ),
     ),
     OmniSettingsSearchField(
       key: const Key('na-memory-search'),
       controller: _search,
-      hintText: '搜索记忆',
+      hintText: context.trLegacy('搜索记忆'),
       onChanged: _disabled
           ? null
           : (text) {
@@ -895,7 +898,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
       onSubmitted: _disabled ? null : (_) => _load(),
     ),
     const SizedBox(height: 16),
-    if (_list(_data['memories']).isEmpty && !_loading) _note('没有匹配的记忆'),
+    if (_list(_data['memories']).isEmpty && !_loading) _note(context.trLegacy('没有匹配的记忆')),
     for (final memory in _list(_data['memories']))
       _record(
         Column(
@@ -907,7 +910,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
             ),
             const SizedBox(height: 8),
             SelectableText(memory['value'].toString()),
-            if (memory['truncated'] == true) _note('内容过长已截断，清空关键词查看全文'),
+            if (memory['truncated'] == true) _note(context.trLegacy('内容过长已截断，清空关键词查看全文')),
             Wrap(
               spacing: 12,
               children: [
@@ -915,14 +918,14 @@ class _NaPersonalPageState extends State<NaPersonalPage>
                   onPressed: _disabled || memory['truncated'] == true
                       ? null
                       : () => _editMemory(memory),
-                  child: const Text('编辑'),
+                  child: Text(context.trLegacy('编辑')),
                 ),
                 TextButton(
                   onPressed: _disabled
                       ? null
                       : () async {
                           if (await _confirm(
-                                '忘记这条记忆',
+                                context.trLegacy('忘记这条记忆'),
                                 Text(memory['key'].toString()),
                               ) &&
                               mounted) {
@@ -932,7 +935,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
                             );
                           }
                         },
-                  child: const Text('忘记'),
+                  child: Text(context.trLegacy('忘记')),
                 ),
               ],
             ),
@@ -948,7 +951,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
         disabled: _busy,
         ownerKey: _owner,
       ),
-    _heading('主动跟进场景'),
+    _heading(context.trLegacy('主动跟进场景')),
     for (final scenario in _list(_data['scenarios']))
       _record(
         Column(
@@ -961,7 +964,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
             _note(scenario['description']?.toString() ?? ''),
             if (scenario['available'] != true)
               _note(
-                scenario['unavailableReason']?.toString() ?? '请先完成所需资料和应用连接。',
+                scenario['unavailableReason']?.toString() ?? context.trLegacy('请先完成所需资料和应用连接。'),
               ),
             FilledButton(
               onPressed:
@@ -973,17 +976,17 @@ class _NaPersonalPageState extends State<NaPersonalPage>
                       'scenarios.activate',
                       id: scenario['id'].toString(),
                     ),
-              child: Text(scenario['enabled'] == true ? '已启用' : '启用此职责'),
+              child: Text(scenario['enabled'] == true ? context.trLegacy('已启用') : context.trLegacy('启用此职责')),
             ),
           ],
         ),
       ),
     _heading(
-      '持续任务',
+      context.trLegacy('持续任务'),
       trailing: TextButton.icon(
         onPressed: _disabled ? null : () => _editRoutine(),
         icon: const Icon(LucideIcons.plus, size: 16),
-        label: const Text('新增'),
+        label: Text(context.trLegacy('新增')),
       ),
     ),
     for (final routine in _list(_data['routines']))
@@ -1008,11 +1011,11 @@ class _NaPersonalPageState extends State<NaPersonalPage>
             _note(routine['prompt']?.toString() ?? ''),
             Text(naRoutineStatus(routine)),
             Text(
-              '下次执行：${routine['nextRunAt'] ?? (routine['trigger'] == 'event' ? '等待应用事件' : '—')}',
+              context.trLegacy('下次执行：${routine['nextRunAt'] ?? (routine['trigger'] == 'event' ? context.trLegacy('等待应用事件') : '—')}'),
             ),
             if (routine['lastCheckFailureCause'] != null)
               _note(
-                '上次检查失败：${routine['lastCheckFailureCause']}',
+                context.trLegacy('上次检查失败：${routine['lastCheckFailureCause']}'),
                 color: Theme.of(context).colorScheme.error,
               ),
             Wrap(
@@ -1025,18 +1028,18 @@ class _NaPersonalPageState extends State<NaPersonalPage>
                           'routines.run',
                           id: routine['id'].toString(),
                         ),
-                  child: const Text('检查一次'),
+                  child: Text(context.trLegacy('检查一次')),
                 ),
                 TextButton(
                   onPressed: _disabled ? null : () => _editRoutine(routine),
-                  child: const Text('编辑'),
+                  child: Text(context.trLegacy('编辑')),
                 ),
                 TextButton(
                   onPressed: _disabled
                       ? null
                       : () async {
                           if (await _confirm(
-                                '删除职责',
+                                context.trLegacy('删除职责'),
                                 Text(routine['title'].toString()),
                               ) &&
                               mounted) {
@@ -1046,14 +1049,14 @@ class _NaPersonalPageState extends State<NaPersonalPage>
                             );
                           }
                         },
-                  child: const Text('删除'),
+                  child: Text(context.trLegacy('删除')),
                 ),
               ],
             ),
           ],
         ),
       ),
-    if (_list(_data['routines']).isEmpty && !_loading) _note('暂无持续任务'),
+    if (_list(_data['routines']).isEmpty && !_loading) _note(context.trLegacy('暂无持续任务')),
   ];
 
   Future<void> _editRoutine([Map<String, dynamic>? routine]) async {
@@ -1064,7 +1067,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
       final user = _map(_map(profile['profile'])['user']);
       final timezone = user['timezone']?.toString();
       if (timezone == null || timezone.isEmpty) {
-        throw StateError('请先在资料中设置计划时区。');
+        throw StateError(context.trLegacy('请先在资料中设置计划时区。'));
       }
       final result = await showNaRoutineEditor(
         context,
@@ -1087,7 +1090,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
       if (mounted && owner == _owner && revision == _revision) {
         setState(
           () => _error = error is PlatformException
-              ? (error.message ?? '无法打开职责编辑，请重试。')
+              ? (error.message ?? context.trLegacy('无法打开职责编辑，请重试。'))
               : error.toString(),
         );
       }
@@ -1101,10 +1104,10 @@ class _NaPersonalPageState extends State<NaPersonalPage>
         proactivity = _map(profile['proactivity']);
     return [
       _heading(
-        '你与 Na',
+        context.trLegacy('你与 Na'),
         trailing: TextButton(
           onPressed: _disabled ? null : () => _editProfile(profile),
-          child: const Text('编辑资料'),
+          child: Text(context.trLegacy('编辑资料')),
         ),
       ),
       _record(
@@ -1114,24 +1117,24 @@ class _NaPersonalPageState extends State<NaPersonalPage>
             Text(
               user['name']?.toString().isNotEmpty == true
                   ? user['name'].toString()
-                  : '你的资料',
+                  : context.trLegacy('你的资料'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            _note('时区：${user['timezone'] ?? '—'}'),
+            _note(context.trLegacy('时区：${user['timezone'] ?? '—'}')),
             _note(user['about']?.toString() ?? ''),
             _note(user['goals']?.toString() ?? ''),
             const Divider(),
-            Text('${agent['name'] ?? 'Na'} · ${agent['role'] ?? '个人助理'}'),
+            Text('${agent['name'] ?? 'Na'} · ${agent['role'] ?? context.trLegacy('个人助理')}'),
             _note(agent['tone']?.toString() ?? ''),
             _note(agent['instructions']?.toString() ?? ''),
           ],
         ),
       ),
-      _heading('主动提醒'),
+      _heading(context.trLegacy('主动提醒')),
       OmniSettingsTile(
         padding: EdgeInsets.zero,
-        title: '允许主动跟进',
-        subtitle: '关闭后暂停自动检查和提醒交付。',
+        title: context.trLegacy('允许主动跟进'),
+        subtitle: context.trLegacy('关闭后暂停自动检查和提醒交付。'),
         translateText: false,
         trailing: OmniSettingsSwitch(
           value: proactivity['enabled'] == true,
@@ -1145,28 +1148,28 @@ class _NaPersonalPageState extends State<NaPersonalPage>
         ),
       ),
       _note(
-        '安静时段 ${proactivity['quietStart'] ?? '—'}–${proactivity['quietEnd'] ?? '—'} · 提醒最小间隔 ${proactivity['minIntervalMinutes'] ?? '—'} 分钟',
+        context.trLegacy('安静时段 ${proactivity['quietStart'] ?? '—'}–${proactivity['quietEnd'] ?? '—'} · 提醒最小间隔 ${proactivity['minIntervalMinutes'] ?? '—'} 分钟'),
       ),
       TextButton(
         onPressed: _disabled
             ? null
             : () async {
-                final result = await _edit('提醒时段', [
+                final result = await _edit(context.trLegacy('提醒时段'), [
                   (
                     key: 'quietStart',
-                    label: '安静开始（HH:mm）',
+                    label: context.trLegacy('安静开始（HH:mm）'),
                     value: proactivity['quietStart']?.toString() ?? '22:00',
                     lines: 1,
                   ),
                   (
                     key: 'quietEnd',
-                    label: '安静结束（HH:mm）',
+                    label: context.trLegacy('安静结束（HH:mm）'),
                     value: proactivity['quietEnd']?.toString() ?? '08:00',
                     lines: 1,
                   ),
                   (
                     key: 'minIntervalMinutes',
-                    label: '提醒最小间隔（分钟）',
+                    label: context.trLegacy('提醒最小间隔（分钟）'),
                     value:
                         proactivity['minIntervalMinutes']?.toString() ?? '15',
                     lines: 1,
@@ -1175,7 +1178,7 @@ class _NaPersonalPageState extends State<NaPersonalPage>
                 if (result != null && mounted) {
                   final minutes = num.tryParse(result['minIntervalMinutes']!);
                   if (minutes == null) {
-                    setState(() => _error = '提醒间隔需为数字。');
+                    setState(() => _error = context.trLegacy('提醒间隔需为数字。'));
                     return;
                   }
                   await _mutate(
@@ -1186,20 +1189,20 @@ class _NaPersonalPageState extends State<NaPersonalPage>
                   );
                 }
               },
-        child: const Text('调整提醒时段'),
+        child: Text(context.trLegacy('调整提醒时段')),
       ),
     ];
   }
 
   Future<void> _editProfile(Map<String, dynamic> profile) async {
     final user = _map(profile['user']), agent = _map(profile['agent']);
-    final result = await _edit('编辑个人助理资料', [
+    final result = await _edit(context.trLegacy('编辑个人助理资料'), [
       for (final field in [
-        ('name', '你的称呼'),
-        ('timezone', '时区（如 Asia/Shanghai）'),
-        ('locale', '语言'),
-        ('about', '关于你'),
-        ('goals', '当前目标'),
+        ('name', context.trLegacy('你的称呼')),
+        ('timezone', context.trLegacy('时区（如 Asia/Shanghai）')),
+        ('locale', context.trLegacy('语言')),
+        ('about', context.trLegacy('关于你')),
+        ('goals', context.trLegacy('当前目标')),
       ])
         (
           key: 'user.${field.$1}',
@@ -1208,10 +1211,10 @@ class _NaPersonalPageState extends State<NaPersonalPage>
           lines: field.$1 == 'about' || field.$1 == 'goals' ? 3 : 1,
         ),
       for (final field in [
-        ('name', '助理名称'),
-        ('role', '助理职责'),
-        ('tone', '沟通语气'),
-        ('instructions', '偏好说明'),
+        ('name', context.trLegacy('助理名称')),
+        ('role', context.trLegacy('助理职责')),
+        ('tone', context.trLegacy('沟通语气')),
+        ('instructions', context.trLegacy('偏好说明')),
       ])
         (
           key: 'agent.${field.$1}',
@@ -1302,14 +1305,14 @@ class _NaPersonalEditDialogState extends State<_NaPersonalEditDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('取消'),
+        child: Text(context.trLegacy('取消')),
       ),
       FilledButton(
         onPressed: () => Navigator.pop(context, {
           for (final field in widget.fields)
             field.key: _controllers[field.key]!.text.trim(),
         }),
-        child: const Text('保存'),
+        child: Text(context.trLegacy('保存')),
       ),
     ],
   );

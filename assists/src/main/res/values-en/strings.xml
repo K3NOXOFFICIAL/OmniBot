@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Omnibot</string>
+    <string name="task_finish">Task finished!</string>
+    <string name="task_stop">Task stopped!</string>
+    <string name="task_error">Task failed!</string>
+</resources>

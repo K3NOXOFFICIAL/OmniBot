@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/services/assists_core_service.dart';
 import 'package:ui/services/builtin_official_provider_catalog.dart';
 import 'package:ui/services/models_dev_catalog_service.dart';
@@ -165,7 +166,8 @@ class ModelProviderProfileSummary {
     final apiKey = (map?['apiKey'] ?? '').toString();
     return ModelProviderProfileSummary(
       id: (map?['id'] ?? '').toString(),
-      name: (map?['name'] ?? '').toString(),
+      // The default name of a built-in Provider is stored in Chinese.
+      name: LegacyTextLocalizer.localize((map?['name'] ?? '').toString()),
       baseUrl: (map?['baseUrl'] ?? '').toString(),
       apiKey: apiKey,
       customHeaders: includeEditableSecrets
@@ -483,9 +485,9 @@ class ModelAvailabilityCheckResult {
 
   factory ModelAvailabilityCheckResult.fromMap(Map<dynamic, dynamic>? map) {
     if (map == null) {
-      return const ModelAvailabilityCheckResult(
+      return ModelAvailabilityCheckResult(
         available: false,
-        message: '未收到检测结果',
+        message: LegacyTextLocalizer.localize('未收到检测结果'),
       );
     }
     final rawCode = map['code'];

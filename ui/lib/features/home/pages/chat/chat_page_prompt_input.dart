@@ -108,7 +108,9 @@ extension _ChatPagePromptInput on _ChatPageStateBase {
       conversationMode: activeConversationModeValue.storageValue,
       model: _activeMode == ChatPageMode.agent
           ? selectAgentRequestModel(
-              overrideModel: null,
+              overrideModel: _usesSharedProviderModel(_activeAcpAgentId)
+                  ? _activeDispatchSceneSelection?.modelId
+                  : null,
               activeModel: _activeAgentModelId,
               activeModelSourceMatches:
                   _loadedAgentModelSourceKey == _activeAgentModelSourceKey,
@@ -207,6 +209,109 @@ extension _ChatPagePromptInput on _ChatPageStateBase {
     }
   }
 
+  // Steered text reaches the model as it is, so a slash command would not run.
+  bool _canSteerQueuedPrompt(
+    ChatConversationRuntimeState runtime,
+    ChatQueuedPrompt prompt,
+  ) =>
+      runtime.hasInFlightTask &&
+      _canSteerActivePrompt &&
+      _agentRuntimeStatus.acpCapabilities.steering &&
+      prompt.agentId == _activeAcpAgentId &&
+      prompt.attachments.isEmpty &&
+      !prompt.text.startsWith('/') &&
+      !runtime.isSteeringInputPending &&
+      runtime.unconfirmedSteeringText == null;
+
+  /// Sends one queued message without waiting for the turn to end: into the
+  /// running task where the Agent takes additions, otherwise after a stop.
+  Future<void> _sendQueuedPromptNow(
+    ChatConversationRuntimeState runtime,
+    ChatQueuedPrompt prompt,
+  ) async {
+    final canSteer = _canSteerQueuedPrompt(runtime, prompt);
+    final queue = _runtimeCoordinator;
+    if (canSteer) {
+      // Claims the message, unless it was sent or is open in the editor.
+      if (!queue.beginQueuedPromptEdit(
+        conversationId: runtime.conversationId,
+        mode: runtime.mode,
+        promptId: prompt.id,
+      )) {
+        _reportSentQueuedPrompt(runtime, prompt);
+        return;
+      }
+      final targetGeneration = _conversationTargetRequestId;
+      bool isCurrent() =>
+          mounted && targetGeneration == _conversationTargetRequestId;
+      var delivered = false;
+      try {
+        delivered = await queue.steerActivePrompt(
+          conversationId: runtime.conversationId,
+          mode: runtime.mode,
+          agentId: prompt.agentId,
+          text: prompt.text,
+          requestId: prompt.id,
+          fallback: prompt,
+        );
+        if (isCurrent()) {
+          // The message leaves the queue before the Agent reaches it.
+          showToast(
+            delivered
+                ? context.l10n.chatQueueSentToTask
+                : context.l10n.chatSteerQueuedInstead,
+          );
+        }
+      } catch (error) {
+        // The Agent may have it: the receipt above the composer owns it now.
+        delivered = runtime.unconfirmedSteeringText == prompt.text;
+        if (isCurrent()) {
+          showToast(
+            formatAgentRuntimeErrorForUser(error),
+            type: ToastType.error,
+          );
+        }
+      } finally {
+        if (delivered) {
+          queue.removeQueuedPrompt(
+            conversationId: runtime.conversationId,
+            mode: runtime.mode,
+            promptId: prompt.id,
+          );
+        }
+        await queue.endQueuedPromptEdit(
+          conversationId: runtime.conversationId,
+          mode: runtime.mode,
+          promptId: prompt.id,
+        );
+      }
+      return;
+    }
+    try {
+      if (!queue.prioritizeQueuedPrompt(
+        conversationId: runtime.conversationId,
+        mode: runtime.mode,
+        promptId: prompt.id,
+      )) {
+        _reportSentQueuedPrompt(runtime, prompt);
+        return;
+      }
+    } catch (error) {
+      showToast(formatAgentRuntimeErrorForUser(error), type: ToastType.error);
+      return;
+    }
+    await _stopForQueuedPrompt(runtime, prompt.id);
+  }
+
+  void _reportSentQueuedPrompt(
+    ChatConversationRuntimeState runtime,
+    ChatQueuedPrompt prompt,
+  ) {
+    if (!runtime.pendingPrompts.any((item) => item.id == prompt.id)) {
+      showToast(context.l10n.chatQueueAlreadySent);
+    }
+  }
+
   Future<void> _editQueuedPrompt(
     ChatConversationRuntimeState runtime,
     ChatQueuedPrompt prompt,
@@ -273,6 +378,10 @@ extension _ChatPagePromptInput on _ChatPageStateBase {
     final unconfirmed = runtime.unconfirmedSteeringText;
     final waiting = runtime.isSteeringInputPending;
     if (runtime.pendingPrompts.isEmpty && unconfirmed == null) return null;
+    // Sending now would stop a turn that waits for an answer or an edit.
+    final canSendNow =
+        !runtime.hasInFlightTask ||
+        (!_hasPendingAgentUserInputRequest && _editingUserMessageId == null);
     final l10n = context.l10n;
     final palette = context.omniPalette;
     return Padding(
@@ -388,6 +497,16 @@ extension _ChatPagePromptInput on _ChatPageStateBase {
                           color: palette.textPrimary,
                         ),
                       ),
+                    ),
+                    QueuedPromptSendButton(
+                      key: ValueKey('queued-prompt-send-${prompt.id}'),
+                      steers: _canSteerQueuedPrompt(runtime, prompt),
+                      stops: runtime.hasInFlightTask,
+                      onPressed: canSendNow
+                          ? () => unawaited(
+                              _sendQueuedPromptNow(runtime, prompt),
+                            )
+                          : null,
                     ),
                     IconButton(
                       key: ValueKey('queued-prompt-edit-${prompt.id}'),

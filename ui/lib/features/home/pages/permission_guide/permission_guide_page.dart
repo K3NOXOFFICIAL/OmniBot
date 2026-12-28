@@ -9,6 +9,7 @@ import 'package:ui/theme/theme_context.dart';
 import 'package:ui/utils/ui.dart';
 import 'package:ui/widgets/common_app_bar.dart';
 import 'package:ui/widgets/omni_adaptive_layout.dart';
+import 'package:ui/l10n/l10n.dart';
 
 class PermissionGuidePage extends StatefulWidget {
   final String? initialBrand;
@@ -56,8 +57,8 @@ class _PermissionGuidePageState extends State<PermissionGuidePage> {
     return Scaffold(
       extendBodyBehindAppBar: true,
       backgroundColor: context.omniPalette.pageBackground,
-      appBar: const CommonAppBar(
-        title: '权限开通指引',
+      appBar: CommonAppBar(
+        title: context.trLegacy('权限开通指引'),
         primary: true,
         frostedBackdrop: true,
       ),
@@ -78,7 +79,7 @@ class _PermissionGuidePageState extends State<PermissionGuidePage> {
               _buildBrandSelector(),
               const SizedBox(height: 20),
               Text(
-                '根据当前品牌推荐的权限指南',
+                context.trLegacy('根据当前品牌推荐的权限指南'),
                 style: TextStyle(
                   color: AppColors.text70,
                   fontSize: 12,
@@ -132,7 +133,7 @@ class _PermissionGuidePageState extends State<PermissionGuidePage> {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    _loadingBrand ? '识别机型中...' : '当前机型：${brandInfo.name}',
+                    _loadingBrand ? context.trLegacy('识别机型中...') : context.trLegacy('当前机型：${brandInfo.name}'),
                     style: const TextStyle(
                       color: AppColors.buttonPrimary,
                       fontSize: 12,
@@ -141,8 +142,8 @@ class _PermissionGuidePageState extends State<PermissionGuidePage> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  '必要权限开启指南',
+                Text(
+                  context.trLegacy('必要权限开启指南'),
                   style: TextStyle(
                     color: AppColors.text,
                     fontSize: 24,
@@ -152,7 +153,7 @@ class _PermissionGuidePageState extends State<PermissionGuidePage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '根据不同品牌展示更接近真实系统路径的操作步骤，减少你在系统设置里盲找。',
+                  context.trLegacy('根据不同品牌展示更接近真实系统路径的操作步骤，减少你在系统设置里盲找。'),
                   style: TextStyle(
                     color: AppColors.text70,
                     fontSize: 13,
@@ -161,7 +162,7 @@ class _PermissionGuidePageState extends State<PermissionGuidePage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '示例系统：${brandInfo.osLabel}',
+                  context.trLegacy('示例系统：${brandInfo.osLabel}'),
                   style: const TextStyle(color: AppColors.text70, fontSize: 12),
                 ),
               ],

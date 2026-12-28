@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:ui/services/agent_avatar_service.dart';
+import 'package:ui/services/agent_runtime_service.dart';
 import 'package:ui/theme/theme_context.dart';
 import 'package:ui/widgets/agent_avatar.dart';
 
@@ -91,15 +92,16 @@ class AgentBrandIcon extends StatelessWidget {
   /// badge, which produces the visible "circle inside a circle" for marks
   /// such as Codex. Unknown custom Harnesses still use the generic host badge.
   static bool hasKnownBrand(String agentId) {
-    return normalizeAgentId(agentId) == 'na-cloud' ||
-        normalizeAgentId(agentId) == 'pi-acp' ||
-        _brands.containsKey(normalizeAgentId(agentId));
+    final harnessId = normalizeAgentId(agentHarnessId(agentId));
+    return harnessId == 'na-cloud' ||
+        harnessId == 'pi-acp' ||
+        _brands.containsKey(harnessId);
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = context.omniPalette;
-    final normalizedAgentId = normalizeAgentId(agentId);
+    final normalizedAgentId = normalizeAgentId(agentHarnessId(agentId));
     final brand = _brands[normalizedAgentId];
     if (normalizedAgentId == 'na-cloud') {
       return Semantics(

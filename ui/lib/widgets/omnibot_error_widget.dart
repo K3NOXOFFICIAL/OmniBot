@@ -1,3 +1,4 @@
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -36,7 +37,7 @@ class OmnibotSafeErrorWidget extends StatelessWidget {
       alignment: Alignment.center,
       padding: const EdgeInsets.all(16),
       child: Text(
-        '内容暂时无法显示',
+        LegacyTextLocalizer.localize('内容暂时无法显示'),
         textAlign: TextAlign.center,
         style: const TextStyle(color: Color(0xFF667085), fontSize: 14),
       ),

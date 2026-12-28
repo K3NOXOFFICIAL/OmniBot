@@ -15,7 +15,16 @@ object EmbeddedTerminalLaunchHelper {
         openSetup: Boolean = false,
         setupPackageIds: List<String> = emptyList()
     ) {
-        val setup = openSetup && prepareSetup(context, setupPackageIds)
+        open(context, openSetup && prepareSetup(context, setupPackageIds))
+    }
+
+    /** Open the Linux terminal running [script] in the interactive setup session. */
+    fun launchScript(context: Context, script: String) {
+        writeSetupScript(context, script)
+        open(context, setup = true)
+    }
+
+    private fun open(context: Context, setup: Boolean) {
         // The host entry point is the Linux environment. The terminal's own default shell may
         // have been switched to Android, which has no package script to offer.
         val mode = Settings.terminal_distribution
@@ -36,15 +45,20 @@ object EmbeddedTerminalLaunchHelper {
         )
         if (commands.isEmpty()) return false
 
-        val script = File(context.filesDir.parentFile, "local/bin/$SETUP_SCRIPT_NAME")
-        script.parentFile?.mkdirs()
-        script.writeText(
+        writeSetupScript(
+            context,
             EnvironmentSetupLogic.buildSetupScript(
                 commands = commands,
                 selectedPackageIds = selected,
                 workingMode = Settings.terminal_distribution,
-            )
+            ),
         )
         return true
+    }
+
+    private fun writeSetupScript(context: Context, content: String) {
+        val script = File(context.filesDir.parentFile, "local/bin/$SETUP_SCRIPT_NAME")
+        script.parentFile?.mkdirs()
+        script.writeText(content)
     }
 }

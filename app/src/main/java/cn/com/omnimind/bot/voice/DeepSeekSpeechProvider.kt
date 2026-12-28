@@ -43,11 +43,11 @@ internal class DeepSeekSpeechProvider(
         val pcm = ByteArrayOutputStream()
         frames.collect { frame ->
             if (frame.size % 2 != 0 || frame.size > SPEECH_INPUT_MAX_BYTES - pcm.size()) {
-                throw SpeechProviderException("audio_format", "录音格式或长度无效")
+                throw SpeechProviderException("audio_format", localizedSpeechMessage("录音格式或长度无效", "Recording format or length is invalid"))
             }
             pcm.write(frame)
         }
-        if (pcm.size() == 0) throw SpeechProviderException("no_speech", "没有录到语音")
+        if (pcm.size() == 0) throw SpeechProviderException("no_speech", localizedSpeechMessage("没有录到语音", "No speech was recorded"))
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("file", "speech.wav", encodeSpeechWav(pcm.toByteArray()).toRequestBody(wavType))
             .build()
@@ -63,7 +63,7 @@ internal class DeepSeekSpeechProvider(
                     throw invalidResponse()
                 }
                 if (text == null) throw invalidResponse()
-                if (text.isEmpty()) throw SpeechProviderException("no_speech", "没有识别到语音")
+                if (text.isEmpty()) throw SpeechProviderException("no_speech", localizedSpeechMessage("没有识别到语音", "No speech was recognized"))
                 text
             }
         }
@@ -72,7 +72,7 @@ internal class DeepSeekSpeechProvider(
     override fun synthesize(text: String, voiceId: String): Flow<ByteArray> = flow {
         val credential = requireKey()
         val chunks = splitDeepSeekSpeechText(text)
-        if (chunks.isEmpty()) throw SpeechProviderException("invalid_input", "没有可以朗读的文本")
+        if (chunks.isEmpty()) throw SpeechProviderException("invalid_input", localizedSpeechMessage("没有可以朗读的文本", "There is no text to read aloud"))
         for (chunk in chunks) {
             val body = JsonObject().apply {
                 addProperty("text", chunk)
@@ -109,7 +109,7 @@ internal class DeepSeekSpeechProvider(
     }.flowOn(Dispatchers.IO)
 
     private fun requireKey(): String = key()
-        ?: throw SpeechProviderException("configuration", "请先配置 DeepSeek API Key")
+        ?: throw SpeechProviderException("configuration", localizedSpeechMessage("请先配置 DeepSeek API Key", "Set up your DeepSeek API key first"))
 
     private fun request(tool: String, credential: String, body: RequestBody): Request =
         Request.Builder()
@@ -144,30 +144,30 @@ internal class DeepSeekSpeechProvider(
         } catch (error: IOException) {
             currentCoroutineContext().ensureActive()
             if (error is SocketTimeoutException) {
-                throw SpeechProviderException("timeout", "DeepSeek 语音服务超时，请重试")
+                throw SpeechProviderException("timeout", localizedSpeechMessage("DeepSeek 语音服务超时，请重试", "DeepSeek speech service timed out. Try again."))
             }
-            throw SpeechProviderException("network", "DeepSeek 语音连接中断，请重试")
+            throw SpeechProviderException("network", localizedSpeechMessage("DeepSeek 语音连接中断，请重试", "DeepSeek speech connection was interrupted. Try again."))
         } finally {
             cancelCall.cancel()
         }
     }
 
     private fun invalidResponse() =
-        SpeechProviderException("invalid_response", "DeepSeek 返回的语音结果不完整或格式无效")
+        SpeechProviderException("invalid_response", localizedSpeechMessage("DeepSeek 返回的语音结果不完整或格式无效", "DeepSeek returned an incomplete or invalid speech result"))
 
     private fun httpError(status: Int, synthesis: Boolean): SpeechProviderException = when (status) {
         400 -> if (synthesis) {
-            SpeechProviderException("invalid_input", "DeepSeek 无法朗读这段文本")
+            SpeechProviderException("invalid_input", localizedSpeechMessage("DeepSeek 无法朗读这段文本", "DeepSeek cannot read this text aloud"))
         } else {
-            SpeechProviderException("audio_format", "DeepSeek 无法识别此录音格式")
+            SpeechProviderException("audio_format", localizedSpeechMessage("DeepSeek 无法识别此录音格式", "DeepSeek cannot recognize this recording format"))
         }
-        401, 403 -> SpeechProviderException("authentication", "请检查 DeepSeek API Key 和服务权限")
-        402 -> SpeechProviderException("balance", "DeepSeek 账户余额不足")
-        408, 504 -> SpeechProviderException("timeout", "DeepSeek 语音服务超时，请重试")
-        413 -> SpeechProviderException("audio_format", "录音超过 DeepSeek 的文件大小限制")
-        429 -> SpeechProviderException("rate_limit", "DeepSeek 请求过多，请稍后重试")
-        503 -> SpeechProviderException("unavailable", "DeepSeek 语音服务繁忙，请稍后重试")
-        else -> SpeechProviderException("service", "DeepSeek 语音请求失败（HTTP $status）")
+        401, 403 -> SpeechProviderException("authentication", localizedSpeechMessage("请检查 DeepSeek API Key 和服务权限", "Check your DeepSeek API key and service access"))
+        402 -> SpeechProviderException("balance", localizedSpeechMessage("DeepSeek 账户余额不足", "Your DeepSeek account balance is too low"))
+        408, 504 -> SpeechProviderException("timeout", localizedSpeechMessage("DeepSeek 语音服务超时，请重试", "DeepSeek speech service timed out. Try again."))
+        413 -> SpeechProviderException("audio_format", localizedSpeechMessage("录音超过 DeepSeek 的文件大小限制", "The recording is larger than the DeepSeek file size limit"))
+        429 -> SpeechProviderException("rate_limit", localizedSpeechMessage("DeepSeek 请求过多，请稍后重试", "Too many DeepSeek requests. Try again later."))
+        503 -> SpeechProviderException("unavailable", localizedSpeechMessage("DeepSeek 语音服务繁忙，请稍后重试", "DeepSeek speech service is busy. Try again later."))
+        else -> SpeechProviderException("service", localizedSpeechMessage("DeepSeek 语音请求失败（HTTP $status）", "DeepSeek speech request failed (HTTP $status)"))
     }
 
     private companion object {

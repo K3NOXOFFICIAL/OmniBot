@@ -145,7 +145,8 @@ internal fun checkStoredProviders(wanted: List<ModelProviderProfile>, stored: Li
         check(
             actual.name == profile.name.trim() && actual.baseUrl == url && url.isBlank() == profile.baseUrl.isBlank() &&
                 actual.apiKey == profile.apiKey.trim() &&
-                actual.customHeaders == ProviderCustomHeaderUtils.sanitizeCustomHeaders(profile.customHeaders),
+                actual.customHeaders == ProviderCustomHeaderUtils.sanitizeCustomHeaders(profile.customHeaders) &&
+                actual.requestOptions == profile.requestOptions.validated(),
         ) { "Provider was not stored correctly: ${profile.name}" }
     }
     val extra = storedById.keys - wanted.mapTo(HashSet()) { it.id }
@@ -274,13 +275,15 @@ private class PromptsPart(private val context: Context) : BackupPart {
     override fun read(state: BackupState) = state.copy(
         soul = AgentPromptSettingsStore.readSoul(context),
         chatPrompt = AgentPromptSettingsStore.readChatPrompt(context),
+        personalization = AgentPromptSettingsStore.readPersonalization().encode(),
     )
 
-    override fun value(state: BackupState): Any = state.soul to state.chatPrompt
+    override fun value(state: BackupState): Any = Triple(state.soul, state.chatPrompt, state.personalization)
 
     override suspend fun write(from: BackupState, to: BackupState): List<BackupWarning> {
         AgentPromptSettingsStore.writeSoul(context, to.soul)
         AgentPromptSettingsStore.writeChatPrompt(context, to.chatPrompt)
+        AgentPromptSettingsStore.writePersonalization(context, to.personalization)
         return emptyList()
     }
 }

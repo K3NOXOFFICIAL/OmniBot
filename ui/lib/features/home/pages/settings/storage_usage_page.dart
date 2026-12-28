@@ -90,7 +90,7 @@ class _StorageUsagePageState extends State<StorageUsagePage>
         _loading = false;
         _error = _t(
           context,
-          '存储分析失败，请重试',
+          context.trLegacy('存储分析失败，请重试'),
           'Storage analysis failed, please try again',
         );
       });
@@ -137,7 +137,7 @@ class _StorageUsagePageState extends State<StorageUsagePage>
               ? _t(context, '部分清理失败：$hint', 'Some cleanup failed: $hint')
               : _t(
                   context,
-                  '部分文件清理失败，请稍后重试',
+                  context.trLegacy('部分文件清理失败，请稍后重试'),
                   'Some files failed to clean up, please try again later',
                 ),
           type: ToastType.error,
@@ -187,7 +187,7 @@ class _StorageUsagePageState extends State<StorageUsagePage>
                     category.cleanupHint ??
                         _t(
                           dialogContext,
-                          '确认清理该分类数据吗？',
+                          context.trLegacy('确认清理该分类数据吗？'),
                           'Confirm cleanup for this category?',
                         ),
                     style: TextStyle(color: palette.textSecondary),
@@ -322,7 +322,7 @@ class _StorageUsagePageState extends State<StorageUsagePage>
       showToast(
         _t(
           context,
-          '策略执行失败，请稍后重试',
+          context.trLegacy('策略执行失败，请稍后重试'),
           'Cleanup strategy failed, please try again later',
         ),
         type: ToastType.error,
@@ -375,7 +375,7 @@ class _StorageUsagePageState extends State<StorageUsagePage>
                         label: _t(context, '存储概览', 'Storage overview'),
                         subtitle: _t(
                           context,
-                          '查看当前占用总量、可清理空间和最近变化',
+                          context.trLegacy('查看当前占用总量、可清理空间和最近变化'),
                           'Review total usage, cleanable space, and recent changes',
                         ),
                       ),
@@ -386,7 +386,7 @@ class _StorageUsagePageState extends State<StorageUsagePage>
                           label: _t(context, '清理建议', 'Cleanup suggestions'),
                           subtitle: _t(
                             context,
-                            '根据当前占用情况执行推荐的清理策略',
+                            context.trLegacy('根据当前占用情况执行推荐的清理策略'),
                             'Run recommended cleanup actions based on current usage',
                           ),
                         ),
@@ -397,7 +397,7 @@ class _StorageUsagePageState extends State<StorageUsagePage>
                         label: _t(context, '分类占用', 'Usage by category'),
                         subtitle: _t(
                           context,
-                          '查看各类数据占用，并对可清理项进行处理',
+                          context.trLegacy('查看各类数据占用，并对可清理项进行处理'),
                           'Review occupied categories and clean removable data',
                         ),
                       ),
@@ -548,7 +548,7 @@ class _StorageUsagePageState extends State<StorageUsagePage>
                       )
                     : _t(
                         context,
-                        '这是首次分析，后续将展示占用变化趋势',
+                        context.trLegacy('这是首次分析，后续将展示占用变化趋势'),
                         'This is the first analysis. Trend data will appear next time.',
                       ),
                 style: TextStyle(
@@ -821,7 +821,7 @@ class _StorageUsagePageState extends State<StorageUsagePage>
             Text(
               _t(
                 context,
-                '饼图仅作为分类占用的快速预览，详细信息见下方列表',
+                context.trLegacy('饼图仅作为分类占用的快速预览，详细信息见下方列表'),
                 'The pie chart is a quick preview; see the list below for details',
               ),
               style: TextStyle(fontSize: 11, color: palette.textSecondary),
@@ -1117,7 +1117,7 @@ class _StorageUsagePageState extends State<StorageUsagePage>
       case 'system_storage_stats':
         return _t(
           context,
-          '系统统计（与系统设置更接近）',
+          context.trLegacy('系统统计（与系统设置更接近）'),
           'System stats (closer to Settings)',
         );
       case 'filesystem_estimate':

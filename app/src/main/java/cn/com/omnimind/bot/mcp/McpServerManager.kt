@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.mcp
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import android.content.pm.PackageManager
 import cn.com.omnimind.baselib.permission.LocalNetworkPermission
@@ -396,11 +397,11 @@ object McpServerManager {
         maxAttempts: Int = PORT_SEARCH_ATTEMPTS,
         isAvailable: (Int) -> Boolean = ::isTcpPortAvailable,
     ): Int {
-        require(preferredPort in 1..65535) { "无效的 MCP 端口: $preferredPort" }
-        require(maxAttempts > 0) { "MCP 端口搜索次数必须大于 0" }
+        require(preferredPort in 1..65535) { t("无效的 MCP 端口: $preferredPort", "Invalid MCP port: ${preferredPort}") }
+        require(maxAttempts > 0) { t("MCP 端口搜索次数必须大于 0", "The number of MCP port search attempts must be greater than 0") }
         val lastPort = (preferredPort.toLong() + maxAttempts - 1L).coerceAtMost(65535L).toInt()
         return (preferredPort..lastPort).firstOrNull(isAvailable)
-            ?: error("MCP 端口 $preferredPort..$lastPort 均被占用")
+            ?: error(t("MCP 端口 $preferredPort..$lastPort 均被占用", "MCP ports ${preferredPort}..${lastPort} are all in use"))
     }
 
     private fun buildServer(
@@ -413,7 +414,7 @@ object McpServerManager {
         val conversationService = ConversationDomainService(appContext)
         val workspaceFileService = WorkspaceFileService(appContext)
         val browserMirrorService = BrowserMirrorService(appContext)
-        val agentRunService = AgentRunService(appContext)
+        val agentRunService = AgentRunService.getInstance(appContext)
         val webChatAvatarService = WebChatAvatarService(appContext)
         val allowedMcpHosts = listOf(
             lanHost,
@@ -741,3 +742,5 @@ private object TokenVault {
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

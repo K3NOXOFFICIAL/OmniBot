@@ -58,12 +58,22 @@ object AppLocaleManager {
     private const val FLUTTER_PREFS_NAME = "FlutterSharedPreferences"
     private const val FLUTTER_LANGUAGE_KEY = "flutter.language_option"
 
+    // Android resets Locale.getDefault() to the system locale on a configuration change,
+    // so the context-free lookups resolve from the stored mode instead.
+    @Volatile
+    private var appliedLanguageMode: AppLanguageMode? = null
+
     fun readStoredLanguageMode(context: Context): AppLanguageMode {
         val prefs = context.applicationContext.getSharedPreferences(
             FLUTTER_PREFS_NAME,
             Context.MODE_PRIVATE
         )
         return AppLanguageMode.fromStorageValue(prefs.getString(FLUTTER_LANGUAGE_KEY, null))
+    }
+
+    /** Caches the stored language mode for the lookups that have no [Context]. */
+    fun refreshLanguageMode(context: Context): AppLanguageMode {
+        return readStoredLanguageMode(context).also { appliedLanguageMode = it }
     }
 
     fun resolvePromptLocale(context: Context): PromptLocale {
@@ -102,7 +112,7 @@ object AppLocaleManager {
     }
 
     fun currentPromptLocale(): PromptLocale {
-        return normalize(Locale.getDefault())
+        return resolvePromptLocale(appliedLanguageMode ?: AppLanguageMode.SYSTEM, Locale.getDefault())
     }
 
     fun currentLocale(context: Context): Locale {
@@ -137,6 +147,7 @@ object AppLocaleManager {
     }
 
     fun applyAppLocale(context: Context): Locale {
+        refreshLanguageMode(context)
         val locale = resolveUiLocale(context)
         Locale.setDefault(locale)
         val resources = context.applicationContext.resources

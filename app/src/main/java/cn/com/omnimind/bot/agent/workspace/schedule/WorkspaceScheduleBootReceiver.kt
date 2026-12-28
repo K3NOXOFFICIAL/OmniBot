@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import cn.com.omnimind.baselib.util.OmniLog
+import cn.com.omnimind.bot.task.watchdog.TaskWatchdogRuntime
 import cn.com.omnimind.bot.terminal.ServiceWatchdogService
 
 class WorkspaceScheduleBootReceiver : BroadcastReceiver() {
@@ -17,6 +18,9 @@ class WorkspaceScheduleBootReceiver : BroadcastReceiver() {
         ) {
             return
         }
+        // App.onCreate did this already, but only the broadcast permits a foreground service.
+        runCatching { TaskWatchdogRuntime.restore(context) }
+            .onFailure { OmniLog.e("WorkspaceScheduleBootReceiver", "Unable to continue interrupted tasks", it) }
         runCatching {
             WorkspaceMemoryRollupScheduler(context).ensureScheduledIfEnabled()
             WorkspaceScheduledTaskScheduler(context).rescheduleAllEnabled()

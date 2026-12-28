@@ -29,6 +29,15 @@ function sessionCatalog(config: LaunchConfig, modelId: string): LaunchConfig {
   }
 }
 
+/** A session can come from a process of another Provider. Its model is unknown here, so the launch model goes on. */
+function restoredModelId(config: LaunchConfig, stored: string | undefined): string {
+  if (!stored) return config.modelId;
+  const serves = (candidate: LaunchConfig) => candidate.provider.models?.some((model) => model.id === stored) === true;
+  if (serves(config)) return stored;
+  try { return serves(refreshedLaunchConfig(config, stored)) ? stored : config.modelId; }
+  catch { return config.modelId; }
+}
+
 // These SDK formats emit a boolean/type switch when effort and token budgets
 // are explicitly unavailable. Custom templates may still encode level values.
 const TOGGLE_THINKING_FORMATS = new Set(["deepseek", "qwen", "zai", "together", "qwen-chat-template"]);
@@ -56,7 +65,7 @@ export class PiAcpSession {
   static async create(manager: SessionManager, launchConfig: LaunchConfig, client: AgentContext, servers: McpServer[]): Promise<PiAcpSession> {
     const branch = manager.getBranch();
     const storedModel = manager.buildSessionContext().model;
-    const modelId = storedModel?.modelId || launchConfig.modelId;
+    const modelId = restoredModelId(launchConfig, storedModel?.modelId);
     const config = structuredClone(sessionCatalog(launchConfig, modelId));
     // Registries are mutable SDK state. Each ACP session keeps its own snapshot
     // so loading one conversation cannot change another conversation's next tool turn.

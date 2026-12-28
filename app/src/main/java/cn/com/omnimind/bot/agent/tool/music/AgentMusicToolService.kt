@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import android.media.AudioManager
 import android.net.Uri
@@ -102,7 +103,7 @@ class AgentMusicToolService(
             dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY)
             return linkedMapOf(
                 "success" to true,
-                "summary" to "已发送系统播放命令。",
+                "summary" to t("已发送系统播放命令。", "Sent the system play command."),
                 "backend" to AgentMusicPlaybackStateStore.BACKEND_SYSTEM_MEDIA_KEY,
                 "command" to "play"
             )
@@ -131,7 +132,7 @@ class AgentMusicToolService(
             loop = request.loop
         )
         return buildResponse(
-            summary = "正在准备播放 $title。",
+            summary = t("正在准备播放 $title。", "Preparing to play $title."),
             snapshot = snapshot
         )
     }
@@ -144,12 +145,12 @@ class AgentMusicToolService(
             )
             AgentMusicPlaybackStateStore.set(updated)
             AgentMusicPlaybackService.pause(context)
-            return buildResponse("已暂停当前音频。", snapshot = updated)
+            return buildResponse(t("已暂停当前音频。", "Paused the current audio."), snapshot = updated)
         }
         dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE)
         return linkedMapOf(
             "success" to true,
-            "summary" to "已发送系统暂停命令。",
+            "summary" to t("已发送系统暂停命令。", "Sent the system pause command."),
             "backend" to AgentMusicPlaybackStateStore.BACKEND_SYSTEM_MEDIA_KEY,
             "command" to "pause"
         )
@@ -163,12 +164,12 @@ class AgentMusicToolService(
             )
             AgentMusicPlaybackStateStore.set(updated)
             AgentMusicPlaybackService.resume(context)
-            return buildResponse("已恢复播放。", snapshot = updated)
+            return buildResponse(t("已恢复播放。", "Resumed playback."), snapshot = updated)
         }
         dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY)
         return linkedMapOf(
             "success" to true,
-            "summary" to "已发送系统继续播放命令。",
+            "summary" to t("已发送系统继续播放命令。", "Sent the system resume command."),
             "backend" to AgentMusicPlaybackStateStore.BACKEND_SYSTEM_MEDIA_KEY,
             "command" to "resume"
         )
@@ -182,27 +183,27 @@ class AgentMusicToolService(
             )
             AgentMusicPlaybackStateStore.set(updated)
             AgentMusicPlaybackService.stop(context)
-            return buildResponse("已停止当前音频。", snapshot = updated)
+            return buildResponse(t("已停止当前音频。", "Stopped the current audio."), snapshot = updated)
         }
         dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_STOP)
         return linkedMapOf(
             "success" to true,
-            "summary" to "已发送系统停止命令。",
+            "summary" to t("已发送系统停止命令。", "Sent the system stop command."),
             "backend" to AgentMusicPlaybackStateStore.BACKEND_SYSTEM_MEDIA_KEY,
             "command" to "stop"
         )
     }
 
     fun seek(positionSeconds: Int): Map<String, Any?> {
-        require(positionSeconds >= 0) { "positionSeconds 不能为负数" }
+        require(positionSeconds >= 0) { t("positionSeconds 不能为负数", "positionSeconds must not be negative") }
         val snapshot = AgentMusicPlaybackStateStore.snapshot()
-        require(canSeekLocalPlayback(snapshot)) { "当前没有可定位的 Omnibot 音频播放" }
+        require(canSeekLocalPlayback(snapshot)) { t("当前没有可定位的 Omnibot 音频播放", "There is no seekable Omnibot audio playback") }
 
         val updated = snapshot.copy(positionMs = positionSeconds * 1000L)
         AgentMusicPlaybackStateStore.set(updated)
         AgentMusicPlaybackService.seekTo(context, updated.positionMs)
         return buildResponse(
-            summary = "已跳转到 ${positionSeconds} 秒。",
+            summary = t("已跳转到 ${positionSeconds} 秒。", "Moved to ${positionSeconds} seconds."),
             snapshot = updated
         )
     }
@@ -211,7 +212,7 @@ class AgentMusicToolService(
         dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
         return linkedMapOf(
             "success" to true,
-            "summary" to "已发送系统下一首命令。",
+            "summary" to t("已发送系统下一首命令。", "Sent the system next track command."),
             "backend" to AgentMusicPlaybackStateStore.BACKEND_SYSTEM_MEDIA_KEY,
             "command" to "next"
         )
@@ -221,7 +222,7 @@ class AgentMusicToolService(
         dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
         return linkedMapOf(
             "success" to true,
-            "summary" to "已发送系统上一首命令。",
+            "summary" to t("已发送系统上一首命令。", "Sent the system previous track command."),
             "backend" to AgentMusicPlaybackStateStore.BACKEND_SYSTEM_MEDIA_KEY,
             "command" to "previous"
         )
@@ -231,31 +232,31 @@ class AgentMusicToolService(
         val snapshot = AgentMusicPlaybackStateStore.snapshot()
         val summary = when (snapshot.state) {
             AgentMusicPlaybackStateStore.STATE_PREPARING -> {
-                "正在准备播放 ${snapshot.title ?: "音频"}。"
+                t("正在准备播放 ${snapshot.title ?: "音频"}。", "Preparing to play ${snapshot.title ?: "audio"}.")
             }
 
             AgentMusicPlaybackStateStore.STATE_PLAYING -> {
-                "正在播放 ${snapshot.title ?: "音频"}。"
+                t("正在播放 ${snapshot.title ?: "音频"}。", "Playing ${snapshot.title ?: "audio"}.")
             }
 
             AgentMusicPlaybackStateStore.STATE_PAUSED -> {
-                "${snapshot.title ?: "音频"} 已暂停。"
+                t("${snapshot.title ?: "音频"} 已暂停。", "${snapshot.title ?: "Audio"} is paused.")
             }
 
             AgentMusicPlaybackStateStore.STATE_COMPLETED -> {
-                "${snapshot.title ?: "音频"} 已播放完成。"
+                t("${snapshot.title ?: "音频"} 已播放完成。", "${snapshot.title ?: "Audio"} finished playing.")
             }
 
             AgentMusicPlaybackStateStore.STATE_STOPPED -> {
-                "${snapshot.title ?: "音频"} 已停止。"
+                t("${snapshot.title ?: "音频"} 已停止。", "${snapshot.title ?: "Audio"} is stopped.")
             }
 
             AgentMusicPlaybackStateStore.STATE_ERROR -> {
                 snapshot.lastError?.takeIf { it.isNotBlank() }
-                    ?: "最近一次播放出现错误。"
+                    ?: t("最近一次播放出现错误。", "The last playback had an error.")
             }
 
-            else -> "当前没有 Omnibot 托管的音频播放。"
+            else -> t("当前没有 Omnibot 托管的音频播放。", "Omnibot is not playing any audio.")
         }
         return buildResponse(summary = summary, snapshot = snapshot)
     }
@@ -300,7 +301,7 @@ class AgentMusicToolService(
         workspace: AgentWorkspaceDescriptor
     ): ResolvedMusicSource {
         val trimmed = rawSource.trim()
-        require(trimmed.isNotEmpty()) { "source 不能为空" }
+        require(trimmed.isNotEmpty()) { t("source 不能为空", "source must not be empty") }
 
         return when {
             trimmed.startsWith("http://", ignoreCase = true) ||
@@ -338,8 +339,8 @@ class AgentMusicToolService(
 
             else -> {
                 val file = resolveLocalFile(trimmed, workspace)
-                require(file.exists()) { "音频文件不存在：$rawSource" }
-                require(!file.isDirectory) { "source 必须是音频文件而不是目录" }
+                require(file.exists()) { t("音频文件不存在：$rawSource", "The audio file does not exist: $rawSource") }
+                require(!file.isDirectory) { t("source 必须是音频文件而不是目录", "source must be an audio file, not a directory") }
                 ResolvedMusicSource(
                     playbackTarget = file.absolutePath,
                     displayTitle = file.name
@@ -388,3 +389,5 @@ class AgentMusicToolService(
         )
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

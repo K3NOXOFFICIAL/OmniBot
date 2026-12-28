@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:ui/l10n/l10n.dart';
 import 'package:ui/widgets/omni_circle_button.dart';
 import 'package:ui/widgets/omni_glass.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -269,7 +270,7 @@ class _CodexRemoteDirectoryPickerSheetState
                         : _selectCurrentDirectory,
                     icon: const Icon(LucideIcons.check, size: 18),
                     label: Text(
-                      LegacyTextLocalizer.localize('选择此目录'),
+                      LegacyTextLocalizer.localize(context.trLegacy('选择此目录')),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),

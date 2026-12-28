@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui/features/home/pages/agent/na_routine_editor.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 
 Map<String, dynamic> routine({dynamic schedule, int? interval}) => {
   'id': 'r1',
@@ -29,6 +30,12 @@ Future<Map<String, dynamic>> forbidden({
 );
 
 void main() {
+  // These tests check the Chinese text.
+  setUp(
+    () => LegacyTextLocalizer.setResolvedLocale(const Locale('zh')),
+  );
+  tearDown(LegacyTextLocalizer.clearResolvedLocale);
+
   test(
     'wording only preserves every original schedule and precise due timestamp',
     () async {

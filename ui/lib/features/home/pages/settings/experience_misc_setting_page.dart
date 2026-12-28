@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:ui/features/home/pages/settings/default_agent_dropdown.dart';
 import 'package:ui/widgets/omni_adaptive_layout.dart';
 import 'package:ui/core/router/go_router_manager.dart';
 import 'package:ui/features/home/pages/settings/busy_send_behavior_settings.dart';
@@ -28,18 +29,21 @@ class ExperienceMiscSettingPage extends ConsumerStatefulWidget {
 }
 
 class _ExperienceMiscSettingPageState
-    extends ConsumerState<ExperienceMiscSettingPage> {
+    extends ConsumerState<ExperienceMiscSettingPage>
+    with WidgetsBindingObserver {
   bool _hideFromRecentsEnabled = false;
   bool _vibrationEnabled = true;
   bool _preventScreenSleepDuringTasksEnabled = true;
   bool _taskCompletionNotificationEnabled = true;
   bool _useIndependentChatSendButton = true;
   bool _recentConversationsOnlyEnabled = false;
+  bool _isDefaultAssistant = false;
   ChatStartupBehavior _chatStartupBehavior = ChatStartupBehavior.resumeLast;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _preventScreenSleepDuringTasksEnabled =
         StorageService.getBool(
           StorageService.kPreventScreenSleepDuringTasksKey,
@@ -62,6 +66,41 @@ class _ExperienceMiscSettingPageState
     _loadHideFromRecentsState();
     _loadVibrationState();
     _loadRuntimeTaskState();
+    _loadDefaultAssistantState();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadDefaultAssistantState();
+    }
+  }
+
+  Future<void> _loadDefaultAssistantState() async {
+    final selected = await isDefaultAssistant();
+    if (!mounted) return;
+    setState(() {
+      _isDefaultAssistant = selected;
+    });
+  }
+
+  Future<void> _openAssistantSettings() async {
+    try {
+      await openAssistantSettings();
+    } catch (e) {
+      debugPrint('Error opening assistant settings: $e');
+      if (!mounted) return;
+      showToast(
+        context.l10n.settingsAssistantOpenFailed,
+        type: ToastType.error,
+      );
+    }
   }
 
   Future<void> _loadHideFromRecentsState() async {
@@ -265,6 +304,12 @@ class _ExperienceMiscSettingPageState
             trailing: _buildStartupBehaviorDropdown(_chatStartupBehavior),
           ),
           _SettingItem(
+            icon: LucideIcons.bot,
+            title: context.l10n.settingsDefaultAgentTitle,
+            subtitle: context.l10n.settingsDefaultAgentSubtitle,
+            trailing: const DefaultAgentDropdown(),
+          ),
+          _SettingItem(
             icon: LucideIcons.history,
             title: context.l10n.settingsRecentConversationsOnlyTitle,
             subtitle: context.l10n.settingsRecentConversationsOnlySubtitle,
@@ -357,6 +402,16 @@ class _ExperienceMiscSettingPageState
             ),
           ),
           _SettingItem(
+            icon: LucideIcons.mic,
+            title: context.l10n.settingsAssistantTitle,
+            subtitle: context.l10n.settingsAssistantSubtitle,
+            trailingText: _isDefaultAssistant
+                ? context.l10n.settingsAssistantSelected
+                : context.l10n.settingsAssistantNotSelected,
+            bottomNote: context.l10n.settingsAssistantNote,
+            onTap: _openAssistantSettings,
+          ),
+          _SettingItem(
             icon: LucideIcons.folderUp,
             title: context.trLegacy('使用小万打开'),
             subtitle: context.trLegacy('分别设置图片和文件的打开方式'),
@@ -424,7 +479,9 @@ class _ExperienceMiscSettingPageState
             icon: item.icon,
             title: item.title,
             subtitle: item.subtitle,
+            trailingText: item.trailingText,
             trailing: item.trailing,
+            bottomNote: item.bottomNote,
             onTap: item.onTap,
           ),
       ],
@@ -479,14 +536,18 @@ class _SettingItem {
   final IconData? icon;
   final String title;
   final String? subtitle;
+  final String? trailingText;
   final Widget? trailing;
+  final String? bottomNote;
   final VoidCallback? onTap;
 
   const _SettingItem({
     this.icon,
     required this.title,
     this.subtitle,
+    this.trailingText,
     this.trailing,
+    this.bottomNote,
     this.onTap,
   });
 }

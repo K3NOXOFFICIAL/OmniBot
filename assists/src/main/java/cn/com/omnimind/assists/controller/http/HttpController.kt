@@ -1177,17 +1177,17 @@ object HttpController {
         expectedProtocolType: String? = null,
     ): ModelProviderProfile? {
         if (explicitProviderProfileId != null) {
-            checkNotNull(explicitProfile) { "Provider 配置不存在，请重新选择" }
+            checkNotNull(explicitProfile) { t("Provider 配置不存在，请重新选择", "The provider configuration does not exist. Select it again") }
             check(if (expectedProtocolType == ProviderProtocol.GEMINI) {
                 explicitProfile.protocolType == ProviderProtocol.GEMINI && !ChatGptOAuthProvider.isOAuth(explicitProfile.sourceType)
             } else ChatGptOAuthProvider.isOAuth(explicitProfile.sourceType)) {
-                "Provider 已更改，请重新选择"
+                t("Provider 已更改，请重新选择", "The provider changed. Select it again")
             }
             return explicitProfile
         }
         // A stale binding still expresses the user's provider/account choice.
         // Using the editing provider here would silently change billing routes.
-        check(!bindingProfileMissing) { "已绑定的 Provider 不存在或配置不完整，请重新选择模型提供商" }
+        check(!bindingProfileMissing) { t("已绑定的 Provider 不存在或配置不完整，请重新选择模型提供商", "The linked provider does not exist or its configuration is incomplete. Select a model provider again") }
         return if (bindingApplied) boundProfile else defaultProfile
     }
 
@@ -2168,7 +2168,7 @@ object HttpController {
                 response: okhttp3.Response?
             ) {
                 val failure = if (requireCompleted && response?.code == 401) {
-                    IllegalStateException("ChatGPT 身份或套餐授权未被接受，请检查所选账号和授权范围。", t)
+                    IllegalStateException(t("ChatGPT 身份或套餐授权未被接受，请检查所选账号和授权范围。", "The ChatGPT identity or plan authorization was not accepted. Check the selected account and its authorization scope."), t)
                 } else t
                 outer.onFailure(eventSource, failure, response)
             }
@@ -2935,7 +2935,7 @@ object HttpController {
     }
 
     private fun buildChatGptRequest(accessToken: String, payload: KxJsonObject?): Request {
-        require(accessToken.isNotBlank()) { "ChatGPT 登录已失效，请重新登录" }
+        require(accessToken.isNotBlank()) { t("ChatGPT 登录已失效，请重新登录", "The ChatGPT sign-in has expired. Sign in again") }
         val builder = Request.Builder()
             .url("${ChatGptOAuthProvider.BASE_URL}/${if (payload == null) "models" else "responses"}")
             .header("Authorization", "Bearer $accessToken")
@@ -3921,13 +3921,13 @@ object HttpController {
     private fun sanitizeShortMessage(raw: String?, maxLen: Int = 200): String {
         val normalized = raw?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
         if (normalized.isEmpty()) {
-            return "请求失败"
+            return t("请求失败", "Request failed")
         }
         return if (normalized.length <= maxLen) normalized else "${normalized.take(maxLen)}..."
     }
 
     private fun extractAvailabilityMessage(responseBody: String?): String {
-        if (responseBody.isNullOrBlank()) return "请求失败"
+        if (responseBody.isNullOrBlank()) return t("请求失败", "Request failed")
         return try {
             val json = JSONObject(responseBody)
             val errorObj = json.optJSONObject("error")
@@ -4195,7 +4195,7 @@ object HttpController {
                 result.complete(buildFailureSceneResponse(
                     code = response?.code?.toString() ?: "500",
                     message = if (response?.code == 401) {
-                        "ChatGPT 身份或套餐授权未被接受，请检查所选账号和授权范围。 ${extractAvailabilityMessage(body)}"
+                        t("ChatGPT 身份或套餐授权未被接受，请检查所选账号和授权范围。 ${extractAvailabilityMessage(body)}", "The ChatGPT identity or plan authorization was not accepted. Check the selected account and its authorization scope. ${extractAvailabilityMessage(body)}")
                     } else if (!body.isNullOrBlank()) extractAvailabilityMessage(body)
                         else t?.message?.takeIf(String::isNotBlank) ?: "Responses request failed",
                     parser = parser,
@@ -4453,7 +4453,7 @@ object HttpController {
             return@withContext ModelAvailabilityCheckResult(
                 available = false,
                 code = null,
-                message = "模型名不能为空"
+                message = t("模型名不能为空", "The model name cannot be empty")
             )
         }
 
@@ -4461,7 +4461,7 @@ object HttpController {
             ?: return@withContext ModelAvailabilityCheckResult(
                 available = false,
                 code = null,
-                message = "URL 非法，请输入 http(s) 地址"
+                message = t("URL 非法，请输入 http(s) 地址", "Invalid URL. Enter an http(s) address")
             )
         val normalizedWireApi = OpenAiWireApi.normalize(wireApi)
         val url = buildOpenAIInferenceUrl(normalizedApiBase, normalizedWireApi)
@@ -4550,9 +4550,9 @@ object HttpController {
                     available = false,
                     code = response.code,
                     message = if (OpenAiWireApi.isResponses(normalizedWireApi)) {
-                        "响应不符合 Responses 结构（缺少 output）"
+                        t("响应不符合 Responses 结构（缺少 output）", "The response does not match the Responses format (output is missing)")
                     } else {
-                        "响应不符合 OpenAI 结构（缺少 choices）"
+                        t("响应不符合 OpenAI 结构（缺少 choices）", "The response does not match the OpenAI format (choices is missing)")
                     }
                 )
             }
@@ -4560,7 +4560,7 @@ object HttpController {
             ModelAvailabilityCheckResult(
                 available = false,
                 code = null,
-                message = sanitizeShortMessage(e.message ?: "请求异常")
+                message = sanitizeShortMessage(e.message ?: t("请求异常", "Request error"))
             )
         }
     }
@@ -4575,7 +4575,7 @@ object HttpController {
         providerProfile: ModelProviderProfile? = null,
     ): ModelAvailabilityCheckResult {
         if (ChatGptOAuthProvider.isOAuth(providerProfile?.sourceType)) {
-            if (model.isBlank()) return ModelAvailabilityCheckResult(false, null, "模型名不能为空")
+            if (model.isBlank()) return ModelAvailabilityCheckResult(false, null, t("模型名不能为空", "The model name cannot be empty"))
             val payload = buildChatGptResponsesRequestPayload(
                 completionJson.encodeToJsonElement(ChatCompletionRequest(
                     model = model.trim(),
@@ -4628,7 +4628,7 @@ object HttpController {
             return@withContext chatGptModelsClient.newCall(request).execute().use { response ->
                 val body = response.body?.string()
                 if (!response.isSuccessful) {
-                    throw IllegalStateException("获取 ChatGPT 模型列表失败 (${response.code})：${extractAvailabilityMessage(body)}")
+                    throw IllegalStateException(t("获取 ChatGPT 模型列表失败 (${response.code})：${extractAvailabilityMessage(body)}", "Failed to get the ChatGPT model list (${response.code}): ${extractAvailabilityMessage(body)}"))
                 }
                 parseChatGptModelsResponse(body)
             }
@@ -4645,7 +4645,7 @@ object HttpController {
                     .addQueryParameter("pageSize", "1000").apply { token?.let { addQueryParameter("pageToken", it) } }.build()
                 val request = buildGeminiRequest(normalizedApiBase, apiKey, customHeaders).url(url).get().build()
                 val page = providerModelsClient.newCall(request).execute().use { response ->
-                    check(response.isSuccessful) { "获取 Gemini 模型列表失败 (${response.code})" }
+                    check(response.isSuccessful) { t("获取 Gemini 模型列表失败 (${response.code})", "Failed to get the Gemini model list (${response.code})") }
                     val body = response.peekBody(8L * 1024 * 1024 + 1).string()
                     check(body.toByteArray().size <= 8 * 1024 * 1024) { "Gemini model directory exceeds size limit" }
                     GeminiModelCatalog.parse(body)
@@ -4721,7 +4721,7 @@ object HttpController {
             return@withContext ModelAvailabilityCheckResult(
                 available = false,
                 code = null,
-                message = "妯″瀷鍚嶄笉鑳戒负绌?"
+                message = t("模型名不能为空", "The model name cannot be empty")
             )
         }
 
@@ -4729,7 +4729,7 @@ object HttpController {
             ?: return@withContext ModelAvailabilityCheckResult(
                 available = false,
                 code = null,
-                message = "URL 闈炴硶锛岃杈撳叆 http(s) 鍦板潃"
+                message = t("URL 非法，请输入 http(s) 地址", "Invalid URL. Enter an http(s) address")
             )
 
         val requestJson = JSONObject().apply {
@@ -4778,13 +4778,13 @@ object HttpController {
             ModelAvailabilityCheckResult(
                 available = hasExpectedShape,
                 code = response.code,
-                message = if (hasExpectedShape) "OK" else "鍝嶅簲涓嶇鍚?Anthropic 缁撴瀯"
+                message = if (hasExpectedShape) "OK" else t("响应不符合 Anthropic 结构", "The response does not match the Anthropic format")
             )
         } catch (e: Exception) {
             ModelAvailabilityCheckResult(
                 available = false,
                 code = null,
-                message = sanitizeShortMessage(e.message ?: "璇锋眰寮傚父")
+                message = sanitizeShortMessage(e.message ?: t("请求异常", "Request error"))
             )
         }
     }
@@ -4869,7 +4869,7 @@ object HttpController {
             val choices = jsonObject.optJSONArray("choices")
                 ?: return buildFailureSceneResponse(
                     code = "500",
-                    message = "响应不符合 OpenAI 结构（缺少 choices）",
+                    message = t("响应不符合 OpenAI 结构（缺少 choices）", "The response does not match the OpenAI format (choices is missing)"),
                     parser = parser,
                     routeTag = routeTag,
                     rawResponseBody = response
@@ -4878,7 +4878,7 @@ object HttpController {
             val firstChoice = choices.optJSONObject(0)
                 ?: return buildFailureSceneResponse(
                     code = "500",
-                    message = "响应不符合 OpenAI 结构（choices[0] 无效）",
+                    message = t("响应不符合 OpenAI 结构（choices[0] 无效）", "The response does not match the OpenAI format (choices[0] is invalid)"),
                     parser = parser,
                     routeTag = routeTag,
                     rawResponseBody = response
@@ -4946,7 +4946,7 @@ object HttpController {
             if (content.isBlank() && toolCalls.isEmpty()) {
                 return buildFailureSceneResponse(
                     code = "500",
-                    message = "响应不符合 Responses 结构（缺少 output）",
+                    message = t("响应不符合 Responses 结构（缺少 output）", "The response does not match the Responses format (output is missing)"),
                     parser = parser,
                     routeTag = routeTag,
                     rawResponseBody = response

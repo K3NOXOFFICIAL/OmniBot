@@ -19,7 +19,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: fallback));
 
     expect(find.byType(OmnibotSafeErrorWidget), findsOneWidget);
-    expect(find.text('内容暂时无法显示'), findsOneWidget);
+    expect(find.text('This content cannot be displayed right now'), findsOneWidget);
   });
 
   testWidgets('safe error widget does not expose Flutter red error UI', (
@@ -27,7 +27,7 @@ void main() {
   ) async {
     await tester.pumpWidget(const MaterialApp(home: OmnibotSafeErrorWidget()));
 
-    expect(find.text('内容暂时无法显示'), findsOneWidget);
+    expect(find.text('This content cannot be displayed right now'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

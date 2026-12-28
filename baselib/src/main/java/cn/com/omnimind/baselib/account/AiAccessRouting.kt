@@ -1,5 +1,6 @@
 package cn.com.omnimind.baselib.account
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 
 interface AiAccessModeStore {
@@ -106,9 +107,9 @@ object AiRequestAccessResolver {
                 platformGatewayUrl = safeGateway,
                 unavailableReason = cloudServiceAccess.message.ifBlank {
                     if (cloudServiceAccess.policyKnown) {
-                        "请升级应用后再使用账号与官方云服务"
+                        t("请升级应用后再使用账号与官方云服务", "Upgrade the app to use your account and the official cloud service")
                     } else {
-                        "无法验证云服务最低版本，请联网检查更新"
+                        t("无法验证云服务最低版本，请联网检查更新", "Cannot verify the minimum version of the cloud service. Go online and check for updates")
                     }
                 },
             )
@@ -116,7 +117,7 @@ object AiRequestAccessResolver {
         if (gateway.isEmpty()) {
             return AiRequestAccess(
                 mode = AiAccessMode.PLATFORM,
-                unavailableReason = "平台 AI 网关尚未配置",
+                unavailableReason = t("平台 AI 网关尚未配置", "The platform AI gateway is not configured"),
             )
         }
         if (safeGateway == null) {
@@ -130,7 +131,7 @@ object AiRequestAccessResolver {
             return AiRequestAccess(
                 mode = AiAccessMode.PLATFORM,
                 platformGatewayUrl = safeGateway,
-                unavailableReason = "登录状态已失效，请重新登录",
+                unavailableReason = t("登录状态已失效，请重新登录", "Your sign-in has expired. Sign in again"),
             )
         }
         return AiRequestAccess(
@@ -140,3 +141,5 @@ object AiRequestAccessResolver {
         )
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

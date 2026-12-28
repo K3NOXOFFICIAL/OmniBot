@@ -7,6 +7,7 @@ import cn.com.omnimind.bot.agent.AgentCallback
 import cn.com.omnimind.bot.agent.AgentExecutionEnvironment
 import cn.com.omnimind.bot.agent.AgentToolExecutionHandle
 import cn.com.omnimind.bot.agent.AgentToolRegistry
+import cn.com.omnimind.bot.agent.RuntimeTunables
 import cn.com.omnimind.bot.agent.ToolExecutionResult
 import cn.com.omnimind.bot.agent.tool.AgentCapabilityModule
 import cn.com.omnimind.bot.agent.tool.AgentCapabilityToolDefinition
@@ -29,7 +30,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -41,6 +41,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -191,6 +192,7 @@ internal class XiaowanMcpCapabilityModule(
             parameters = mapToJsonObject(binding.descriptor.inputSchema),
             toolType = "mcp",
             serverName = binding.connection.serverName,
+            readOnly = binding.descriptor.readOnly,
         )
     }
 }
@@ -317,13 +319,19 @@ private class XiaowanStdioMcpConnection(
 ) : XiaowanMcpServerConnection {
     override val serverName: String = server.name
 
-    private val requestMutex = Mutex()
+    private val lifecycleMutex = Mutex()
+    private val rpc = McpStdioRpc { line ->
+        val activeWriter = writer ?: error("MCP stdio writer is closed")
+        activeWriter.write(line)
+        activeWriter.newLine()
+        activeWriter.flush()
+    }
     private var process: Process? = null
     private var reader: BufferedReader? = null
+    @Volatile
     private var writer: BufferedWriter? = null
     private var stdoutJob: Job? = null
     private var stderrJob: Job? = null
-    private var stdoutLines: Channel<String>? = null
 
     override suspend fun start() {
         if (process != null) return
@@ -348,15 +356,13 @@ private class XiaowanStdioMcpConnection(
         process = started
         reader = started.inputStream.bufferedReader(StandardCharsets.UTF_8)
         writer = started.outputStream.bufferedWriter(StandardCharsets.UTF_8)
-        val lines = Channel<String>(Channel.UNLIMITED)
-        stdoutLines = lines
         stdoutJob = scope.launch(Dispatchers.IO) {
             try {
                 reader?.useLines { output ->
-                    output.forEach { line -> lines.send(line) }
+                    output.forEach(rpc::onLine)
                 }
             } finally {
-                lines.close()
+                rpc.close("MCP stdio server exited")
             }
         }
         stderrJob = scope.launch(Dispatchers.IO) {
@@ -400,6 +406,8 @@ private class XiaowanStdioMcpConnection(
                 inputSchema = jsonObjectToMap(
                     raw["inputSchema"] as? JsonObject ?: buildJsonObject {}
                 ),
+                readOnly = ((raw["annotations"] as? JsonObject)?.get("readOnlyHint") as? JsonPrimitive)
+                    ?.booleanOrNull == true,
             )
         }
     }
@@ -419,13 +427,12 @@ private class XiaowanStdioMcpConnection(
     }
 
     override suspend fun close() {
-        requestMutex.withLock {
+        rpc.close("MCP stdio connection is closed")
+        lifecycleMutex.withLock {
             stdoutJob?.cancel()
             stdoutJob = null
             stderrJob?.cancel()
             stderrJob = null
-            stdoutLines?.close()
-            stdoutLines = null
             val active = process
             process = null
             withContext(Dispatchers.IO + NonCancellable) {
@@ -436,69 +443,13 @@ private class XiaowanStdioMcpConnection(
         }
     }
 
-    private suspend fun request(method: String, params: JsonObject): JsonElement {
-        val requestId = UUID.randomUUID().toString()
-        val payload = buildJsonObject {
-            put("jsonrpc", "2.0")
-            put("id", requestId)
-            put("method", method)
-            put("params", params)
-        }
-        return requestMutex.withLock {
-            withMcpRequestTimeout<JsonElement>(RPC_TIMEOUT_MS, method) {
-                val activeWriter = writer ?: error("MCP stdio writer is closed")
-                val activeLines = stdoutLines ?: error("MCP stdio reader is closed")
-                withContext(Dispatchers.IO) {
-                    activeWriter.write(payload.toString())
-                    activeWriter.newLine()
-                    activeWriter.flush()
-                }
-                var matchedResult: JsonElement? = null
-                while (matchedResult == null) {
-                    val line = activeLines.receiveCatching().getOrNull()
-                        ?: error("MCP stdio server exited before responding to $method")
-                    val response = runCatching {
-                        MCP_JSON.parseToJsonElement(line) as? JsonObject
-                    }.getOrNull() ?: continue
-                    val responseId = response["id"]
-                        ?.jsonPrimitive
-                        ?.contentOrNull
-                    if (responseId != requestId) continue
-                    val error = response["error"] as? JsonObject
-                    if (error != null) {
-                        val message = error["message"]
-                            ?.jsonPrimitive
-                            ?.contentOrNull
-                            ?: "Unknown MCP stdio error"
-                        throw IllegalStateException(message)
-                    }
-                    matchedResult = response["result"] ?: JsonNull
-                }
-                checkNotNull(matchedResult)
-            }
-        }
-    }
+    private suspend fun request(method: String, params: JsonObject): JsonElement =
+        rpc.request(method, params, RuntimeTunables.MCP_SESSION_TIMEOUT_S.secondsAsMillis())
 
-    private suspend fun notify(method: String, params: JsonObject) {
-        val payload = buildJsonObject {
-            put("jsonrpc", "2.0")
-            put("method", method)
-            put("params", params)
-        }
-        requestMutex.withLock {
-            withContext(Dispatchers.IO) {
-                val activeWriter = writer ?: error("MCP stdio writer is closed")
-                activeWriter.write(payload.toString())
-                activeWriter.newLine()
-                activeWriter.flush()
-            }
-        }
-    }
+    private suspend fun notify(method: String, params: JsonObject) = rpc.notify(method, params)
 
     companion object {
         private const val TAG = "XiaowanStdioMcp"
-        private const val RPC_TIMEOUT_MS = 40_000L
-        private val MCP_JSON = Json { ignoreUnknownKeys = true }
     }
 }
 

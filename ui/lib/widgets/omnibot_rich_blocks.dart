@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:ui/l10n/legacy_text_localizer.dart';
+import 'package:ui/theme/chat_look.dart';
 import 'package:ui/widgets/chat_drawer_gesture_guard.dart';
 
 /// A top-level block that renders as its own widget next to the Markdown
@@ -490,7 +491,8 @@ class OmnibotCodeBlock extends StatelessWidget {
       fontFamily: 'monospace',
       backgroundColor: Colors.transparent,
       color: color,
-      fontSize: (style.fontSize ?? 14) * 0.92,
+      fontSize:
+          (style.fontSize ?? 14) * 0.92 * ChatLookScope.of(context).codeScale,
       height: 1.45,
     );
     final block = Material(

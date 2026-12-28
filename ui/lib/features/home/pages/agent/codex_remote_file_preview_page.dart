@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:ui/l10n/l10n.dart';
 import 'package:ui/widgets/omni_circle_button.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:ui/services/agent_runtime_service.dart';
@@ -222,7 +223,7 @@ class _CodexRemoteFilePreviewPageState
         title: _isEnglish ? 'Discard changes' : '放弃修改',
         content: _isEnglish
             ? 'There are unsaved changes. Discard them?'
-            : '当前有未保存修改，确认放弃吗？',
+            : context.trLegacy('当前有未保存修改，确认放弃吗？'),
         cancelText: _isEnglish ? 'Keep editing' : '继续编辑',
         confirmText: _isEnglish ? 'Discard' : '放弃',
       );
@@ -297,7 +298,7 @@ class _CodexRemoteFilePreviewPageState
                 ? (_isEnglish ? 'Editing with unsaved changes' : '编辑中，存在未保存修改')
                 : (_isEnglish
                       ? 'Editing remote file. Save writes back to the remote workspace.'
-                      : '正在编辑远程文件，保存后会写回远程工作区。'),
+                      : context.trLegacy('正在编辑远程文件，保存后会写回远程工作区。')),
             style: TextStyle(fontSize: 12, color: palette.textSecondary),
           ),
         ),

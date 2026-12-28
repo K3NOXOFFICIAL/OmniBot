@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.tool.handlers
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.bot.agent.*
 import cn.com.omnimind.bot.agent.AgentCallback
 import cn.com.omnimind.bot.agent.AgentExecutionEnvironment
@@ -116,7 +117,7 @@ class SkillsToolHandler(
             val skillId = args["skillId"]?.jsonPrimitive?.content?.trim().orEmpty()
             require(skillId.isNotEmpty()) { "缺少 skillId" }
             val entry = skillIndexService.findInstalledSkill(skillId) ?: throw IllegalArgumentException("未找到 skill：$skillId")
-            val resolved = skillLoader.load(entry, "agent 主动读取 skill") ?: throw IllegalStateException("读取 SKILL.md 失败：${entry.shellSkillFilePath}")
+            val resolved = skillLoader.load(entry, t("agent 主动读取 skill", "The agent read the skill")) ?: throw IllegalStateException("读取 SKILL.md 失败：${entry.shellSkillFilePath}")
             val skillFile = File(entry.skillFilePath)
             val artifact = workspaceManager.buildArtifactForFile(skillFile, toolName)
             val payload = linkedMapOf<String, Any?>(
@@ -150,3 +151,5 @@ class SkillsToolHandler(
         return AgentTerminalDistributionText.resolve(text, helper.terminalDistribution)
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

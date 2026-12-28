@@ -34,6 +34,13 @@ class AgentImageAttachmentSupportTest {
         assertSame(dataUrl, prepared.runtimeAttachments.single()["dataUrl"])
     }
 
+    @Test
+    fun `a folder named like an image is not an image`() {
+        val attachment = mapOf("path" to "/workspace/folders/icons.png", "mimeType" to "inode/directory")
+        assertFalse(AgentImageAttachmentSupport.isImageAttachment(attachment))
+        assertTrue(AgentImageAttachmentSupport.isImageAttachment(attachment - "mimeType"))
+    }
+
     @After
     fun tearDown() {
         AgentImageAttachmentSupport.resetBackendForTests()

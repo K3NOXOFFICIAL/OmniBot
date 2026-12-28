@@ -4,6 +4,7 @@ import 'package:ui/features/home/pages/authorize/authorize_page_args.dart';
 import 'package:ui/features/home/pages/authorize/widgets/permission_prompt_sheet.dart';
 import 'package:ui/features/home/pages/authorize/widgets/permission_section.dart';
 import 'package:ui/services/special_permission.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 
 class ManualRecordingPermissionCheck {
   const ManualRecordingPermissionCheck({
@@ -67,7 +68,7 @@ class ManualRecordingPermissionGuard {
         name: _text(context, '无障碍权限', 'Accessibility Permission'),
         description: _text(
           context,
-          '读取页面并执行点击、滑动和输入等 GUI 操作',
+          LegacyTextLocalizer.localize('读取页面并执行点击、滑动和输入等 GUI 操作'),
           'Observe the screen and perform taps, swipes, and text input',
         ),
         onAuthorize: () =>
@@ -83,7 +84,7 @@ class ManualRecordingPermissionGuard {
         name: _text(context, '悬浮窗权限', 'Overlay Permission'),
         description: _text(
           context,
-          '在其他应用上方显示录制控制',
+          LegacyTextLocalizer.localize('在其他应用上方显示录制控制'),
           'Show recording controls over other apps',
         ),
         onAuthorize: () => _openPermission('openOverlaySettings'),

@@ -343,7 +343,7 @@ class _ChatGptAccountSectionState extends State<ChatGptAccountSection> {
         Text(
           _text(
             '已连接账号可用于小万，也可供已适配 Responses 的 Agent 复用。',
-            'Connected accounts support Xiaowan and Agents with a compatible Responses integration.',
+            'Connected accounts support Omnibot and Agents with a compatible Responses integration.',
           ),
           style: TextStyle(color: textColor),
         ),

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 
 typedef PetAtlasInspector = Future<PetAtlasInfo> Function(Uint8List bytes);
 
@@ -58,11 +59,13 @@ class PetPackageInstaller {
     required String petsRootPath,
   }) async {
     if (!await archiveFile.exists()) {
-      throw const PetPackageException('宠物压缩包不存在');
+      throw PetPackageException(LegacyTextLocalizer.localize('宠物压缩包不存在'));
     }
     final archiveLength = await archiveFile.length();
     if (archiveLength <= 0 || archiveLength > _maxArchiveBytes) {
-      throw const PetPackageException('宠物压缩包为空或超过 32 MB');
+      throw PetPackageException(
+        LegacyTextLocalizer.localize('宠物压缩包为空或超过 32 MB'),
+      );
     }
     return installArchiveBytes(
       archiveBytes: await archiveFile.readAsBytes(),
@@ -75,11 +78,13 @@ class PetPackageInstaller {
     required String petsRootPath,
   }) async {
     if (archiveBytes.isEmpty || archiveBytes.length > _maxArchiveBytes) {
-      throw const PetPackageException('宠物压缩包为空或超过 32 MB');
+      throw PetPackageException(
+        LegacyTextLocalizer.localize('宠物压缩包为空或超过 32 MB'),
+      );
     }
     final rootPath = petsRootPath.trim();
     if (rootPath.isEmpty) {
-      throw const PetPackageException('宠物目录尚未初始化');
+      throw PetPackageException(LegacyTextLocalizer.localize('宠物目录尚未初始化'));
     }
 
     final archive = _decodeArchive(archiveBytes);
@@ -88,19 +93,23 @@ class PetPackageInstaller {
         .where((entry) => _baseName(entry.key) == 'pet.json')
         .toList(growable: false);
     if (manifestEntries.length != 1) {
-      throw const PetPackageException('压缩包必须且只能包含一个 pet.json');
+      throw PetPackageException(
+        LegacyTextLocalizer.localize('压缩包必须且只能包含一个 pet.json'),
+      );
     }
 
     final manifestEntry = manifestEntries.single;
     final manifestBytes = manifestEntry.value.readBytes();
     if (manifestBytes == null || manifestBytes.isEmpty) {
-      throw const PetPackageException('pet.json 为空');
+      throw PetPackageException(LegacyTextLocalizer.localize('pet.json 为空'));
     }
     final manifest = _decodeManifest(manifestBytes);
     final petId = (manifest['id'] ?? '').toString().trim();
     if (!_petIdPattern.hasMatch(petId)) {
-      throw const PetPackageException(
-        'pet.json 的 id 必须是类似 claude-pixel 的小写短横线名称',
+      throw PetPackageException(
+        LegacyTextLocalizer.localize(
+          'pet.json 的 id 必须是类似 claude-pixel 的小写短横线名称',
+        ),
       );
     }
 
@@ -108,7 +117,9 @@ class PetPackageInstaller {
         .toString()
         .trim();
     if (displayName.isEmpty) {
-      throw const PetPackageException('pet.json 缺少 displayName');
+      throw PetPackageException(
+        LegacyTextLocalizer.localize('pet.json 缺少 displayName'),
+      );
     }
     final description = (manifest['description'] ?? '').toString().trim();
     final spritesheetPath = (manifest['spritesheetPath'] ?? '')
@@ -116,8 +127,10 @@ class PetPackageInstaller {
         .trim();
     if (!_isSafeRelativeFileName(spritesheetPath) ||
         !_isSupportedSpritesheetName(spritesheetPath)) {
-      throw const PetPackageException(
-        'pet.json 的 spritesheetPath 必须指向 WebP 或 PNG 图集',
+      throw PetPackageException(
+        LegacyTextLocalizer.localize(
+          'pet.json 的 spritesheetPath 必须指向 WebP 或 PNG 图集',
+        ),
       );
     }
 
@@ -127,11 +140,13 @@ class PetPackageInstaller {
         : '$manifestDirectory/$spritesheetPath';
     final spritesheetEntry = files[spritesheetArchivePath];
     if (spritesheetEntry == null) {
-      throw PetPackageException('压缩包缺少 $spritesheetPath');
+      throw PetPackageException(
+        LegacyTextLocalizer.localize('压缩包缺少 $spritesheetPath'),
+      );
     }
     final spritesheetBytes = spritesheetEntry.readBytes();
     if (spritesheetBytes == null || spritesheetBytes.isEmpty) {
-      throw const PetPackageException('宠物图集为空');
+      throw PetPackageException(LegacyTextLocalizer.localize('宠物图集为空'));
     }
     _validateImageHeader(spritesheetPath, spritesheetBytes);
 
@@ -188,19 +203,23 @@ class PetPackageInstaller {
     try {
       return ZipDecoder().decodeBytes(bytes, verify: true);
     } catch (_) {
-      throw const PetPackageException('无法读取宠物压缩包，请确认它是有效的 ZIP 文件');
+      throw PetPackageException(
+        LegacyTextLocalizer.localize('无法读取宠物压缩包，请确认它是有效的 ZIP 文件'),
+      );
     }
   }
 
   Map<String, ArchiveFile> _validatedFiles(Archive archive) {
     if (archive.isEmpty || archive.length > _maxEntries) {
-      throw const PetPackageException('宠物压缩包为空或文件数量过多');
+      throw PetPackageException(LegacyTextLocalizer.localize('宠物压缩包为空或文件数量过多'));
     }
     final files = <String, ArchiveFile>{};
     var extractedBytes = 0;
     for (final entry in archive) {
       if (entry.isSymbolicLink) {
-        throw const PetPackageException('宠物压缩包不能包含符号链接');
+        throw PetPackageException(
+          LegacyTextLocalizer.localize('宠物压缩包不能包含符号链接'),
+        );
       }
       final entryName = entry.isFile
           ? entry.name
@@ -211,7 +230,9 @@ class PetPackageInstaller {
       }
       extractedBytes += entry.size;
       if (extractedBytes > _maxExtractedBytes) {
-        throw const PetPackageException('宠物压缩包解压后超过 64 MB');
+        throw PetPackageException(
+          LegacyTextLocalizer.localize('宠物压缩包解压后超过 64 MB'),
+        );
       }
       files[normalizedName] = entry;
     }
@@ -224,11 +245,15 @@ class PetPackageInstaller {
         name.startsWith('/') ||
         name.contains(r'\') ||
         name.contains(':')) {
-      throw const PetPackageException('宠物压缩包包含不安全的文件路径');
+      throw PetPackageException(
+        LegacyTextLocalizer.localize('宠物压缩包包含不安全的文件路径'),
+      );
     }
     final segments = name.split('/');
     if (segments.any((segment) => segment == '..' || segment.isEmpty)) {
-      throw const PetPackageException('宠物压缩包包含不安全的文件路径');
+      throw PetPackageException(
+        LegacyTextLocalizer.localize('宠物压缩包包含不安全的文件路径'),
+      );
     }
     return segments.where((segment) => segment != '.').join('/');
   }
@@ -241,7 +266,9 @@ class PetPackageInstaller {
       }
       return decoded.map((key, value) => MapEntry(key.toString(), value));
     } catch (_) {
-      throw const PetPackageException('pet.json 不是有效的 JSON 对象');
+      throw PetPackageException(
+        LegacyTextLocalizer.localize('pet.json 不是有效的 JSON 对象'),
+      );
     }
   }
 
@@ -251,14 +278,18 @@ class PetPackageInstaller {
         ? rawValue.toInt()
         : int.tryParse(rawValue.toString().trim());
     if (parsed != 1 && parsed != 2) {
-      throw const PetPackageException('spriteVersionNumber 仅支持 1 或 2');
+      throw PetPackageException(
+        LegacyTextLocalizer.localize('spriteVersionNumber 仅支持 1 或 2'),
+      );
     }
     return parsed!;
   }
 
   int _validateAtlasContract(PetAtlasInfo info, int spriteVersionNumber) {
     if (info.width != 1536) {
-      throw const PetPackageException('宠物图集宽度必须是 1536 像素');
+      throw PetPackageException(
+        LegacyTextLocalizer.localize('宠物图集宽度必须是 1536 像素'),
+      );
     }
     if (info.height == 1872 && spriteVersionNumber == 1) {
       return 9;
@@ -267,14 +298,20 @@ class PetPackageInstaller {
       return 11;
     }
     if (info.height == 2288) {
-      throw const PetPackageException(
-        '11 行图集必须在 pet.json 中声明 spriteVersionNumber: 2',
+      throw PetPackageException(
+        LegacyTextLocalizer.localize(
+          '11 行图集必须在 pet.json 中声明 spriteVersionNumber: 2',
+        ),
       );
     }
     if (spriteVersionNumber == 2) {
-      throw const PetPackageException('v2 宠物图集尺寸必须是 1536×2288');
+      throw PetPackageException(
+        LegacyTextLocalizer.localize('v2 宠物图集尺寸必须是 1536×2288'),
+      );
     }
-    throw const PetPackageException('v1 宠物图集尺寸必须是 1536×1872');
+    throw PetPackageException(
+      LegacyTextLocalizer.localize('v1 宠物图集尺寸必须是 1536×1872'),
+    );
   }
 
   void _validateImageHeader(String name, Uint8List bytes) {
@@ -301,7 +338,9 @@ class PetPackageInstaller {
         bytes[7] == 0x0a;
     if ((lower.endsWith('.webp') && !isWebp) ||
         (lower.endsWith('.png') && !isPng)) {
-      throw const PetPackageException('宠物图集格式与文件扩展名不匹配');
+      throw PetPackageException(
+        LegacyTextLocalizer.localize('宠物图集格式与文件扩展名不匹配'),
+      );
     }
   }
 
@@ -341,6 +380,6 @@ Future<PetAtlasInfo> inspectCodexPetAtlas(Uint8List bytes) async {
     codec.dispose();
     return info;
   } catch (_) {
-    throw const PetPackageException('无法解码宠物图集');
+    throw PetPackageException(LegacyTextLocalizer.localize('无法解码宠物图集'));
   }
 }

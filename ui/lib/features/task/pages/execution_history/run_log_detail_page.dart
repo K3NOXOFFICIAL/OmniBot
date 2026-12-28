@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/widgets/common_app_bar.dart';
 import 'package:ui/widgets/omni_adaptive_layout.dart';
 import 'package:ui/utils/ui.dart';
@@ -75,7 +76,7 @@ class _RunLogDetailPageState extends State<RunLogDetailPage> {
       );
       if (!mounted) return;
       if (!registration.success) {
-        throw StateError(registration.errorMessage ?? '注册失败');
+        throw StateError(registration.errorMessage ?? LegacyTextLocalizer.localize('注册失败'));
       }
       final function = registration.function!;
       final functionId = registration.functionId;

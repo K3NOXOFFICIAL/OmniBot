@@ -50,8 +50,7 @@ Future<ui.Image> _decodedTile(
     matching: find.byType(Image),
   );
   await tester.runAsync(
-    () =>
-        precacheImage(tester.widget<Image>(tile).image, tester.element(tile)),
+    () => precacheImage(tester.widget<Image>(tile).image, tester.element(tile)),
   );
   await tester.pump();
   return tester

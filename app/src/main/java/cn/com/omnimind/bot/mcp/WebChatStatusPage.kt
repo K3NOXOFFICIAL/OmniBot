@@ -1,14 +1,15 @@
 package cn.com.omnimind.bot.mcp
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import java.util.Locale
 
 private val WebChatPhase.heading: String
     get() = when (this) {
-        WebChatPhase.IDLE, WebChatPhase.PREPARING -> "正在准备 WebUI"
-        WebChatPhase.DOWNLOADING -> "正在下载 WebUI"
-        WebChatPhase.VERIFYING -> "正在校验 WebUI"
-        WebChatPhase.READY -> "正在打开小万"
-        WebChatPhase.FAILED -> "WebUI 下载或校验失败"
+        WebChatPhase.IDLE, WebChatPhase.PREPARING -> t("正在准备 WebUI", "Preparing WebUI")
+        WebChatPhase.DOWNLOADING -> t("正在下载 WebUI", "Downloading WebUI")
+        WebChatPhase.VERIFYING -> t("正在校验 WebUI", "Verifying WebUI")
+        WebChatPhase.READY -> t("正在打开小万", "Opening Omnibot")
+        WebChatPhase.FAILED -> t("WebUI 下载或校验失败", "WebUI download or verification failed")
     }
 
 internal fun webChatStatusPage(progress: WebChatProgress): String {
@@ -21,12 +22,12 @@ internal fun webChatStatusPage(progress: WebChatProgress): String {
 
     return """
         <!doctype html>
-        <html lang="zh-CN">
+        ${t("<html lang=\"zh-CN\">", "<html lang=\"en\">")}
         <head>
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
           <meta name="referrer" content="no-referrer">
-          <title>小万 · WebUI</title>
+          <title>${t("小万 · WebUI", "Omnibot · WebUI")}</title>
           <style>
             :root {
               color-scheme:light dark;
@@ -90,8 +91,8 @@ internal fun webChatStatusPage(progress: WebChatProgress): String {
             <div class="mark" aria-hidden="true"></div>
             <h1 id="heading" role="status">${phase.heading}</h1>
             <section class="normal">
-              <p>下载完成后自动打开。之后可在局域网内离线使用。</p>
-              <div id="meter" role="progressbar" aria-label="WebUI 下载进度"
+              <p>${t("下载完成后自动打开。之后可在局域网内离线使用。", "Opens automatically after the download. You can then use it offline on the local network.")}</p>
+              <div id="meter" role="progressbar" aria-label="${t("WebUI 下载进度", "WebUI download progress")}"
                    ${if (total > 0) """aria-valuenow="$percent"""" else ""}>
                 <div id="fill" ${if (total > 0) """style="width:$percent%"""" else ""}></div>
               </div>
@@ -101,16 +102,16 @@ internal fun webChatStatusPage(progress: WebChatProgress): String {
               </div>
             </section>
             <section id="help">
-              <p>检查手机网络和存储空间后，可在手机上重试。也可以在「设置 → 关于小万 → 安装包下载源」切换来源后<a href="">刷新此页</a>。</p>
+              <p>${t("检查手机网络和存储空间后，可在手机上重试。也可以在「设置 → 关于小万 → 安装包下载源」切换来源后<a href=\"\">刷新此页</a>。", "Check the network and storage space of the phone, then try again on the phone. You can also change the source in Settings → About Omnibot → Package download source, then <a href=\"\">refresh this page</a>.")}</p>
               <form id="retry" method="post">
-                <input id="token" type="password" autocomplete="off" placeholder="本机服务 Token"
-                       aria-label="本机服务 Token" aria-describedby="error" required>
-                <button>重试下载</button>
+                <input id="token" type="password" autocomplete="off" placeholder="${t("本机服务 Token", "Local service token")}"
+                       aria-label="${t("本机服务 Token", "Local service token")}" aria-describedby="error" required>
+                <button>${t("重试下载", "Retry download")}</button>
               </form>
               <p id="error" role="alert"></p>
             </section>
             <p id="connection" role="status"></p>
-            <noscript>请启用 JavaScript 后刷新页面。</noscript>
+            <noscript>${t("请启用 JavaScript 后刷新页面。", "Enable JavaScript, then refresh the page.")}</noscript>
           </main>
           <script>
             const main = document.querySelector('main');
@@ -172,7 +173,7 @@ internal fun webChatStatusPage(progress: WebChatProgress): String {
                 byId('connection').textContent = '';
                 if (!retrying) render(state);
               } catch {
-                byId('connection').textContent = '正在重新连接手机，请保持本机服务开启。';
+                byId('connection').textContent = '${t("正在重新连接手机，请保持本机服务开启。", "Reconnecting to the phone. Keep the local service on.")}';
               } finally {
                 polling = false;
                 const slow = document.hidden || main.dataset.phase === 'failed' || byId('connection').textContent;
@@ -185,7 +186,7 @@ internal fun webChatStatusPage(progress: WebChatProgress): String {
               if (retrying || opening) return;
               const token = byId('token').value.trim();
               if (!token) {
-                byId('error').textContent = '请输入本机服务 Token。';
+                byId('error').textContent = '${t("请输入本机服务 Token。", "Enter the local service token.")}';
                 return;
               }
               retrying = true;
@@ -200,10 +201,10 @@ internal fun webChatStatusPage(progress: WebChatProgress): String {
                   render({phase:'preparing', totalBytes:0});
                 } else {
                   byId('error').textContent = result.status === 401 || result.status === 403
-                    ? '请检查本机服务 Token。' : '重试失败，请稍后再试。';
+                    ? '${t("请检查本机服务 Token。", "Check the local service token.")}' : '${t("重试失败，请稍后再试。", "The retry failed. Try again later.")}';
                 }
               } catch {
-                byId('error').textContent = '连接失败，请确认本机服务正在运行。';
+                byId('error').textContent = '${t("连接失败，请确认本机服务正在运行。", "Connection failed. Make sure that the local service is running.")}';
               } finally {
                 retrying = false;
                 button.disabled = false;
@@ -220,3 +221,5 @@ internal fun webChatStatusPage(progress: WebChatProgress): String {
         </html>
     """.trimIndent()
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

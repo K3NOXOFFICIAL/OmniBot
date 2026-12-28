@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.database.AgentConversationEntry
 import cn.com.omnimind.baselib.llm.AssistantToolCall
 import cn.com.omnimind.baselib.llm.AssistantToolCallFunction
@@ -575,15 +576,15 @@ internal object AgentConversationHistorySupport {
                     existing = readMap(entry.payloadJson),
                     incoming = mapOf(
                         "status" to AgentConversationHistoryRepository.STATUS_INTERRUPTED,
-                        "summary" to entry.summary.ifBlank { "工具调用已中断" }
+                        "summary" to entry.summary.ifBlank { t("工具调用已中断", "The tool call was interrupted") }
                     ),
                     fallbackStatus = AgentConversationHistoryRepository.STATUS_INTERRUPTED,
-                    fallbackSummary = entry.summary.ifBlank { "工具调用已中断" }
+                    fallbackSummary = entry.summary.ifBlank { t("工具调用已中断", "The tool call was interrupted") }
                 )
                 entry.copy(
                     status = AgentConversationHistoryRepository.STATUS_INTERRUPTED,
                     summary = mergedPayload["summary"]?.toString().orEmpty().ifBlank {
-                        "工具调用已中断"
+                        t("工具调用已中断", "The tool call was interrupted")
                     },
                     payloadJson = gson.toJson(mergedPayload),
                     updatedAt = entry.updatedAt
@@ -924,7 +925,7 @@ internal object AgentConversationHistorySupport {
             "toolType" to toolType,
             "serverName" to payload["serverName"],
             "status" to status,
-            "summary" to payload["summary"]?.toString().orEmpty().ifEmpty { entry.summary },
+            "summary" to localizeStoredSummary(payload["summary"]?.toString().orEmpty().ifEmpty { entry.summary }),
             "question" to clarificationQuestion.takeIf { it.isNotBlank() },
             "missingFields" to (
                 payload["missingFields"] ?:
@@ -1200,6 +1201,7 @@ internal object AgentConversationHistorySupport {
             putAll(cardData)
             put("type", type)
             put("isLoading", false)
+            (cardData["summary"] as? String)?.let { put("summary", localizeStoredSummary(it)) }
             if (type == "deep_thinking") {
                 if (parseInt(cardData["stage"]) != 5) {
                     put("stage", 4)
@@ -1234,7 +1236,7 @@ internal object AgentConversationHistorySupport {
             "type" to "history_omitted_card",
             "originalType" to originalType.takeIf { it.isNotEmpty() },
             "summary" to trimText(
-                summary.ifBlank { "历史过程卡片已折叠，核心对话内容仍然保留。" },
+                summary.ifBlank { t("历史过程卡片已折叠，核心对话内容仍然保留。", "The history process card is collapsed. The main conversation is kept.") },
                 MAX_TOOL_SUMMARY_CHARS
             ),
             "originalPayloadLength" to originalPayloadLength.takeIf { it > 0 },
@@ -1277,7 +1279,7 @@ internal object AgentConversationHistorySupport {
                 MAX_DISPLAY_INLINE_CHARS
             ),
             "displayName" to trimText(
-                payload["displayName"]?.toString().orEmpty().ifBlank { "工具调用" },
+                payload["displayName"]?.toString().orEmpty().ifBlank { t("工具调用", "Tool call") },
                 MAX_DISPLAY_INLINE_CHARS
             ),
             "toolTitle" to trimText(
@@ -1288,7 +1290,7 @@ internal object AgentConversationHistorySupport {
             "serverName" to compactDisplayScalar(payload["serverName"]),
             "status" to normalizedStatus,
             "reasoning_content" to safeReasoningContent,
-            "summary" to normalizedSummary.ifBlank { "工具调用结果已压缩保存" },
+            "summary" to normalizedSummary.ifBlank { t("工具调用结果已压缩保存", "The tool call result was saved in compact form") },
             "progress" to trimText(
                 payload["progress"]?.toString().orEmpty(),
                 MAX_TOOL_SUMMARY_CHARS
@@ -1412,7 +1414,7 @@ internal object AgentConversationHistorySupport {
         val normalizedStatus = entry.status.trim()
             .ifEmpty { AgentConversationHistoryRepository.STATUS_SUCCESS }
         val normalizedSummary = normalizeStoredSummary(
-            entry.summary.ifBlank { "工具调用历史已折叠" },
+            entry.summary.ifBlank { t("工具调用历史已折叠", "Tool call history collapsed") },
             entry.entryType
         )
         val fallbackPayload = linkedMapOf<String, Any?>(
@@ -1424,7 +1426,7 @@ internal object AgentConversationHistorySupport {
             "toolName" to canonicalAgentToolName(
                 originalPayload["toolName"]?.toString().orEmpty()
             ).ifEmpty { "agent.tool" },
-            "displayName" to "工具调用历史",
+            "displayName" to t("工具调用历史", "Tool call history"),
             "toolType" to "builtin",
             "status" to normalizedStatus,
             "summary" to normalizedSummary,
@@ -1473,7 +1475,7 @@ internal object AgentConversationHistorySupport {
         originalPayloadLength: Int
     ): AgentConversationEntry {
         val summary = normalizeStoredSummary(
-            entry.summary.ifBlank { "历史过程卡片已折叠" },
+            entry.summary.ifBlank { t("历史过程卡片已折叠", "History process card collapsed") },
             entry.entryType
         )
         val payload = buildCardMessagePayload(
@@ -1540,7 +1542,7 @@ internal object AgentConversationHistorySupport {
             return buildHistoryOmittedCardData(
                 originalType = "",
                 originalPayloadLength = originalPayloadLength,
-                summary = entry.summary.ifBlank { "历史过程卡片已折叠" }
+                summary = entry.summary.ifBlank { t("历史过程卡片已折叠", "History process card collapsed") }
             )
         }
         if (type == "deep_thinking") {
@@ -1564,7 +1566,7 @@ internal object AgentConversationHistorySupport {
             originalType = type,
             originalPayloadLength = originalPayloadLength,
             summary = cardData["summary"]?.toString()?.trim().orEmpty()
-                .ifEmpty { entry.summary.ifBlank { "历史过程卡片已折叠" } }
+                .ifEmpty { entry.summary.ifBlank { t("历史过程卡片已折叠", "History process card collapsed") } }
         )
     }
 
@@ -1729,12 +1731,12 @@ internal object AgentConversationHistorySupport {
         reasoningContent: String? = null
     ): AgentConversationEntry {
         val summary = normalizeStoredSummary(
-            entry.summary.ifBlank { "历史消息内容过大，已压缩保存。" },
+            entry.summary.ifBlank { t("历史消息内容过大，已压缩保存。", "This history message is too large and was saved in compact form.") },
             entry.entryType
         )
         val safeText = trimText(
             if (summary.isBlank()) {
-                "历史消息内容过大，已压缩保存。"
+                t("历史消息内容过大，已压缩保存。", "This history message is too large and was saved in compact form.")
             } else {
                 summary
             },
@@ -1826,11 +1828,31 @@ internal object AgentConversationHistorySupport {
         return best
     }
 
+    // Fallback summaries are stored in the language active when the row was written.
+    private val storedFallbackSummaries = listOf(
+        "工具调用历史" to "Tool call history",
+        "过程卡片" to "Process card",
+        "助手消息" to "Assistant message",
+        "工具调用已中断" to "The tool call was interrupted",
+        "工具调用历史已折叠" to "Tool call history collapsed",
+        "历史过程卡片已折叠" to "History process card collapsed",
+        "历史过程卡片已折叠，核心对话内容仍然保留。" to
+            "The history process card is collapsed. The main conversation is kept."
+    )
+
+    /** Shows a stored fallback summary of either language in the current language. */
+    private fun localizeStoredSummary(summary: String): String {
+        val trimmed = summary.trim()
+        return storedFallbackSummaries.firstOrNull { (zh, en) -> trimmed == zh || trimmed == en }
+            ?.let { (zh, en) -> t(zh, en) }
+            ?: summary
+    }
+
     private fun normalizeStoredSummary(summary: String, entryType: String): String {
         val fallback = when (entryType) {
-            AgentConversationHistoryRepository.ENTRY_TYPE_TOOL_EVENT -> "工具调用历史"
-            AgentConversationHistoryRepository.ENTRY_TYPE_UI_CARD -> "过程卡片"
-            AgentConversationHistoryRepository.ENTRY_TYPE_ASSISTANT_MESSAGE -> "助手消息"
+            AgentConversationHistoryRepository.ENTRY_TYPE_TOOL_EVENT -> t("工具调用历史", "Tool call history")
+            AgentConversationHistoryRepository.ENTRY_TYPE_UI_CARD -> t("过程卡片", "Process card")
+            AgentConversationHistoryRepository.ENTRY_TYPE_ASSISTANT_MESSAGE -> t("助手消息", "Assistant message")
             else -> ""
         }
         return trimText(summary.trim().ifEmpty { fallback }, MAX_STORAGE_SUMMARY_CHARS)
@@ -2176,3 +2198,5 @@ internal object AgentConversationHistorySupport {
         return this is JsonPrimitive && this.isString && this.content.isBlank()
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

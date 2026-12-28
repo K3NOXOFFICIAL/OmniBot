@@ -23,7 +23,7 @@ internal class SpeechInputController(
     private var recording: Recording? = null
 
     fun start(id: String): Deferred<String> {
-        if (recording != null) throw SpeechProviderException("busy", "已有录音正在处理")
+        if (recording != null) throw SpeechProviderException("busy", localizedSpeechMessage("已有录音正在处理", "A recording is already being processed"))
         val session = Recording(id)
         recording = session
         session.transcript = scope.async(start = CoroutineStart.UNDISPATCHED) {

@@ -1,3 +1,4 @@
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/widgets/navigation/page_route.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -125,11 +126,11 @@ class MyPageState extends State<MyPage> {
                         SettingSection(
                           children: [
                             SettingTile(
-                              title: '账号与 AI 服务',
+                              title: LegacyTextLocalizer.localize('账号与 AI 服务'),
                               onTap: () => GoRouterManager.push('/my/account'),
                             ),
                             SettingTile(
-                              title: '震动反馈',
+                              title: LegacyTextLocalizer.localize('震动反馈'),
                               trailing: OmniSettingsSwitch(
                                 value: vibrationEnabled,
                                 onToggle: (val) async {
@@ -143,7 +144,7 @@ class MyPageState extends State<MyPage> {
                               onTap: () {},
                             ),
                             SettingTile(
-                              title: 'MCP 工具',
+                              title: LegacyTextLocalizer.localize('MCP 工具'),
                               onTap: () =>
                                   GoRouterManager.push('/home/mcp_tools'),
                             ),
@@ -155,11 +156,11 @@ class MyPageState extends State<MyPage> {
                         SettingSection(
                           children: [
                             SettingTile(
-                              title: '意见反馈',
+                              title: LegacyTextLocalizer.localize('意见反馈'),
                               onTap: () => GoRouterManager.push('/my/feedback'),
                             ),
                             SettingTile(
-                              title: '关于小万',
+                              title: LegacyTextLocalizer.localize('关于小万'),
                               onTap: () {
                                 GoRouterManager.push('/my/about');
                               },
@@ -180,7 +181,7 @@ class MyPageState extends State<MyPage> {
               right: 0,
               child: Center(
                 child: ProfileSection(
-                  username: displayName.isEmpty ? '用户名' : displayName,
+                  username: displayName.isEmpty ? LegacyTextLocalizer.localize('用户名') : displayName,
                   avatarUrl: presetAvatars[avatarIndex],
                   onTap: () {
                     Navigator.push(

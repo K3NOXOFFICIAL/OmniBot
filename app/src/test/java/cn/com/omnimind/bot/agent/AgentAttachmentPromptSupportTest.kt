@@ -1,9 +1,20 @@
 package cn.com.omnimind.bot.agent
 
+import java.util.Locale
+import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AgentAttachmentPromptSupportTest {
+    private val originalLocale = Locale.getDefault()
+
+    @Before
+    fun useChinese() = Locale.setDefault(Locale.SIMPLIFIED_CHINESE)
+
+    @After
+    fun restoreLocale() = Locale.setDefault(originalLocale)
+
     @Test
     fun `buildUserMessageText includes workspace path for image attachments`() {
         val text = AgentAttachmentPromptSupport.buildUserMessageText(

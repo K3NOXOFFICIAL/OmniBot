@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -26,7 +27,7 @@ class AgentAlarmRingingService : Service() {
         private const val ACTION_START_RINGING =
             "cn.com.omnimind.bot.agent.ACTION_START_RINGING"
         private const val CHANNEL_ID = "agent_alarm_ringing_channel"
-        private const val CHANNEL_NAME = "闹钟响铃"
+        internal val CHANNEL_NAME: String get() = t("闹钟响铃", "Alarm ringing")
 
         private const val EXTRA_ALARM_ID = "extra_alarm_id"
         private const val EXTRA_ALARM_TITLE = "extra_alarm_title"
@@ -73,8 +74,8 @@ class AgentAlarmRingingService : Service() {
             return START_NOT_STICKY
         }
 
-        val title = intent.getStringExtra(EXTRA_ALARM_TITLE).orEmpty().ifBlank { "提醒" }
-        val message = intent.getStringExtra(EXTRA_ALARM_MESSAGE).orEmpty().ifBlank { "闹钟响了" }
+        val title = AgentAlarmReceiver.displayTitle(intent.getStringExtra(EXTRA_ALARM_TITLE))
+        val message = intent.getStringExtra(EXTRA_ALARM_MESSAGE).orEmpty().ifBlank { t("闹钟响了", "Alarm ringing") }
 
         ensureChannel()
         startForeground(
@@ -128,14 +129,14 @@ class AgentAlarmRingingService : Service() {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(message)
-            .setSubText("闹钟响铃中")
+            .setSubText(t("闹钟响铃中", "Alarm is ringing"))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(openAppPendingIntent)
-            .addAction(0, "关闭", closePendingIntent)
-            .addAction(0, "5分钟后再提醒", snoozePendingIntent)
+            .addAction(0, AgentAlarmReceiver.CLOSE_ACTION_TITLE, closePendingIntent)
+            .addAction(0, t("5分钟后再提醒", "Remind me in 5 minutes"), snoozePendingIntent)
             .build()
     }
 
@@ -147,7 +148,7 @@ class AgentAlarmRingingService : Service() {
             CHANNEL_NAME,
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "闹钟响铃与快捷操作"
+            description = t("闹钟响铃与快捷操作", "Alarm ringing and quick actions")
             enableVibration(false)
             setSound(null, null)
         }
@@ -269,3 +270,5 @@ class AgentAlarmRingingService : Service() {
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

@@ -373,7 +373,7 @@ String _planEntryText(Map<String, dynamic> entry, int index) {
   final text = (entry['content'] ?? entry['title'] ?? entry['text'] ?? '')
       .toString()
       .trim();
-  return text.isEmpty ? '任务 ${index + 1}' : text;
+  return text.isEmpty ? LegacyTextLocalizer.localize('任务 ${index + 1}') : text;
 }
 
 IconData _planEntryIcon(Object? rawStatus) {

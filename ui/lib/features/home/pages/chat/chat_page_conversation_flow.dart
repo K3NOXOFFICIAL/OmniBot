@@ -20,6 +20,7 @@ Future<String?> _prepareAcpSessionForTurn({
   String? effort,
   String? collaborationMode,
   String? conversationMode,
+  _ChatModelOverrideSelection? selection,
 }) async {
   bool ownsTurn() =>
       isTargetCurrent() &&
@@ -29,6 +30,17 @@ Future<String?> _prepareAcpSessionForTurn({
         mode: mode,
       );
   if (!ownsTurn()) return null;
+
+  if (selection != null) {
+    await ConversationModelOverrideService.pinIfMissing(
+      ConversationModelOverride(
+        conversationId: conversationId,
+        providerProfileId: selection.providerProfileId,
+        modelId: selection.modelId,
+      ),
+    );
+    if (!ownsTurn()) return null;
+  }
 
   final hadExistingSession = existingSessionId?.trim().isNotEmpty == true;
   String? preparedSessionId;
@@ -466,44 +478,153 @@ mixin _ChatPageConversationFlowMixin on _ChatPageStateBase {
     try {
       final files = await FilePicker.pickFiles(type: type);
       if (files.isEmpty || !mounted) return;
-      var rejectedNaAttachment = false;
-      setState(() {
-        for (final file in files) {
-          final metadata = pickedAttachmentMetadata(file);
-          if (metadata == null) continue;
-          if (_activeConversationMode == ChatPageMode.agent &&
-              _activeAcpAgentId == 'na-cloud' &&
-              (metadata.size ?? 0) > 10 * 1024 * 1024) {
-            rejectedNaAttachment = true;
-            continue;
-          }
-          final path = metadata.path;
-          final exists = _pendingAttachments.any((item) => item.path == path);
-          if (exists) continue;
-          final displayName = (file.name.trim().isNotEmpty)
-              ? file.name.trim()
-              : _fileNameFromPath(path);
-          final extension = (file.extension ?? '').toLowerCase();
-          final mimeType = _mimeTypeFromExtension(path, extension: extension);
-          final isImage = _isImageFilePath(path, mimeType: mimeType);
-          _pendingAttachments.add(
-            ChatInputAttachment(
-              id: '${path}_${DateTime.now().microsecondsSinceEpoch}',
-              name: displayName,
-              path: path,
+      final picked = <_PickedFile>[
+        for (final file in files)
+          if (pickedAttachmentMetadata(file) case final metadata?)
+            (
+              name: file.name.trim(),
+              path: metadata.path,
               size: metadata.size,
-              mimeType: mimeType,
-              isImage: isImage,
+              mimeType: null,
             ),
-          );
+      ];
+      _addPickedFiles(await _importCloudFiles(picked));
+    } catch (e) {
+      _showAttachmentError(e);
+    }
+  }
+
+  /// Cloud apps download a file when it is opened. Do that now, with progress.
+  Future<List<_PickedFile>> _importCloudFiles(List<_PickedFile> picked) async {
+    final cloud = [
+      for (final file in picked)
+        if (AttachmentSources.needsImport(file.path))
+          (uri: file.path, name: file.name),
+    ];
+    if (cloud.isEmpty) return picked;
+    final copies = await runWithAttachmentCopyDialog(
+      context,
+      () => AttachmentSources.importFiles(cloud),
+    );
+    final byUri = {for (final copy in copies) copy['uri']: copy};
+    return [
+      for (final file in picked)
+        if (byUri[file.path] case final copy?)
+          (
+            name: file.name,
+            path: copy['path'] as String,
+            size: copy['size'] as int?,
+            mimeType: copy['mimeType'] as String?,
+          )
+        else
+          file,
+    ];
+  }
+
+  void _addPickedFiles(List<_PickedFile> files) {
+    if (!mounted) return;
+    var rejectedNaAttachment = false;
+    setState(() {
+      for (final file in files) {
+        if (_activeConversationMode == ChatPageMode.agent &&
+            _activeAcpAgentId == 'na-cloud' &&
+            (file.size ?? 0) > 10 * 1024 * 1024) {
+          rejectedNaAttachment = true;
+          continue;
         }
+        final path = file.path;
+        if (_pendingAttachments.any((item) => item.path == path)) continue;
+        final name = file.name.isNotEmpty ? file.name : _fileNameFromPath(path);
+        final mimeType =
+            _mimeTypeFromExtension(
+              path,
+              extension: name.contains('.')
+                  ? name.split('.').last.toLowerCase()
+                  : '',
+            ) ??
+            file.mimeType;
+        _pendingAttachments.add(
+          ChatInputAttachment(
+            id: '${path}_${DateTime.now().microsecondsSinceEpoch}',
+            name: name,
+            path: path,
+            size: file.size,
+            mimeType: mimeType,
+            isImage: _isImageFilePath(path, mimeType: mimeType),
+          ),
+        );
+      }
+    });
+    if (rejectedNaAttachment) {
+      _showSnackBar('Na 附件单个不能超过 10 MiB，请重新选择。');
+    }
+  }
+
+  @override
+  Future<void> _takePhoto() => _attachPhoto(AttachmentSources.takePhoto);
+
+  @override
+  Future<void> _recoverPhoto() => _attachPhoto(AttachmentSources.recoverPhoto);
+
+  Future<void> _attachPhoto(Future<XFile?> Function() source) async {
+    try {
+      final photo = await source();
+      if (photo == null) return;
+      _addPickedFiles([
+        (
+          name: photo.name,
+          path: photo.path,
+          size: await photo.length(),
+          mimeType: photo.mimeType ?? 'image/jpeg',
+        ),
+      ]);
+    } catch (e) {
+      _showAttachmentError(e);
+    }
+  }
+
+  @override
+  Future<void> _pickFolder() async {
+    try {
+      final folder = await runWithAttachmentCopyDialog(
+        context,
+        AttachmentSources.pickFolder,
+      );
+      if (folder == null || !mounted) return;
+      final path = folder['path'] as String;
+      setState(() {
+        _pendingAttachments.add(
+          ChatInputAttachment(
+            id: path,
+            name: folder['name'] as String,
+            path: path,
+            promptPath: folder['promptPath'] as String,
+            size: folder['size'] as int,
+            mimeType: 'inode/directory',
+            sendToModel: false,
+            fileCount: folder['fileCount'] as int,
+            files: List<String>.from(folder['files'] as List),
+          ),
+        );
       });
-      if (rejectedNaAttachment) {
-        _showSnackBar('Na 附件单个不能超过 10 MiB，请重新选择。');
+      final skipped = folder['skipped'] as int;
+      if (skipped > 0) {
+        _showSnackBar(
+          context.l10n.chatFolderSkipped(skipped),
+          duration: const Duration(seconds: 4),
+        );
       }
     } catch (e) {
-      _showSnackBar('添加附件失败：$e');
+      _showAttachmentError(e);
     }
+  }
+
+  void _showAttachmentError(Object error) {
+    if (!mounted) return;
+    debugPrint('Attachment failed: $error');
+    final message = attachmentSourceError(context.l10n, error);
+    if (message == null) return;
+    _showSnackBar(message, duration: const Duration(seconds: 4));
   }
 
   @override
@@ -572,14 +693,17 @@ mixin _ChatPageConversationFlowMixin on _ChatPageStateBase {
   }
 
   @override
-  void _showSnackBar(String message) {
+  void _showSnackBar(
+    String message, {
+    Duration duration = const Duration(milliseconds: 1200),
+  }) {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger?.hideCurrentSnackBar();
     messenger?.showSnackBar(
       SnackBar(
-        content: Text(message),
-        duration: const Duration(milliseconds: 1200),
+        content: Text(LegacyTextLocalizer.localize(message)),
+        duration: duration,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -812,11 +936,11 @@ mixin _ChatPageConversationFlowMixin on _ChatPageStateBase {
         final succeeded = result['success'] == true;
         final text = succeeded
             ? hasOmniFlowRegisteredFunction(result)
-                  ? '手动录制完成，复用指令已保存'
-                  : '手动录制完成，RunLog 已保存；复用指令生成失败'
+                  ? LegacyTextLocalizer.localize('手动录制完成，复用指令已保存')
+                  : LegacyTextLocalizer.localize('手动录制完成，RunLog 已保存；复用指令生成失败')
             : ((result['error_message'] ?? '').toString().trim().isEmpty
-                  ? '手动录制失败'
-                  : '手动录制失败：${result['error_message']}');
+                  ? LegacyTextLocalizer.localize('手动录制失败')
+                  : LegacyTextLocalizer.localize('手动录制失败：${result['error_message']}'));
         final card = buildManualRecordingResultCard(
           messageId: messageId,
           result: result,
@@ -900,6 +1024,15 @@ mixin _ChatPageConversationFlowMixin on _ChatPageStateBase {
       return;
     }
 
+    if (!_canAttachFolder &&
+        attachments.any((item) => item['fileCount'] != null)) {
+      _showSnackBar(
+        context.l10n.chatFolderLocalOnly,
+        duration: const Duration(seconds: 4),
+      );
+      return;
+    }
+
     if (runSlashCommand) {
       final handledSlash = await _tryHandleSlashCommand(
         messageText,
@@ -915,6 +1048,14 @@ mixin _ChatPageConversationFlowMixin on _ChatPageStateBase {
     }
     if (!await _ensureNormalChatModelConfigurationForSend()) return;
     if (!isCurrent()) return;
+    final runtime = _activeRuntime;
+    final pendingConfig = runtime == null
+        ? null
+        : _runtimeCoordinator.settleSessionConfig(runtime);
+    if (pendingConfig != null) {
+      await pendingConfig;
+      if (!isCurrent()) return;
+    }
     if (_isAiResponding) return queueBehindActiveTurn();
 
     _inputFocusNode.unfocus();
@@ -1021,7 +1162,7 @@ mixin _ChatPageConversationFlowMixin on _ChatPageStateBase {
     if (!handled &&
         mounted &&
         _currentDispatchTurnId == messageIds.aiMessageId) {
-      handleAgentError('统一 Agent 启动失败，请检查模型提供商与场景模型配置。');
+      handleAgentError(LegacyTextLocalizer.localize('统一 Agent 启动失败，请检查模型提供商与场景模型配置。'));
     }
   }
 
@@ -1888,3 +2029,5 @@ mixin _ChatPageConversationFlowMixin on _ChatPageStateBase {
     }
   }
 }
+
+typedef _PickedFile = ({String name, String path, int? size, String? mimeType});

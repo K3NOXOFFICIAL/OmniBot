@@ -1,5 +1,6 @@
 package cn.com.omnimind.baselib.llm
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.baselib.llm.chatgpt.ChatGptOAuthManager
 import cn.com.omnimind.baselib.util.ContentEndpointSecurity
@@ -295,6 +296,7 @@ object ModelProviderConfigStore {
                             wireApi = normalizeWireApi(profile.wireApi),
                             revision = (previousProfiles[normalizedId]
                                 ?.let { it.revision - it.credentialRevision } ?: 0L) + 1L,
+                            requestOptions = profile.requestOptions.validated(),
                         )
                     )
                 }
@@ -950,11 +952,11 @@ object ModelProviderConfigStore {
             ).copy(
                 ready = ready,
                 statusText = when {
-                    account["secureStorageAvailable"] == false -> "ChatGPT 安全凭据存储不可用"
+                    account["secureStorageAvailable"] == false -> t("ChatGPT 安全凭据存储不可用", "The secure ChatGPT credential storage is unavailable")
                     ready -> account["email"] as? String
-                    account["needsReauth"] == true -> "请重新登录 ChatGPT"
-                    account["connected"] == true -> "请授权使用 ChatGPT 套餐"
-                    else -> "请使用 ChatGPT 登录"
+                    account["needsReauth"] == true -> t("请重新登录 ChatGPT", "Sign in to ChatGPT again")
+                    account["connected"] == true -> t("请授权使用 ChatGPT 套餐", "Authorize the use of your ChatGPT plan")
+                    else -> t("请使用 ChatGPT 登录", "Sign in with ChatGPT")
                 },
             )
         }
@@ -1356,3 +1358,5 @@ object ModelProviderConfigStore {
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

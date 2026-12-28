@@ -18,6 +18,7 @@ import cn.com.omnimind.bot.agent.WorkspaceMemoryService
 import cn.com.omnimind.bot.agent.tool.handlers.SharedHelper
 import cn.com.omnimind.bot.agent.tool.handlers.WebToolHandler
 import java.time.Instant
+import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -462,6 +463,44 @@ class WebToolHandlerTest {
             assertTrue(fetchPayload["content"]!!.jsonPrimitive.content.contains("Custom fetched markdown body"))
         } finally {
             customHandler.dispose()
+        }
+    }
+
+    @Test
+    fun `remote reader empty and invalid responses follow the app language`() = runBlocking {
+        val han = Regex("\\p{IsHan}")
+        val transport = WebHttpTransport(OkHttpClient(), allowPrivateAddresses = true)
+        val target = "https://example.org/target"
+        suspend fun errors(): List<Pair<String, String>> {
+            fun reply(type: String, body: String) = server.enqueue(
+                MockResponse().setResponseCode(200).addHeader("Content-Type", type).setBody(body),
+            )
+            reply("application/json", "not json")
+            reply("application/json", """{"content":""}""")
+            reply("application/json", """{"data":{"markdown":""}}""")
+            reply("text/plain", " ")
+            val base = server.url("/").toString()
+            val custom = CustomWebFetchConfig(url = server.url("/fetch").toString())
+            return listOf(
+                runCatching { ConfigurableWebBackends.fetchDeepSeek(transport, base, "key", target, {}) },
+                runCatching { ConfigurableWebBackends.fetchDeepSeek(transport, base, "key", target, {}) },
+                runCatching { ConfigurableWebBackends.fetchCustom(transport, custom.copy(contentField = "data.markdown"), "", target, {}) },
+                runCatching { ConfigurableWebBackends.fetchCustom(transport, custom.copy(contentField = ""), "", target, {}) },
+            ).map { (it.exceptionOrNull() as WebPageContentException).let { e -> e.code to e.message.orEmpty() } }
+        }
+        val original = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.US)
+            val english = errors()
+            assertEquals(
+                listOf("WEB_PARSE_FAILED", "EMPTY_PAGE_CONTENT", "EMPTY_PAGE_CONTENT", "EMPTY_PAGE_CONTENT"),
+                english.map { it.first },
+            )
+            english.forEach { assertFalse(it.second, it.second.isBlank() || han.containsMatchIn(it.second)) }
+            Locale.setDefault(Locale.SIMPLIFIED_CHINESE)
+            errors().forEach { assertTrue(it.second, han.containsMatchIn(it.second)) }
+        } finally {
+            Locale.setDefault(original)
         }
     }
 

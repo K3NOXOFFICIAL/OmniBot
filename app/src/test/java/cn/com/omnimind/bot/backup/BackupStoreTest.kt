@@ -2,6 +2,7 @@ package cn.com.omnimind.bot.backup
 
 import cn.com.omnimind.baselib.llm.ModelProviderProfile
 import cn.com.omnimind.baselib.llm.OfficialProviderRegistry
+import cn.com.omnimind.baselib.llm.ProviderRequestOptions
 import cn.com.omnimind.baselib.llm.SceneVoiceConfig
 import cn.com.omnimind.bot.agent.web.WebToolBackend
 import cn.com.omnimind.bot.agent.web.WebToolsSettings
@@ -120,6 +121,7 @@ class BackupStoreTest {
         rejected(wanted.copy(name = "Provider 1"))
         rejected(wanted.copy(baseUrl = "", apiKey = "", customHeaders = emptyMap()))
         rejected(wanted.copy(apiKey = ""))
+        rejected(wanted.copy(requestOptions = ProviderRequestOptions(timeoutSeconds = 5)))
         rejected(wanted, ModelProviderProfile("profile-2", "Mine"))
     }
 

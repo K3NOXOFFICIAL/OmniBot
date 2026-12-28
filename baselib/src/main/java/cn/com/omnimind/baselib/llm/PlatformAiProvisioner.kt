@@ -1,5 +1,6 @@
 package cn.com.omnimind.baselib.llm
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.account.AiSettings
 import cn.com.omnimind.baselib.account.OmniAccount
 import cn.com.omnimind.baselib.account.PlatformModel
@@ -11,7 +12,7 @@ import kotlinx.coroutines.sync.withLock
 
 data class PlatformAiProvisioningStatus(
     val ready: Boolean = false,
-    val statusText: String = "正在同步官方文本模型",
+    val statusText: String = t("正在同步官方文本模型", "Syncing the official text model"),
     val defaultModelId: String? = null,
     val models: List<ProviderModelOption> = emptyList(),
     val catalogVersion: String? = null,
@@ -52,7 +53,7 @@ internal fun PlatformAiProvisioningStatus.routingUnavailableReasonOrNull(): Stri
         return null
     }
     return statusText.takeIf { it.isNotBlank() }
-        ?: "官方文本模型暂时不可用，请稍后重试"
+        ?: t("官方文本模型暂时不可用，请稍后重试", "The official text model is temporarily unavailable. Try again later")
 }
 
 internal const val EMBEDDING_CATALOG_REFRESH_COOLDOWN_MILLIS = 5L * 60L * 1_000L
@@ -168,7 +169,7 @@ object PlatformAiProvisioner {
                 clearEmbeddingCatalogRefreshAttempt()
                 currentStatus = PlatformAiProvisioningStatus(
                     statusText = access.unavailableReason
-                        ?: "平台 AI 登录状态尚未就绪，请重新登录",
+                        ?: t("平台 AI 登录状态尚未就绪，请重新登录", "The platform AI sign-in is not ready. Sign in again"),
                 )
                 return@withLock currentStatus
             }
@@ -180,7 +181,7 @@ object PlatformAiProvisioner {
 
             if (!preserveReadyCatalogOnFailure || !previousStatus.hasReadyTextCatalog()) {
                 currentStatus = PlatformAiProvisioningStatus(
-                    statusText = "正在同步官方文本模型",
+                    statusText = t("正在同步官方文本模型", "Syncing the official text model"),
                 )
             }
             try {
@@ -193,14 +194,14 @@ object PlatformAiProvisioner {
                 val selected = selection.defaultTextModel
                 if (selected == null) {
                     currentStatus = PlatformAiProvisioningStatus(
-                        statusText = "官方服务当前没有可用的已验证文本模型",
+                        statusText = t("官方服务当前没有可用的已验证文本模型", "The official service has no verified text model available"),
                     )
                     return@withLock currentStatus
                 }
 
                 currentStatus = PlatformAiProvisioningStatus(
                     ready = true,
-                    statusText = "官方文本模型已就绪",
+                    statusText = t("官方文本模型已就绪", "The official text model is ready"),
                     defaultModelId = selected.id,
                     models = selection.textModels.toOptions(catalog.displayNames),
                     catalogVersion = catalog.version,
@@ -218,7 +219,7 @@ object PlatformAiProvisioner {
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Throwable) {
-                val failureStatusText = "获取官方模型失败，请检查网络后重试"
+                val failureStatusText = t("获取官方模型失败，请检查网络后重试", "Failed to get the official models. Check the network and try again")
                 currentStatus = if (preserveReadyCatalogOnFailure) {
                     preserveLastKnownGoodCatalogOrFailure(
                         previous = previousStatus,
@@ -239,7 +240,7 @@ object PlatformAiProvisioner {
         val synchronized = synchronize()
         if (!synchronized.ready || synchronized.models.isEmpty()) {
             throw PlatformModelsUnavailableException(
-                synchronized.statusText.ifBlank { "官方文本模型暂时不可用" }
+                synchronized.statusText.ifBlank { t("官方文本模型暂时不可用", "The official text model is temporarily unavailable") }
             )
         }
         return synchronized
@@ -286,7 +287,7 @@ object PlatformAiProvisioner {
         )
         if (!refreshed.hasReadyTextCatalog()) {
             throw PlatformModelsUnavailableException(
-                refreshed.statusText.ifBlank { "官方模型暂时不可用" }
+                refreshed.statusText.ifBlank { t("官方模型暂时不可用", "The official model is temporarily unavailable") }
             )
         }
         return refreshed.modelsForCapability(normalizedCapability)
@@ -299,7 +300,7 @@ object PlatformAiProvisioner {
     private fun deactivateLocked() {
         clearEmbeddingCatalogRefreshAttempt()
         currentStatus = PlatformAiProvisioningStatus(
-            statusText = "官方 AI 账号未登录",
+            statusText = t("官方 AI 账号未登录", "The official AI account is not signed in"),
         )
     }
 
@@ -349,3 +350,5 @@ object PlatformAiProvisioner {
             embeddingModels.any { it.id == modelId }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

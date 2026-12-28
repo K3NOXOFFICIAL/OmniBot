@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show setEquals, visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:ui/services/default_agent_settings.dart';
 import 'package:ui/widgets/omni_glass.dart';
 import 'package:ui/widgets/omni_adaptive_layout.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
@@ -96,6 +97,16 @@ const String _kDrawerSkillStoreIconSvg =
     '<path d="m10 14 11.9-6.9"/>'
     '<path d="M14 19.8v-8.1"/>'
     '<path d="M18 17.5V9.4"/>'
+    '</svg>';
+
+const String _kDrawerGroupChatsIconSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" '
+    'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+    'stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>'
+    '<circle cx="9" cy="7" r="4"/>'
+    '<path d="M22 21v-2a4 4 0 0 0-3-3.87"/>'
+    '<path d="M16 3.13a4 4 0 0 1 0 7.75"/>'
     '</svg>';
 
 const String _kDrawerPluginMarketIconSvg =
@@ -207,6 +218,7 @@ class HomeDrawerState extends ConsumerState<HomeDrawer>
   final Map<String, Set<String>> _conversationImagePreviewFailures =
       <String, Set<String>>{};
   final Map<String, bool> _expandedConversationSections = <String, bool>{};
+  String? _homeSwipeHintKey;
   Map<String, int> _homeAvatarColorIndices = const {};
   final Set<String> _busyConversationKeys = <String>{};
   final Set<String> _selectedConversationKeys = <String>{};
@@ -227,7 +239,7 @@ class HomeDrawerState extends ConsumerState<HomeDrawer>
   bool _isPetOverlayShowing = false;
   List<OmniPluginActionItem> _homeMenuWebQuickActions = const [];
   int _webQuickActionsRequest = 0;
-  _HomeConversationFilter _homeFilter = _HomeConversationFilter.xiaowan;
+  _HomeConversationFilter _homeFilter = _HomeConversationFilter.preferred;
   AcpAgentCatalog? _homeAgentCatalog;
   bool _homeRouteWasCurrent = false;
   AppLifecycleListener? _homeAppLifecycleListener;
@@ -261,6 +273,7 @@ class HomeDrawerState extends ConsumerState<HomeDrawer>
   void initState() {
     super.initState();
     if (widget.conversationSidebar) _homeFilter = _HomeConversationFilter.all;
+    DefaultAgentSettings.revision.addListener(_followDefaultAgent);
     if (widget.homePage) {
       unawaited(AppUpdateService.initialize());
       unawaited(_syncPetOverlayState());
@@ -346,6 +359,7 @@ class HomeDrawerState extends ConsumerState<HomeDrawer>
 
   @override
   void dispose() {
+    DefaultAgentSettings.revision.removeListener(_followDefaultAgent);
     _homeMenuRevision.dispose();
     _homeAppLifecycleListener?.dispose();
     _searchDebounceTimer?.cancel();

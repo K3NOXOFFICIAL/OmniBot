@@ -2,9 +2,19 @@ package cn.com.omnimind.bot.agent.tool.handlers
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
+import java.util.Locale
 
 class VlmTaskContextPayloadTest {
+    private val originalLocale = Locale.getDefault()
+
+    /** These expectations are the Chinese texts. */
+    @Before fun useChinese() = Locale.setDefault(Locale.SIMPLIFIED_CHINESE)
+
+    @After fun restoreLocale() = Locale.setDefault(originalLocale)
+
     @Test
     fun `vlm result keeps goal run log and final state context`() {
         val payload = buildVlmTaskContextPayload(

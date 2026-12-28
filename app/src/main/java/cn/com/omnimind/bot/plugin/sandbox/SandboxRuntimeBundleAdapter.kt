@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.plugin.sandbox
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.baselib.llm.AssistantToolCall
 import cn.com.omnimind.bot.agent.AgentCallback
@@ -170,11 +171,11 @@ private class SandboxBundleToolHandler(
             ToolExecutionResult.ContextResult(
                 toolName = tool.name,
                 summaryText = when (tool.executor) {
-                    SandboxBundleTool.PROJECT_CONTRACT_EXECUTOR -> "已读取项目 Connector 契约"
-                    SandboxBundleTool.CHECK_PROJECT_EXECUTOR -> "项目检查通过，可以发布"
+                    SandboxBundleTool.PROJECT_CONTRACT_EXECUTOR -> t("已读取项目 Connector 契约", "Project Connector contract read")
+                    SandboxBundleTool.CHECK_PROJECT_EXECUTOR -> t("项目检查通过，可以发布", "The project check passed. It is ready to publish")
                     SandboxBundleTool.PUBLISH_PROJECT_EXECUTOR ->
-                        "已发布并启用 ${result["name"]} 插件"
-                    else -> "项目操作已完成"
+                        t("已发布并启用 ${result["name"]} 插件", "Published and enabled the ${result["name"]} plugin")
+                    else -> t("项目操作已完成", "Project action completed")
                 },
                 previewJson = encoded,
                 rawResultJson = encoded,
@@ -238,3 +239,5 @@ private class SandboxBundleToolHandler(
         get(key)?.jsonPrimitive?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
             ?: throw IllegalArgumentException("$key is required")
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

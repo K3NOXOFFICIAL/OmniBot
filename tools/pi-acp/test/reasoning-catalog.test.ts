@@ -62,10 +62,22 @@ test("reviewed endpoint aliases copy reasoning only for the exact approved model
   const catalog = generateCatalog();
   const completions = catalog.routes.find((route) => route.api === "openai-completions" && route.baseUrl === "https://api.openai.com/v1");
   const responses = catalog.routes.find((route) => route.api === "openai-responses" && route.baseUrl === "https://api.openai.com/v1");
-  assert.equal(Object.keys(completions!.models).length, 31);
+  assert.equal(Object.keys(completions!.models).length, 19);
   assert.deepEqual(completions!.models["gpt-5.4"], responses!.models["gpt-5.4"]);
   assert.deepEqual(completions!.models["gpt-6.1-sol"], responses!.models["gpt-6.1-sol"]);
   for (const id of ["gpt-5.4-pro", "gpt-5.3-codex", "gpt-5.4-custom"]) assert.equal(completions!.models[id], undefined);
   assert.ok(responses!.models["gpt-5.4-pro"]);
   assert.equal(completions!.models["gpt-6.1-sol"].toolCall, undefined);
+});
+
+test("former Qwen Token Plan gateways keep the declarations of their current gateway", () => {
+  const { routes } = generateCatalog();
+  for (const [current, former] of [
+    ["token-plan.maas.qwencloudapi.com", "token-plan.ap-southeast-1.maas.aliyuncs.com"],
+    ["token-plan.maas.qianwenaiapi.com", "token-plan.cn-beijing.maas.aliyuncs.com"],
+  ]) {
+    const models = (host: string) => routes.find((route) => route.baseUrl === `https://${host}/compatible-mode/v1`)?.models;
+    assert.ok(models(current));
+    assert.deepEqual(models(former), models(current));
+  }
 });

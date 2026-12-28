@@ -1,4 +1,3 @@
-// lib/widgets/chat_input_area.dart
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -131,6 +130,8 @@ class ChatInputArea extends StatefulWidget {
   final bool minimalComposer;
   final bool useAttachmentPickerForPlus;
   final Future<void> Function()? onPickAttachment;
+  final Future<void> Function()? onTakePhoto;
+  final Future<void> Function()? onPickFolder;
   final Future<void> Function()? onPickImages;
   final List<ChatInputAttachment> attachments;
   final bool hasExternalSendPayload;
@@ -179,6 +180,8 @@ class ChatInputArea extends StatefulWidget {
     this.minimalComposer = false,
     this.useAttachmentPickerForPlus = false,
     this.onPickAttachment,
+    this.onTakePhoto,
+    this.onPickFolder,
     this.onPickImages,
     this.attachments = const [],
     this.hasExternalSendPayload = false,
@@ -413,11 +416,10 @@ abstract class _ChatInputAreaStateBase extends State<ChatInputArea>
         await openNativeTerminal();
       }
     } catch (error) {
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
+      final text = context.trLegacy('打开终端失败: $error');
       final messenger = ScaffoldMessenger.maybeOf(context);
-      messenger?.showSnackBar(SnackBar(content: Text('打开终端失败: $error')));
+      messenger?.showSnackBar(SnackBar(content: Text(text)));
     }
   }
 

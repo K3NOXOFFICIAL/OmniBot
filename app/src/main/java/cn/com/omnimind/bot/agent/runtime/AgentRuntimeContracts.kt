@@ -98,5 +98,8 @@ interface AgentToolExecutor {
         toolHandle: AgentToolExecutionHandle
     ): ToolExecutionResult
 
+    /** The resolved file that a write changes, or null when it is not known. */
+    fun writeTarget(toolName: String, args: JsonObject, env: AgentExecutionEnvironment): String? = null
+
     suspend fun dispose() = Unit
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/theme/theme_context.dart';
 
 import '../onboarding_l10n.dart';
@@ -82,7 +83,7 @@ class OnboardingProviderConnectionPage extends StatelessWidget {
           decoration: onboardingInputDecoration(
             context,
             label: 'API Base URL',
-          hint: 'https://api.example.com/v1 或 http://192.168.1.10:8000/v1',
+          hint: LegacyTextLocalizer.localize('https://api.example.com/v1 或 http://192.168.1.10:8000/v1'),
             icon: LucideIcons.globe2,
             helper: isCustom
                 ? onbTr(

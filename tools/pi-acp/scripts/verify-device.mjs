@@ -135,7 +135,7 @@ try {
   await running.remote.request(methods.agent.session.close, { sessionId: session.sessionId });
   await running.close();
   running = undefined;
-  console.log(JSON.stringify({ serial, distribution, pi: "1.4.0", protocol: 1, provider: "local fixture", fileReadWrite: true, bash: true, mcp: true, restoredIdentity: true, cancellation: true, shellChildStopped: true, closedCleanly: true }));
+  console.log(JSON.stringify({ serial, distribution, pi: "1.11.0", protocol: 1, provider: "local fixture", fileReadWrite: true, bash: true, mcp: true, restoredIdentity: true, cancellation: true, shellChildStopped: true, closedCleanly: true }));
 } finally {
   clearTimeout(deadline);
   if (running) await running.close().catch(() => {});

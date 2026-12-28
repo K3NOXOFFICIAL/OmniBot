@@ -37,10 +37,14 @@ class AgentToolRegistry(
         val toolType: String,
         val serverName: String? = null,
         val supportsParallel: Boolean = false,
+        /** The MCP server marked the tool as read-only. Used for scheduling, never for approval. */
+        val readOnly: Boolean = false,
     )
 
     private val tag = "AgentToolRegistry"
     private val toolSchemas = linkedMapOf<String, JsonObject>()
+    private val readOnlyCapabilityTools =
+        capabilityToolDefinitions.filter { it.readOnly }.mapTo(hashSetOf()) { it.name }
     private val runtimeDescriptors = linkedMapOf<String, RuntimeToolDescriptor>()
     private val allToolsByName = linkedMapOf<String, ChatCompletionTool>()
     override val toolsForModel: List<ChatCompletionTool>
@@ -209,6 +213,7 @@ class AgentToolRegistry(
             serverName = serverName,
             supportsParallel = toolType != "plugin" && serverName == null &&
                 AgentToolExecutionPolicy.supportsParallelRead(name),
+            readOnly = name in readOnlyCapabilityTools,
         )
         ChatCompletionTool(
             function = ChatCompletionFunction(

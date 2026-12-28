@@ -102,8 +102,8 @@ class PlatformMediaGatewayTest {
         assertTrue(error is PlatformGatewayException)
         error as PlatformGatewayException
         assertEquals("account_refresh_failed", error.errorCode)
-        assertTrue(error.message.orEmpty().contains("检查网络"))
-        assertFalse(error.message.orEmpty().contains("重新登录"))
+        assertTrue(error.message.orEmpty().contains("Check the network"))
+        assertFalse(error.message.orEmpty().contains("Sign in again"))
     }
 
     @Test
@@ -129,7 +129,7 @@ class PlatformMediaGatewayTest {
         error as PlatformGatewayException
         assertEquals(401, error.statusCode)
         assertEquals("invalid_access_token", error.errorCode)
-        assertTrue(error.message.orEmpty().contains("重新登录"))
+        assertTrue(error.message.orEmpty().contains("Sign in again"))
         assertFalse(error.message.orEmpty().contains("private refresh detail"))
     }
 
@@ -146,17 +146,17 @@ class PlatformMediaGatewayTest {
         assertTrue(error is PlatformGatewayException)
         error as PlatformGatewayException
         assertEquals("insufficient_energy", error.errorCode)
-        assertTrue(error.message.orEmpty().contains("额度不足"))
+        assertTrue(error.message.orEmpty().contains("platform quota is used up"))
     }
 
     @Test
-    fun mapsFormalPlatformErrorCodesToStableChineseMessages() {
+    fun mapsFormalPlatformErrorCodesToStableMessages() {
         val expectedFragments = linkedMapOf(
-            "insufficient_platform_quota" to "额度不足",
-            "platform_quota_service_unavailable" to "额度服务暂时不可用",
-            "platform_pricing_unavailable" to "计费配置暂时不可用",
-            "platform_model_pricing_unavailable" to "计费配置暂时不可用",
-            "platform_model_service_unavailable" to "官方模型服务暂时不可用",
+            "insufficient_platform_quota" to "platform quota is used up",
+            "platform_quota_service_unavailable" to "quota service is temporarily unavailable",
+            "platform_pricing_unavailable" to "billing configuration is temporarily unavailable",
+            "platform_model_pricing_unavailable" to "billing configuration is temporarily unavailable",
+            "platform_model_service_unavailable" to "official model service is temporarily unavailable",
         )
 
         expectedFragments.forEach { (code, expectedFragment) ->
@@ -184,7 +184,7 @@ class PlatformMediaGatewayTest {
         }.exceptionOrNull()
 
         assertTrue(quotaError is PlatformGatewayException)
-        assertTrue(quotaError?.message.orEmpty().contains("额度不足"))
+        assertTrue(quotaError?.message.orEmpty().contains("platform quota is used up"))
 
         val badRequestBytes = """
             {"error":{"code":"bad_request","message":"https://internal.invalid/path"}}

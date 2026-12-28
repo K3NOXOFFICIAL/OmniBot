@@ -261,11 +261,11 @@ class ScheduledTask {
         final hours = minutes ~/ 60;
         final mins = minutes % 60;
         if (mins > 0) {
-          return '$hours小时$mins分钟后';
+          return LegacyTextLocalizer.localize('$hours小时$mins分钟后');
         }
-        return '$hours小时后';
+        return LegacyTextLocalizer.localize('$hours小时后');
       }
-      return '$minutes分钟后';
+      return LegacyTextLocalizer.localize('$minutes分钟后');
     } else {
       final parsed = parseFixedTime(fixedTime);
       if (parsed == null) return '--:--';

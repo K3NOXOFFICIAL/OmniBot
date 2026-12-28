@@ -304,6 +304,8 @@ internal object AgentImageAttachmentSupport {
         remoteUrl: String,
         dataUrl: String
     ): Boolean {
+        // A folder can be named like an image.
+        if (mimeType.equals("inode/directory", ignoreCase = true)) return false
         val explicit = when (val rawFlag = attachment["isImage"]) {
             is Boolean -> rawFlag
             is String -> rawFlag.equals("true", ignoreCase = true)

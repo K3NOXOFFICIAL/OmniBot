@@ -8,6 +8,7 @@ import com.agentclientprotocol.client.Client
 import com.agentclientprotocol.client.ClientSession
 import com.agentclientprotocol.common.SessionCreationParameters
 import com.agentclientprotocol.model.*
+import com.agentclientprotocol.protocol.JsonRpcException
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -52,6 +53,72 @@ class LocalAcpDraftSessionTest {
             verify(f.repository).ensureBinding("draft", AcpAgentProfileStore.XIAOWAN_AGENT_ID, 42L, "/workspace", conversationMode = "agent")
             assertEquals(AcpAgentProfileStore.XIAOWAN_AGENT_ID, f.store.agentIdForConversation(42L))
         } finally { f.scope.cancel() }
+    }
+
+    private fun liveOptions() = MutableStateFlow(listOf<SessionConfigOption>(modelOption("one"),
+        SessionConfigOption.Select(
+            id = SessionConfigId("thinking"), name = "Effort", category = SessionConfigOptionCategory.THOUGHT_LEVEL,
+            currentValue = SessionConfigValueId("low"),
+            options = SessionConfigSelectOptions.Flat(listOf("low", "high").map {
+                SessionConfigSelectOption(SessionConfigValueId(it), it)
+            }),
+        ),
+        SessionConfigOption.Select(
+            id = SessionConfigId("context_window"), name = "Context",
+            currentValue = SessionConfigValueId("1"),
+            options = SessionConfigSelectOptions.Flat(listOf("1", "2").map {
+                SessionConfigSelectOption(SessionConfigValueId(it), it)
+            }),
+        )))
+
+    private suspend fun changeDuringTurn(configId: String, value: String, answer: () -> SetSessionConfigOptionResponse):
+        Triple<ClientSession, Result<Any?>, String?> {
+        val f = fixture()
+        val session = f.session("live")
+        val options = liveOptions()
+        `when`(session.configOptionsSupported).thenReturn(true)
+        `when`(session.configOptions).thenReturn(options)
+        `when`(session.setConfigOption(SessionConfigId(configId), SessionConfigOptionValue.StringValue(value)))
+            .thenAnswer { answer() }
+        val ownership = LocalAcpRuntime::class.java.getDeclaredField("turnOwnership")
+            .apply { isAccessible = true }.get(f.runtime) as AcpTurnOwnershipRegistry
+        ownership.reserve("live", "turn-1", null)
+        try {
+            val result = runCatching { f.runtime.handleMethod("session/set_config_option",
+                mapOf("sessionId" to "live", "configId" to configId, "value" to value)) }
+            return Triple(session, result, ownership.activeTurnId("live"))
+        } finally { f.scope.cancel() }
+    }
+
+    @Test fun modelAndEffortAreForwardedToTheAgentDuringAnActiveTurn() = runBlocking {
+        for ((id, value) in listOf("model" to "two", "thinking" to "high")) {
+            val (session, result, activeTurn) = changeDuringTurn(id, value) {
+                SetSessionConfigOptionResponse(emptyList())
+            }
+            assertTrue("$id: ${result.exceptionOrNull()}", result.isSuccess)
+            verify(session).setConfigOption(SessionConfigId(id), SessionConfigOptionValue.StringValue(value))
+            assertEquals("turn-1", activeTurn)
+        }
+    }
+
+    @Test fun onlyABusyRejectionIsReportedAsBusyDuringAnActiveTurn() = runBlocking {
+        for ((code, busy) in listOf(-32001 to true, -32600 to true, -32000 to false, -32002 to false, -32602 to false, -32603 to false)) {
+            val (_, result, activeTurn) = changeDuringTurn("thinking", "high") {
+                throw JsonRpcException(code, "refused", null)
+            }
+            val error = result.exceptionOrNull()
+            assertNotNull("$code", error)
+            assertEquals("$code: $error", busy, error!!.message.orEmpty().startsWith("acp_session_busy:"))
+            assertTrue(error.message.orEmpty().contains("refused"))
+            assertEquals("turn-1", activeTurn)
+        }
+    }
+
+    @Test fun otherOptionsStayLockedDuringAnActiveTurn() = runBlocking {
+        val (session, result, _) = changeDuringTurn("context_window", "2") { SetSessionConfigOptionResponse(emptyList()) }
+        assertTrue(result.exceptionOrNull() is IllegalStateException)
+        verify(session, never()).setConfigOption(SessionConfigId("context_window"), SessionConfigOptionValue.StringValue("2"))
+        Unit
     }
 
     @Test fun conflictingOrUnknownExplicitSessionNeverCreatesAReplacement() = runBlocking {
@@ -206,6 +273,83 @@ class LocalAcpDraftSessionTest {
         } finally { f.scope.cancel() }
     }
 
+    @Test fun theNextSessionOfAConversationKeepsItsDirectoryAndSettings() = runBlocking {
+        val f = fixture()
+        f.runtime.setSessionMcpEnabled(false)
+        f.store.saveNextSessionSettings(42L, AgentSessionSettings("/workspace/app", mapOf("acp.config:model" to "\"two\"")))
+        val session = f.session("fresh")
+        val options = MutableStateFlow(listOf<SessionConfigOption>(modelOption("one")))
+        `when`(session.configOptionsSupported).thenReturn(true)
+        `when`(session.configOptions).thenReturn(options)
+        `when`(session.setConfigOption(SessionConfigId("model"), SessionConfigOptionValue.StringValue("two")))
+            .thenAnswer { options.value = listOf(modelOption("two")); SetSessionConfigOptionResponse(options.value) }
+        // This one was opened for no conversation, without these settings.
+        f.session("catalog")
+        f.runtime.setField("catalogSessionId", "catalog")
+        val directories = f.newSessionsAre(session)
+        `when`(f.repository.ensureBinding("fresh", AcpAgentProfileStore.XIAOWAN_AGENT_ID, 42L, "/workspace/app", conversationMode = "agent"))
+            .thenReturn(42L)
+        try {
+            assertSame(session, f.runtime.resolveForPrompt(mapOf("conversationId" to 42L)))
+            assertEquals(listOf("/workspace/app"), directories)
+            assertEquals("two", (options.value.single() as SessionConfigOption.Select).currentValue.value)
+            assertNull("used once", f.store.nextSessionSettings(42L))
+        } finally { f.scope.cancel() }
+    }
+
+    @Test fun aSettingThatTheAgentNoLongerAcceptsDoesNotBlockTheNextSession() = runBlocking {
+        val f = fixture()
+        f.runtime.setSessionMcpEnabled(false)
+        f.store.saveNextSessionSettings(42L, AgentSessionSettings("/workspace", mapOf("acp.config:mode" to "\"gone\"")))
+        val session = f.session("fresh")
+        `when`(session.configOptionsSupported).thenReturn(true)
+        `when`(session.configOptions).thenReturn(MutableStateFlow(listOf<SessionConfigOption>(modelOption("one"))))
+        f.newSessionsAre(session)
+        `when`(f.repository.ensureBinding("fresh", AcpAgentProfileStore.XIAOWAN_AGENT_ID, 42L, "/workspace", conversationMode = "agent"))
+            .thenReturn(42L)
+        try {
+            assertSame(session, f.runtime.resolveForPrompt(mapOf("conversationId" to 42L)))
+            assertTrue(f.runtime.ownsSession("fresh"))
+        } finally { f.scope.cancel() }
+    }
+
+    @Test fun aRejectedSettingDoesNotCostTheNextSessionItsModel() = runBlocking {
+        val f = fixture()
+        f.runtime.setSessionMcpEnabled(false)
+        f.store.saveNextSessionSettings(42L, AgentSessionSettings(
+            "/workspace", mapOf("acp.config:mode" to "\"gone\"", "acp.config:model" to "\"two\""),
+        ))
+        val session = f.session("fresh")
+        val options = MutableStateFlow(listOf<SessionConfigOption>(modelOption("one")))
+        `when`(session.configOptionsSupported).thenReturn(true)
+        `when`(session.configOptions).thenReturn(options)
+        `when`(session.setConfigOption(SessionConfigId("model"), SessionConfigOptionValue.StringValue("two")))
+            .thenAnswer { options.value = listOf(modelOption("two")); SetSessionConfigOptionResponse(options.value) }
+        f.newSessionsAre(session)
+        `when`(f.repository.ensureBinding("fresh", AcpAgentProfileStore.XIAOWAN_AGENT_ID, 42L, "/workspace", conversationMode = "agent"))
+            .thenReturn(42L)
+        try {
+            assertSame(session, f.runtime.resolveForPrompt(mapOf("conversationId" to 42L)))
+            assertEquals("\"two\"", f.store.sessionConfiguration("fresh")["acp.config:model"])
+        } finally { f.scope.cancel() }
+    }
+
+    @Test fun aForgottenSessionIsNeitherListedNorImported() = runBlocking {
+        val f = fixture()
+        f.store.bindSession("old", AcpAgentProfileStore.XIAOWAN_AGENT_ID)
+        f.store.forgetSession("old")
+        val info = mock(AgentInfo::class.java)
+        `when`(info.capabilities).thenReturn(AgentCapabilities(sessionCapabilities = SessionCapabilities(list = SessionListCapabilities())))
+        f.runtime.setField("agentInfo", info)
+        val client = mock(Client::class.java)
+        `when`(client.listSessions(null, emptyList())).thenReturn(flowOf(SessionInfo(SessionId("old"), "/workspace", title = "Deleted text")))
+        f.runtime.setField("client", client)
+        try {
+            assertEquals(emptyList<Any?>(), (f.runtime.handleMethod("session/list", emptyMap()) as Map<*, *>)["sessions"])
+            assertFalse(mockingDetails(f.repository).invocations.any { it.method.name == "ensureBinding" })
+        } finally { f.scope.cancel() }
+    }
+
     @Test fun anotherAgentsSessionListCannotTakeAnExistingConversationOwner() = runBlocking {
         val f = fixture()
         val sessionId = "owned-by-codex"
@@ -251,7 +395,7 @@ class LocalAcpDraftSessionTest {
         val runtime = LocalAcpRuntime(context, scope, repository, store,
             ownerAgentId = AcpAgentProfileStore.XIAOWAN_AGENT_ID,
             currentDistribution = { TerminalDistribution.alpine },
-            prepareLaunchEnvironment = { _, _ -> PreparedAcpLaunch(emptyMap()) },
+            prepareLaunchEnvironment = { _, _, _ -> PreparedAcpLaunch(emptyMap()) },
             buildHandoffContext = { _, _ -> null },
             scheduleToolBridge = mock(AgentScheduleToolBridge::class.java), onMessage = {})
         val info = mock(AgentInfo::class.java)
@@ -267,6 +411,18 @@ class LocalAcpDraftSessionTest {
         val store: AcpAgentProfileStore,
         val scope: CoroutineScope,
     ) {
+        /** Returns the working directories that the Agent gets. */
+        fun newSessionsAre(session: ClientSession): List<String> {
+            val directories = mutableListOf<String>()
+            runtime.setField("client", mock(Client::class.java) { call ->
+                if (call.method.name == "newSession") {
+                    directories += (call.arguments[0] as SessionCreationParameters).cwd
+                    session
+                } else RETURNS_DEFAULTS.answer(call)
+            })
+            return directories
+        }
+
         fun session(id: String): ClientSession = mock(ClientSession::class.java).also {
             `when`(it.sessionId).thenReturn(SessionId(id))
             `when`(it.parameters).thenReturn(SessionCreationParameters("/workspace", emptyList()))

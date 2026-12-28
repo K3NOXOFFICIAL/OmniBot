@@ -1004,6 +1004,20 @@ Future<void> openAppDetailsSettings() async {
   await spePermission.invokeMethod('openAppDetailsSettings');
 }
 
+Future<bool> isDefaultAssistant() async {
+  try {
+    return await spePermission.invokeMethod<bool>('isDefaultAssistant') ??
+        false;
+  } catch (e) {
+    debugPrint('Failed to check the default assistant: $e');
+    return false;
+  }
+}
+
+Future<void> openAssistantSettings() async {
+  await spePermission.invokeMethod('openAssistantSettings');
+}
+
 Future<bool> isNotificationPermissionGranted() async {
   try {
     return await spePermission.invokeMethod<bool>(

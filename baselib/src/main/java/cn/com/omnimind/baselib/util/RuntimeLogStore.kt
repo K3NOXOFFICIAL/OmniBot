@@ -1,5 +1,6 @@
 package cn.com.omnimind.baselib.util
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import com.google.gson.GsonBuilder
 import com.google.gson.annotations.SerializedName
 import com.google.gson.stream.JsonReader
@@ -188,15 +189,15 @@ internal class RuntimeLogJournal(private val storage: RuntimeLogStorage) {
     }
 
     private fun unavailable(legacy: Boolean, oversized: Boolean): Loaded {
-        val reason = if (oversized) "体积过大" else "格式异常"
-        val source = if (legacy) "旧运行日志" else "运行日志"
+        val reason = if (oversized) t("体积过大", "is too large") else t("格式异常", "has an invalid format")
+        val source = if (legacy) t("旧运行日志", "The old runtime log ") else "运行日志"
         return Loaded(
             entries = listOf(
                 RuntimeLogEntry(
                     id = "runtime-log-unavailable",
                     level = "WARN",
                     tag = "RuntimeLogStore",
-                    message = "$source$reason，已跳过加载。原始数据仍保留，清空运行日志时会一并删除。",
+                    message = t("$source$reason，已跳过加载。原始数据仍保留，清空运行日志时会一并删除。", "${source}${reason} and was skipped. The original data is kept and will be deleted when you clear the runtime logs."),
                 ),
             ),
             writable = legacy,
@@ -239,3 +240,5 @@ internal fun RuntimeLogEntry.isSuppressedRuntimeLogNoise(): Boolean {
         message.length <= 128 &&
         message.trim() == "setChannel"
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

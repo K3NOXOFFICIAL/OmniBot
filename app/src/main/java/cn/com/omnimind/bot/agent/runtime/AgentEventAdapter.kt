@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -77,7 +78,7 @@ class AgentEventAdapter(
                 "displayName" to descriptor.displayName,
                 "toolType" to descriptor.toolType,
                 "success" to false,
-                "summary" to "执行前缺少权限：${result.missing.joinToString("、")}",
+                "summary" to t("执行前缺少权限：${result.missing.joinToString("、")}", "Missing permissions: ${result.missing.joinToString("、")}"),
                 "missing" to result.missing
             )
 
@@ -199,3 +200,5 @@ class AgentEventAdapter(
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

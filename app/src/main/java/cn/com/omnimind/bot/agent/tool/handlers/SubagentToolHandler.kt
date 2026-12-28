@@ -1,9 +1,11 @@
 package cn.com.omnimind.bot.agent.tool.handlers
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.bot.agent.AgentCallback
 import cn.com.omnimind.bot.agent.AgentExecutionEnvironment
 import cn.com.omnimind.bot.agent.AgentToolExecutionHandle
 import cn.com.omnimind.bot.agent.AgentToolRegistry
+import cn.com.omnimind.bot.agent.RuntimeTunables
 import cn.com.omnimind.bot.agent.SubagentDispatcher
 import cn.com.omnimind.bot.agent.ToolExecutionResult
 import kotlinx.coroutines.CancellationException
@@ -85,7 +87,7 @@ class SubagentToolHandler(
             val payloadJson = helper.encodeLocalizedPayload(payload)
             val failed = results.count { it.status != "completed" }
             val summary = if (failed > 0) {
-                "已完成 ${results.size - failed}/${results.size} 个 subagent 子任务（$failed 失败）。"
+                t("已完成 ${results.size - failed}/${results.size} 个 subagent 子任务（$failed 失败）。", "Completed ${results.size - failed}/${results.size} subagent subtasks ($failed failed).")
             } else {
                 "已完成 ${results.size} 个 subagent 子任务。"
             }
@@ -161,8 +163,11 @@ class SubagentToolHandler(
 internal fun resolveSubagentConcurrency(requested: Int?, taskCount: Int): Int {
     require(taskCount > 0) { "tasks 不能为空" }
     if (requested != null) {
-        require(requested > 0) { "concurrency 必须大于 0" }
-        return requested
+        require(requested > 0) { t("concurrency 必须大于 0", "concurrency must be greater than 0") }
     }
-    return taskCount
+    val wanted = requested ?: taskCount
+    val limit = RuntimeTunables.MAX_PARALLEL_SUBAGENTS.get()
+    return if (limit == 0) wanted else minOf(wanted, limit)
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

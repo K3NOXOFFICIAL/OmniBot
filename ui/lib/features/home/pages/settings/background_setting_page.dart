@@ -27,6 +27,7 @@ import 'package:ui/widgets/common_app_bar.dart';
 import 'package:ui/widgets/flclash/page_activity.dart';
 import 'package:ui/widgets/flclash/liquid_glass.dart';
 import 'package:ui/theme/liquid_glass_controller.dart';
+import 'package:ui/theme/reduce_effects_controller.dart';
 import 'package:ui/widgets/omni_segmented_slider.dart';
 import 'package:ui/widgets/omni_slider.dart';
 import 'package:ui/widgets/settings_ui.dart';
@@ -35,6 +36,8 @@ import 'package:ui/theme/app_theme_mode.dart';
 import 'package:ui/utils/visible_periodic_timer.dart';
 
 import 'app_icon_setting.dart';
+import 'chat_look_setting.dart';
+import 'theme_style_setting.dart';
 
 const bool _showPetAppearanceSettings = true;
 
@@ -619,10 +622,14 @@ class _BackgroundSettingPageState extends State<BackgroundSettingPage>
       builder: (context, ref, _) {
         final glass = ref.watch(liquidGlassSettingsProvider);
         final notifier = ref.read(liquidGlassSettingsProvider.notifier);
+        final reduceEffects = ref.watch(reduceEffectsProvider);
+        final reduceNotifier = ref.read(reduceEffectsProvider.notifier);
         return OmniSettingsGroup(
           title: english ? 'Interface' : '界面',
           children: [
             _buildThemeSettingCard(),
+            const ThemeStyleSetting(),
+            const ChatLookSetting(),
             _buildLanguageSettingCard(),
             OmniSettingsTile(
               icon: LucideIcons.droplets,
@@ -636,6 +643,20 @@ class _BackgroundSettingPageState extends State<BackgroundSettingPage>
                 key: const ValueKey('appearance-liquid-glass-switch'),
                 value: glass.enabled,
                 onToggle: notifier.setEnabled,
+              ),
+            ),
+            OmniSettingsTile(
+              icon: LucideIcons.zap,
+              title: english ? 'Reduce effects' : '减少效果',
+              subtitle: english
+                  ? 'Turns off blur, glass and extra motion to make the app smoother'
+                  : '关闭模糊、玻璃和多余动画,让应用更流畅',
+              translateText: false,
+              onTap: () => reduceNotifier.setEnabled(!reduceEffects),
+              trailing: OmniSettingsSwitch(
+                key: const ValueKey('appearance-reduce-effects-switch'),
+                value: reduceEffects,
+                onToggle: reduceNotifier.setEnabled,
               ),
             ),
             OmniSettingsTile(
@@ -2215,7 +2236,7 @@ class _BackgroundSettingPageState extends State<BackgroundSettingPage>
         : parentSegments.last;
     final fileBaseName = _petIdentityBaseName(displayFile);
     final rawName = parentName.isEmpty
-        ? (fileBaseName == 'current' ? '自定义宠物' : fileBaseName)
+        ? (fileBaseName == 'current' ? context.trLegacy('自定义宠物') : fileBaseName)
         : parentName;
     return rawName
         .replaceAll(RegExp(r'[-_]+'), ' ')
@@ -2228,7 +2249,7 @@ class _BackgroundSettingPageState extends State<BackgroundSettingPage>
 
   String _petDescriptionForFile(File file, String workspaceRoot) {
     final name = _petNameForFile(file, workspaceRoot);
-    return name.isEmpty ? '自定义桌面悬浮窗宠物' : '$name，适合桌面悬浮的自定义电子宠物';
+    return name.isEmpty ? context.trLegacy('自定义桌面悬浮窗宠物') : context.trLegacy('$name，适合桌面悬浮的自定义电子宠物');
   }
 
   int _petSortTimestamp(File file) {
@@ -2356,7 +2377,7 @@ class _BackgroundSettingPageState extends State<BackgroundSettingPage>
       }
       final bytes = await selectedFile.readAsBytes();
       if (bytes.isEmpty) {
-        throw const PetPackageException('无法读取宠物压缩包');
+        throw PetPackageException(context.trLegacy('无法读取宠物压缩包'));
       }
       final installed = await const PetPackageInstaller().installArchiveBytes(
         archiveBytes: bytes,
@@ -2375,7 +2396,7 @@ class _BackgroundSettingPageState extends State<BackgroundSettingPage>
         }
       }
       if (installedOption == null) {
-        throw const PetPackageException('宠物已写入，但未能加入外观列表');
+        throw PetPackageException(context.trLegacy('宠物已写入，但未能加入外观列表'));
       }
       await _applyPetSelection(installedOption);
       if (!mounted) return;

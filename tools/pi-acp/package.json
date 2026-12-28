@@ -20,9 +20,9 @@
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "2.0.0",
-    "@earendil-works/pi-agent-core": "1.4.0",
-    "@earendil-works/pi-ai": "1.4.0",
-    "@earendil-works/pi-coding-agent": "1.4.0"
+    "@earendil-works/pi-agent-core": "1.11.0",
+    "@earendil-works/pi-ai": "1.11.0",
+    "@earendil-works/pi-coding-agent": "1.11.0"
   },
   "devDependencies": {
     "@types/node": "22.19.0",

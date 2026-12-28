@@ -497,10 +497,10 @@ class _ContextThresholdSheetState extends State<ContextThresholdSheet> {
                           FilteringTextInputFormatter.digitsOnly,
                         ],
                         decoration: InputDecoration(
-                          labelText: '精确阈值',
+                          labelText: LegacyTextLocalizer.localize('精确阈值'),
                           hintText: _kDefaultContextTokenThreshold.toString(),
                           helperText:
-                              '默认 $_kDefaultContextTokenThreshold，可输入任意正整数',
+                              LegacyTextLocalizer.localize('默认 $_kDefaultContextTokenThreshold，可输入任意正整数'),
                           errorText: _errorText,
                           filled: true,
                           fillColor: palette.surfaceSecondary,
@@ -543,7 +543,7 @@ class _ContextThresholdSheetState extends State<ContextThresholdSheet> {
                           if (parsed <= 0) {
                             _autoSaveTimer?.cancel();
                             setState(() {
-                              _errorText = '阈值必须为正整数';
+                              _errorText = LegacyTextLocalizer.localize('阈值必须为正整数');
                             });
                             return;
                           }

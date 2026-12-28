@@ -559,18 +559,28 @@ mixin _ChatPageModelContextMixin on _ChatPageStateBase {
     required String providerProfileId,
     required String modelId,
   }) async {
-    const sceneId = 'scene.dispatch.model';
+    if (_activeMode == ChatPageMode.normal) {
+      return _applyConversationModelOverride(
+        providerProfileId: providerProfileId,
+        modelId: modelId,
+      );
+    }
     final currentSelection = _activeDispatchSceneSelection;
+    if (_activeMode == ChatPageMode.agent && _currentConversationId == null) {
+      return _choosePendingAgentModel(
+        providerProfileId: providerProfileId,
+        modelId: modelId,
+      );
+    }
+    final runtime = _activeMode == ChatPageMode.agent ? _activeRuntime : null;
     if (currentSelection != null &&
         currentSelection.providerProfileId == providerProfileId &&
-        currentSelection.modelId == modelId) {
-      return;
-    }
-    if (_activeMode == ChatPageMode.agent && _isAiResponding) {
-      if (mounted) {
-        showToast(
-          LegacyTextLocalizer.localize('请等待当前 Agent 任务完成后再切换模型。'),
-          type: ToastType.error,
+        currentSelection.modelId == modelId &&
+        runtime?.isApplyingPendingConfig != true) {
+      if (runtime != null) {
+        _runtimeCoordinator.dropPendingSessionConfig(
+          runtime: runtime,
+          configId: 'model',
         );
       }
       return;
@@ -585,23 +595,50 @@ mixin _ChatPageModelContextMixin on _ChatPageStateBase {
           sessionId != null &&
           sessionId.isNotEmpty &&
           currentSelection?.providerProfileId == providerProfileId;
-      if (updateExistingSession) {
+      final choice = ChatConfigChoice(
+        sessionId: sessionId ?? '',
+        agentId: _activeAcpAgentId,
+        configId: 'model',
+        value: modelId,
+        role: ChatConfigChoiceRole.model,
+        providerProfileId: providerProfileId,
+        updatesSession: updateExistingSession,
+        onSettled: (error) => _onPendingDispatchModelSettled(
+          conversationId: runtime?.conversationId,
+          modelId: modelId,
+          error: error,
+        ),
+      );
+      var deferred = false;
+      if (runtime != null && _isAiResponding && !updateExistingSession) {
+        // Another provider replaces the connection of the running reply.
+        _runtimeCoordinator.deferSessionConfig(
+          runtime: runtime,
+          choice: choice,
+        );
+        deferred = true;
+      } else {
         // Model changes within the same connection belong to the existing
         // ACP session. Disconnecting here invalidates an empty session before
         // its first prompt and leaves the composer holding that stale id.
-        await AgentRuntimeService.setSessionConfigOption(
-          sessionId: sessionId,
-          conversationId: _currentConversationId,
-          agentId: _activeAcpAgentId,
-          configId: 'model',
-          value: modelId,
-        );
+        deferred =
+            await _runtimeCoordinator.chooseSessionConfig(
+              runtime: runtime,
+              conversationId: _currentConversationId,
+              choice: choice,
+            ) ==
+            null;
       }
-      await SceneModelConfigService.saveSceneModelBinding(
-        sceneId: sceneId,
-        providerProfileId: providerProfileId,
-        modelId: modelId,
-      );
+      if (deferred) {
+        if (mounted && selectionSerial == _dispatchSceneModelSelectionSerial) {
+          showToast(
+            LegacyTextLocalizer.isEnglish
+                ? '$modelId applies after this reply'
+                : '本次回复结束后切换到 $modelId',
+          );
+        }
+        return;
+      }
       if (!mounted ||
           selectionSerial != _dispatchSceneModelSelectionSerial ||
           targetGeneration != _conversationTargetRequestId)
@@ -629,6 +666,51 @@ mixin _ChatPageModelContextMixin on _ChatPageStateBase {
         type: ToastType.error,
       );
     }
+  }
+
+  /// A new chat has no record yet. The choice is stored with its first prompt.
+  Future<void> _choosePendingAgentModel({
+    required String providerProfileId,
+    required String modelId,
+  }) async {
+    final changesProvider =
+        _activeDispatchSceneSelection?.providerProfileId != providerProfileId;
+    setState(() {
+      _pendingAgentModelSelection = _ChatModelOverrideSelection(
+        providerProfileId: providerProfileId,
+        modelId: modelId,
+      );
+      _activeAgentModelId = modelId;
+    });
+    if (changesProvider) await _loadAgentModelOptions(force: true);
+    if (!mounted) return;
+    showToast(
+      LegacyTextLocalizer.localize('Agent 模型已切换到 $modelId'),
+      type: ToastType.success,
+    );
+  }
+
+  void _onPendingDispatchModelSettled({
+    required int? conversationId,
+    required String modelId,
+    required Object? error,
+  }) {
+    if (!mounted) return;
+    if (error != null) {
+      showToast(
+        LegacyTextLocalizer.localize('更新 Agent 模型失败：$error'),
+        type: ToastType.error,
+      );
+      return;
+    }
+    final isTarget =
+        _activeMode == ChatPageMode.agent &&
+        _currentConversationId == conversationId;
+    if (isTarget) setState(() => _activeAgentModelId = modelId);
+    unawaited(() async {
+      await _loadNormalChatModelContext();
+      if (mounted && isTarget) await _loadAgentModelOptions(force: true);
+    }());
   }
 
   @override

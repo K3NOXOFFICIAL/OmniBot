@@ -2,9 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui/features/home/pages/permission_guide/permission_guide_detail_page.dart';
 import 'package:ui/features/home/pages/permission_guide/permission_guide_page.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/theme/app_theme.dart';
 
 void main() {
+  // These tests check the Chinese text.
+  setUp(
+    () => LegacyTextLocalizer.setResolvedLocale(const Locale('zh')),
+  );
+  tearDown(LegacyTextLocalizer.clearResolvedLocale);
+
   testWidgets('permission guide keeps its brand when the window narrows', (
     tester,
   ) async {

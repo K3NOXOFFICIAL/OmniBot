@@ -189,7 +189,7 @@ class _CommandOverlayState extends State<CommandOverlay> {
         TextButton.icon(
           onPressed: _showOpenClawConfigDialog,
           icon: Icon(Icons.settings, size: 16, color: labelColor),
-          label: Text('配置', style: TextStyle(fontSize: 12, color: labelColor)),
+          label: Text(LegacyTextLocalizer.localize('配置'), style: TextStyle(fontSize: 12, color: labelColor)),
           style: TextButton.styleFrom(
             visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -613,7 +613,7 @@ class _CommandOverlayState extends State<CommandOverlay> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'OpenClaw 配置',
+                          LegacyTextLocalizer.localize('OpenClaw 配置'),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -632,17 +632,17 @@ class _CommandOverlayState extends State<CommandOverlay> {
                         const SizedBox(height: 6),
                         TextField(
                           controller: _openClawTokenController,
-                          decoration: const InputDecoration(
-                            labelText: 'Token（可选）',
-                            hintText: '为空表示无需 token',
+                          decoration: InputDecoration(
+                            labelText: LegacyTextLocalizer.localize('Token（可选）'),
+                            hintText: LegacyTextLocalizer.localize('为空表示无需 token'),
                             isDense: true,
                           ),
                         ),
                         const SizedBox(height: 6),
                         TextField(
                           controller: _openClawUserIdController,
-                          decoration: const InputDecoration(
-                            labelText: 'User ID（可选）',
+                          decoration: InputDecoration(
+                            labelText: LegacyTextLocalizer.localize('User ID（可选）'),
                             isDense: true,
                           ),
                         ),
@@ -677,7 +677,7 @@ class _CommandOverlayState extends State<CommandOverlay> {
                                   ),
                                 ),
                                 Text(
-                                  '手动录制',
+                                  LegacyTextLocalizer.localize('手动录制'),
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: panelSecondaryTextColor,
@@ -712,7 +712,7 @@ class _CommandOverlayState extends State<CommandOverlay> {
                                 ),
                               ),
                               Text(
-                                '配置',
+                                LegacyTextLocalizer.localize('配置'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: panelSecondaryTextColor,
@@ -893,7 +893,7 @@ class _OpenClawConfigDialogState extends State<_OpenClawConfigDialog> {
       },
       child: OmniGlassAlertDialog(
         scrollable: true,
-        title: const Text('OpenClaw 配置'),
+        title: Text(LegacyTextLocalizer.localize('OpenClaw 配置')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -908,17 +908,17 @@ class _OpenClawConfigDialogState extends State<_OpenClawConfigDialog> {
             const SizedBox(height: 8),
             TextField(
               controller: _tokenController,
-              decoration: const InputDecoration(labelText: 'Token（可选）'),
+              decoration: InputDecoration(labelText: LegacyTextLocalizer.localize('Token（可选）')),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _userIdController,
-              decoration: const InputDecoration(labelText: 'User ID（可选）'),
+              decoration: InputDecoration(labelText: LegacyTextLocalizer.localize('User ID（可选）')),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => _close(), child: const Text('取消')),
+          TextButton(onPressed: () => _close(), child: Text(LegacyTextLocalizer.localize('取消'))),
           ElevatedButton(
             onPressed: () => _close(
               _OpenClawConfigDraft(
@@ -927,7 +927,7 @@ class _OpenClawConfigDialogState extends State<_OpenClawConfigDialog> {
                 userId: _userIdController.text,
               ),
             ),
-            child: const Text('保存'),
+            child: Text(LegacyTextLocalizer.localize('保存')),
           ),
         ],
       ),

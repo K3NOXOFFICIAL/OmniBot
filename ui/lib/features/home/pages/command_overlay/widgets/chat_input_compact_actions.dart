@@ -1,6 +1,12 @@
 part of 'chat_input_area.dart';
 
-enum _CompactComposerAction { images, files, permissions }
+enum _CompactComposerAction {
+  images,
+  photo,
+  files,
+  folder,
+  permissions,
+}
 
 extension _CompactComposerActions on _ChatInputAreaStateBase {
   Rect? _compactActionsAnchor(BuildContext buttonContext) {
@@ -21,12 +27,20 @@ extension _CompactComposerActions on _ChatInputAreaStateBase {
     );
   }
 
+  /// The model and settings menu lists the permissions already. The plus menu
+  /// offers them only for an agent that has no such menu.
+  bool get _plusMenuOffersPermissions =>
+      _shouldShowAgentPermissionSelector && widget.runtimeConfigButton == null;
+
+  /// The web chat has no phone sources and keeps its own names.
+  bool get _hasPhoneSources => widget.onTakePhoto != null;
+
   Widget _buildCompactAddButton() {
     final english = Localizations.localeOf(context).languageCode == 'en';
     final canOpen =
         widget.onPickImages != null ||
         widget.onPickAttachment != null ||
-        _shouldShowAgentPermissionSelector;
+        _plusMenuOffersPermissions;
     return FlClashPopupSource(
       glass: false,
       color: Colors.transparent,
@@ -36,7 +50,9 @@ extension _CompactComposerActions on _ChatInputAreaStateBase {
         padding: EdgeInsets.zero,
         tooltip: widget.isEditingUserMessage
             ? (english ? 'Exit editing' : '退出编辑')
-            : (english ? 'Attachments and permissions' : '附件与权限'),
+            : _plusMenuOffersPermissions
+            ? (english ? 'Attachments and permissions' : '附件与权限')
+            : (english ? 'Attachments' : '附件'),
         icon: AnimatedRotation(
           key: const ValueKey('chat-input-add-or-cancel-edit-icon'),
           turns: widget.isEditingUserMessage ? 0.125 : 0,
@@ -86,17 +102,35 @@ extension _CompactComposerActions on _ChatInputAreaStateBase {
                 _CompactComposerMenuRow(
                   action: _CompactComposerAction.images,
                   icon: LucideIcons.image,
-                  title: english ? 'Photos' : '图片',
+                  title: _hasPhoneSources
+                      ? context.l10n.chatAttachPhotoLibrary
+                      : (english ? 'Photos' : '图片'),
                   onTap: () => handle.dismiss(_CompactComposerAction.images),
+                ),
+              if (widget.onTakePhoto != null)
+                _CompactComposerMenuRow(
+                  action: _CompactComposerAction.photo,
+                  icon: LucideIcons.camera,
+                  title: context.l10n.chatAttachTakePhoto,
+                  onTap: () => handle.dismiss(_CompactComposerAction.photo),
                 ),
               if (widget.onPickAttachment != null)
                 _CompactComposerMenuRow(
                   action: _CompactComposerAction.files,
                   icon: LucideIcons.paperclip,
-                  title: english ? 'Files' : '文件',
+                  title: _hasPhoneSources
+                      ? context.l10n.chatAttachFilesAndApps
+                      : (english ? 'Files' : '文件'),
                   onTap: () => handle.dismiss(_CompactComposerAction.files),
                 ),
-              if (_shouldShowAgentPermissionSelector)
+              if (widget.onPickFolder != null)
+                _CompactComposerMenuRow(
+                  action: _CompactComposerAction.folder,
+                  icon: LucideIcons.folder,
+                  title: context.l10n.chatAttachFolder,
+                  onTap: () => handle.dismiss(_CompactComposerAction.folder),
+                ),
+              if (_plusMenuOffersPermissions)
                 _CompactComposerMenuRow(
                   action: _CompactComposerAction.permissions,
                   icon: LucideIcons.shield,
@@ -123,6 +157,10 @@ extension _CompactComposerActions on _ChatInputAreaStateBase {
           await widget.onPickImages?.call();
         case _CompactComposerAction.files:
           await widget.onPickAttachment?.call();
+        case _CompactComposerAction.photo:
+          await widget.onTakePhoto?.call();
+        case _CompactComposerAction.folder:
+          await widget.onPickFolder?.call();
         case _CompactComposerAction.permissions:
           await _openAgentPermissionMenu(
             anchorContext,

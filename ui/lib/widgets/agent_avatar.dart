@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/widgets/omni_glass.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:ui/services/agent_avatar_service.dart';
@@ -78,7 +79,7 @@ class _AgentAvatarButtonState extends State<AgentAvatarButton> {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: widget.tooltip,
+      message: LegacyTextLocalizer.localize(widget.tooltip),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _openPicker,
@@ -373,7 +374,7 @@ class _AgentAvatarPickerDialogState extends State<_AgentAvatarPickerDialog> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Agent 头像',
+                    LegacyTextLocalizer.localize('Agent 头像'),
                     style: TextStyle(
                       color: palette.textPrimary,
                       fontSize: 17,
@@ -383,7 +384,7 @@ class _AgentAvatarPickerDialogState extends State<_AgentAvatarPickerDialog> {
                   ),
                 ),
                 IconButton(
-                  tooltip: '关闭',
+                  tooltip: LegacyTextLocalizer.localize('关闭'),
                   visualDensity: VisualDensity.compact,
                   onPressed: () => Navigator.of(context).pop(),
                   icon: Icon(
@@ -481,7 +482,7 @@ class _LocalAvatarPickerButton extends StatelessWidget {
               const SizedBox(width: 11),
               Expanded(
                 child: Text(
-                  '从相册选择并裁剪',
+                  LegacyTextLocalizer.localize('从相册选择并裁剪'),
                   style: TextStyle(
                     color: palette.textPrimary,
                     fontSize: 14,
@@ -586,7 +587,7 @@ class _AgentAvatarCropDialogState extends State<_AgentAvatarCropDialog> {
   Future<Uint8List> _renderCroppedAvatar(double cropSize) async {
     final image = _image;
     if (image == null) {
-      throw StateError('图片还没有加载完成');
+      throw StateError(LegacyTextLocalizer.localize('图片还没有加载完成'));
     }
 
     final effectiveScale = _baseScale(cropSize) * _scale;
@@ -630,7 +631,7 @@ class _AgentAvatarCropDialogState extends State<_AgentAvatarCropDialog> {
     croppedImage.dispose();
     picture.dispose();
     if (byteData == null) {
-      throw StateError('头像裁剪失败');
+      throw StateError(LegacyTextLocalizer.localize('头像裁剪失败'));
     }
     return byteData.buffer.asUint8List();
   }
@@ -754,7 +755,7 @@ class _AgentAvatarCropDialogState extends State<_AgentAvatarCropDialog> {
                   children: [
                     Expanded(
                       child: Text(
-                        '裁剪头像',
+                        LegacyTextLocalizer.localize('裁剪头像'),
                         style: TextStyle(
                           color: palette.textPrimary,
                           fontSize: 17,
@@ -764,7 +765,7 @@ class _AgentAvatarCropDialogState extends State<_AgentAvatarCropDialog> {
                       ),
                     ),
                     IconButton(
-                      tooltip: '关闭',
+                      tooltip: LegacyTextLocalizer.localize('关闭'),
                       visualDensity: VisualDensity.compact,
                       onPressed: _isSaving
                           ? null
@@ -782,7 +783,7 @@ class _AgentAvatarCropDialogState extends State<_AgentAvatarCropDialog> {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 40),
                     child: Text(
-                      '图片加载失败，请重新选择',
+                      LegacyTextLocalizer.localize('图片加载失败，请重新选择'),
                       style: TextStyle(
                         color: palette.textSecondary,
                         fontSize: 13,
@@ -794,7 +795,7 @@ class _AgentAvatarCropDialogState extends State<_AgentAvatarCropDialog> {
                   _buildCropViewport(cropSize.toDouble()),
                 const SizedBox(height: 12),
                 Text(
-                  '拖动或双指缩放，圆框内即头像',
+                  LegacyTextLocalizer.localize('拖动或双指缩放，圆框内即头像'),
                   style: TextStyle(
                     color: palette.textTertiary,
                     fontSize: 12,
@@ -818,7 +819,7 @@ class _AgentAvatarCropDialogState extends State<_AgentAvatarCropDialog> {
                           ),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                        child: const Text('取消'),
+                        child: Text(LegacyTextLocalizer.localize('取消')),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -845,7 +846,7 @@ class _AgentAvatarCropDialogState extends State<_AgentAvatarCropDialog> {
                                       .onPrimary,
                                 ),
                               )
-                            : const Text('设为头像'),
+                            : Text(LegacyTextLocalizer.localize('设为头像')),
                       ),
                     ),
                   ],

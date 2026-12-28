@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.plugin.official
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.baselib.llm.AssistantToolCall
 import cn.com.omnimind.bot.agent.AgentCallback
@@ -113,11 +114,11 @@ class OmniFlowManagementToolHandler(context: Context) : ToolHandler {
 
     private fun summary(toolName: String, payload: Map<String, Any?>): String = when (toolName) {
         OmniFlowManagementTools.LIST_FUNCTIONS ->
-            "已读取 ${payload["count"] ?: 0} 个复用指令"
+            t("已读取 ${payload["count"] ?: 0} 个复用指令", "Read ${payload["count"] ?: 0} reusable commands")
         OmniFlowManagementTools.LIST_RUN_LOGS ->
-            "已读取 ${payload["count"] ?: (payload["runs"] as? List<*>)?.size ?: 0} 个 RunLog"
-        OmniFlowManagementTools.SAVE_FUNCTION -> "RunLog 已注册为复用指令"
-        else -> "OmniFlow 操作已完成"
+            t("已读取 ${payload["count"] ?: (payload["runs"] as? List<*>)?.size ?: 0} 个 RunLog", "Read ${payload["count"] ?: (payload["runs"] as? List<*>)?.size ?: 0} RunLogs")
+        OmniFlowManagementTools.SAVE_FUNCTION -> t("RunLog 已注册为复用指令", "RunLog registered as a reusable command")
+        else -> t("OmniFlow 操作已完成", "OmniFlow action completed")
     }
 
     private suspend fun developerOverrideResult(
@@ -161,10 +162,10 @@ class OmniFlowManagementToolHandler(context: Context) : ToolHandler {
         return ToolExecutionResult.ContextResult(
             toolName = toolName,
             summaryText = when (toolName) {
-                OmniFlowManagementTools.GET_PYTHON_OVERRIDE -> "已读取 OmniFlow Python 开发覆盖层"
-                OmniFlowManagementTools.APPLY_PYTHON_OVERRIDE -> "Python 修改已校验并热重载"
-                OmniFlowManagementTools.CLEAR_PYTHON_OVERRIDE -> "已恢复固定版本 OmniFlow runtime"
-                else -> "OmniFlow Python worker 已重载"
+                OmniFlowManagementTools.GET_PYTHON_OVERRIDE -> t("已读取 OmniFlow Python 开发覆盖层", "OmniFlow Python development overlay read")
+                OmniFlowManagementTools.APPLY_PYTHON_OVERRIDE -> t("Python 修改已校验并热重载", "Python changes verified and hot reloaded")
+                OmniFlowManagementTools.CLEAR_PYTHON_OVERRIDE -> t("已恢复固定版本 OmniFlow runtime", "The pinned OmniFlow runtime version was restored")
+                else -> t("OmniFlow Python worker 已重载", "OmniFlow Python worker reloaded")
             },
             previewJson = encoded,
             rawResultJson = encoded,
@@ -217,3 +218,5 @@ private fun jsonElementToManagementValue(
         else -> value.content
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

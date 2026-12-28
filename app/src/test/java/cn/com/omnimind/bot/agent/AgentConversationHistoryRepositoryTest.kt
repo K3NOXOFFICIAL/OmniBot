@@ -157,6 +157,71 @@ class AgentConversationHistoryRepositoryTest {
         assertEquals(3, snapshot.size)
     }
 
+    private fun plan(entries: List<AgentConversationEntry>, through: String, cutoff: Long?) =
+        AgentConversationHistoryRepository.planBranch(entries, through, cutoff)
+
+    @Test
+    fun `a branch has the history through the chosen reply in chat order`() {
+        val entries = listOf(
+            entry("reply-2", "agent", "assistant_message", 400, 6),
+            entry("user-1", "normal", "user_message", 100, 1),
+            entry("reply-1", "agent", "assistant_message", 200, 5),
+            entry("raw", "agent", "stream_event", 150, 2),
+            entry("user-2", "agent", "user_message", 300, 4),
+        )
+        val branch = requireNotNull(plan(entries, "reply-1", null))
+        assertEquals(listOf("user-1", "reply-1"), branch.entries.map { it.entryId })
+        assertEquals(0, branch.summarizedCount)
+        assertNull(plan(entries, "unknown", null))
+        assertNull("a raw event is no message", plan(entries, "raw", null))
+    }
+
+    @Test
+    fun `a branch keeps the summary only when it covers nothing that was left out`() {
+        val entries = (1L..6L).map { entry("e$it", "agent", "assistant_message", it * 100, it) }
+        assertEquals(3, plan(entries, "e5", 3)?.summarizedCount)
+        assertEquals(3, plan(entries, "e3", 3)?.summarizedCount)
+        assertEquals(0, plan(entries, "e2", 3)?.summarizedCount)
+        assertEquals("the cutoff entry is gone", 0, plan(entries, "e5", 99)?.summarizedCount)
+        // e2 was stored early but belongs after the branch point.
+        val moved = entries.map { if (it.id == 2L) it.copy(createdAt = 550) else it }
+        assertEquals(0, plan(moved, "e5", 3)?.summarizedCount)
+    }
+
+    @Test
+    fun `an entry that the summary does not cover stays behind the cutoff of the branch`() {
+        // Stored after the summary, but with an earlier time than the summarized entries.
+        val late = entry("late", "agent", "user_message", 150, 9)
+        val entries = (1L..4L).map { entry("e$it", "agent", "assistant_message", it * 100, it) } + late
+        val branch = requireNotNull(plan(entries, "e4", 3))
+        assertEquals(listOf("e1", "e2", "e3", "late", "e4"), branch.entries.map { it.entryId })
+        assertEquals(3, branch.summarizedCount)
+    }
+
+    @Test
+    fun `the prompt history stays valid without a deleted reply`() {
+        fun message(id: Long, type: String, text: String) = entry("e$id", "agent", type, id, id).copy(
+            payloadJson = """{"id":"e$id","type":1,"content":{"text":"$text"}}""",
+        )
+        val tool = entry("task-tool-1", "agent", "tool_event", 2, 2).copy(
+            payloadJson = """{"toolName":"terminal","argsJson":"{}","summary":"done"}""",
+        )
+        val turn = listOf(message(1, "user_message", "one"), tool, message(3, "assistant_message", "answer"))
+        val next = listOf(message(4, "user_message", "two"), tool.copy(id = 5, entryId = "task-tool-2", createdAt = 5),
+            message(6, "assistant_message", "second answer"))
+        fun roles(entries: List<AgentConversationEntry>) =
+            AgentConversationHistorySupport.buildPromptSeedFromEntries(entries).historyMessages
+        assertEquals(listOf("user", "assistant", "tool", "assistant", "user", "assistant", "tool", "assistant"),
+            roles(turn + next).map { it.role })
+        for (remaining in listOf(turn.take(1) + next, turn + next.take(1))) {
+            val messages = roles(remaining)
+            val calls = messages.flatMap { it.toolCalls.orEmpty() }.map { it.id }
+            assertEquals(calls, messages.filter { it.role == "tool" }.map { it.toolCallId })
+            assertEquals(1, calls.size)
+        }
+        assertEquals(listOf("user", "user"), roles(turn.take(1) + next.take(1)).map { it.role })
+    }
+
     @Test
     fun `paged merged history advances beyond duplicate compatibility rows`() {
         val canonical = (1..100).map { index ->

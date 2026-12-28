@@ -859,7 +859,7 @@ class ProviderConnectionTab extends StatelessWidget {
                       onPressed: readOnly || isBusy ? null : onSave,
                       style: FilledButton.styleFrom(
                         backgroundColor: palette.accentPrimary,
-                        foregroundColor: Colors.white,
+                        foregroundColor: context.onAccent,
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         minimumSize: const Size.fromHeight(42),
                         shape: RoundedRectangleBorder(

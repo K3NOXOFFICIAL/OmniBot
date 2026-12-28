@@ -5,6 +5,7 @@ import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.i18n.LocalizedText
 import cn.com.omnimind.baselib.i18n.PromptLocale
 import cn.com.omnimind.baselib.util.OmniLog
+import cn.com.omnimind.bot.workspace.PublicStorageAccess
 import com.tencent.mmkv.MMKV
 import java.io.File
 
@@ -79,6 +80,9 @@ object AgentPromptSettingsStore {
     private const val TAG = "AgentPromptSettings"
     private const val KEY_SOUL = "agent_soul_setting_v1"
     private const val KEY_CHAT_PROMPT = "agent_chat_prompt_setting_v1"
+    private const val KEY_PERSONALIZATION = "agent_personalization_v1"
+    // Set once the legacy prompt files were imported; later runs only delete them.
+    private const val KEY_LEGACY_MIGRATED = "agent_prompt_legacy_migrated_v1"
     private const val LEGACY_AGENT_RELATIVE_PATH = "workspace/.omnibot/agent"
     private const val LEGACY_EXTERNAL_AGENT_PATH =
         "${AgentWorkspaceManager.LEGACY_EXTERNAL_ROOT_PATH}/.omnibot/agent"
@@ -92,18 +96,26 @@ object AgentPromptSettingsStore {
             legacyDirectories.forEach { directory ->
                 deleteLegacyFile(File(directory, "config.json"))
             }
+            val migrated = mmkv?.containsKey(KEY_LEGACY_MIGRATED) == true
+            // Without the permission the shared-storage copy is hidden, not absent.
+            val legacyFilesVisible = PublicStorageAccess.isGranted()
             val soulReady = ensureSetting(
                 mmkv = mmkv,
                 key = KEY_SOUL,
                 legacyFiles = legacyDirectories.map { File(it, "SOUL.md") },
-                defaultValue = defaultSoul(appContext)
+                migrated = migrated,
+                legacyFilesVisible = legacyFilesVisible
             )
             val chatReady = ensureSetting(
                 mmkv = mmkv,
                 key = KEY_CHAT_PROMPT,
                 legacyFiles = legacyDirectories.map { File(it, "CHAT.md") },
-                defaultValue = defaultChatPrompt(appContext)
+                migrated = migrated,
+                legacyFilesVisible = legacyFilesVisible
             )
+            if (!migrated && soulReady && chatReady) {
+                mmkv?.encode(KEY_LEGACY_MIGRATED, true)
+            }
 
             legacyDirectories.forEach { directory ->
                 if (soulReady) {
@@ -125,16 +137,20 @@ object AgentPromptSettingsStore {
 
     fun readSoul(context: Context): String {
         initializeAndCleanupLegacyFiles(context)
-        return runCatching { MMKV.defaultMMKV().decodeString(KEY_SOUL) }
-            .getOrNull()
-            ?: defaultSoul(context)
+        return storedOrCurrentDefault(
+            context,
+            runCatching { MMKV.defaultMMKV().decodeString(KEY_SOUL) }.getOrNull(),
+            defaultSoulSetting
+        )
     }
 
     fun readChatPrompt(context: Context): String {
         initializeAndCleanupLegacyFiles(context)
-        return runCatching { MMKV.defaultMMKV().decodeString(KEY_CHAT_PROMPT) }
-            .getOrNull()
-            ?: defaultChatPrompt(context)
+        return storedOrCurrentDefault(
+            context,
+            runCatching { MMKV.defaultMMKV().decodeString(KEY_CHAT_PROMPT) }.getOrNull(),
+            defaultChatPromptSetting
+        )
     }
 
     fun writeSoul(context: Context, content: String): String {
@@ -143,6 +159,34 @@ object AgentPromptSettingsStore {
 
     fun writeChatPrompt(context: Context, content: String): String {
         return writeSetting(context, KEY_CHAT_PROMPT, content)
+    }
+
+    /** The stored personalization; unreadable content counts as not configured. */
+    fun readPersonalization(): AgentPersonalization = runCatching(::loadPersonalization).getOrElse {
+        OmniLog.w(TAG, "failed to read personalization: ${it.message}")
+        AgentPersonalization()
+    }
+
+    private fun loadPersonalization(): AgentPersonalization =
+        AgentPersonalization.decode(MMKV.defaultMMKV().decodeString(KEY_PERSONALIZATION).orEmpty())
+
+    /** Validates [content] before it is stored. */
+    fun writePersonalization(context: Context, content: String): AgentPersonalization {
+        val next = AgentPersonalization.decode(content)
+        writeSetting(context, KEY_PERSONALIZATION, next.encode())
+        return next
+    }
+
+    /**
+     * Saves the settings page's [content] or the [feedback] notes without touching the other.
+     * Fails if the stored value is unreadable: an edit based on an empty value would erase it.
+     */
+    @Synchronized
+    fun editPersonalization(context: Context, content: String?, feedback: String?): AgentPersonalization =
+        writePersonalization(context, storedForEdit().withEdit(content, feedback).encode())
+
+    private fun storedForEdit(): AgentPersonalization = runCatching(::loadPersonalization).getOrElse {
+        throw IllegalStateException("The stored personalization is unreadable, so it was not changed.", it)
     }
 
     private fun writeSetting(context: Context, key: String, content: String): String {
@@ -163,14 +207,20 @@ object AgentPromptSettingsStore {
         mmkv: MMKV?,
         key: String,
         legacyFiles: List<File>,
-        defaultValue: String
+        migrated: Boolean,
+        legacyFilesVisible: Boolean
     ): Boolean {
         mmkv ?: return false
-        if (mmkv.containsKey(key)) {
+        if (migrated || mmkv.containsKey(key)) {
             return true
         }
-        val value = firstReadableLegacyValue(legacyFiles) ?: defaultValue
-        return mmkv.encode(key, normalizeContent(value))
+        // An unedited default is not stored, so it follows the current language.
+        val value = firstReadableLegacyValue(legacyFiles)
+        if (value != null) {
+            return mmkv.encode(key, normalizeContent(value))
+        }
+        // A legacy file that cannot be read yet is tried again later, not deleted unread.
+        return legacyFilesVisible && legacyFiles.none { it.isFile }
     }
 
     private fun firstReadableLegacyValue(files: List<File>): String? {
@@ -211,16 +261,13 @@ object AgentPromptSettingsStore {
         }
     }
 
-    private fun defaultSoul(context: Context): String {
-        return normalizeContent(
-            defaultSoulSetting.resolve(AppLocaleManager.resolvePromptLocale(context))
-        )
-    }
-
-    private fun defaultChatPrompt(context: Context): String {
-        return normalizeContent(
-            defaultChatPromptSetting.resolve(AppLocaleManager.resolvePromptLocale(context))
-        )
+    /** A stored copy of either language's default reads as the default of the current language. */
+    private fun storedOrCurrentDefault(context: Context, stored: String?, defaults: LocalizedText): String {
+        val current = normalizeContent(defaults.resolve(AppLocaleManager.resolvePromptLocale(context)))
+        return when (stored) {
+            null, normalizeContent(defaults.zhCN), normalizeContent(defaults.enUS) -> current
+            else -> stored
+        }
     }
 
     private fun normalizeContent(content: String): String {

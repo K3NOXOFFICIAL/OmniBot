@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.web
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.CharacterCodingException
@@ -37,7 +38,7 @@ internal object WebResponseDecoder {
     fun decode(response: WebHttpResponse): DecodedWebResponse {
         val bytes = response.bytes
         if (bytes.size > WebHttpTransport.MAX_RESPONSE_BYTES) {
-            throw WebRequestException("WEB_DECODE_LIMIT", "网页响应超过解码容量限制")
+            throw WebRequestException("WEB_DECODE_LIMIT", t("网页响应超过解码容量限制", "The web response exceeds the decoding size limit"))
         }
         val bom = when {
             bytes.startsWith(0xef, 0xbb, 0xbf) -> "UTF-8" to 3
@@ -52,7 +53,7 @@ internal object WebResponseDecoder {
         val declared = response.contentType?.toMediaTypeOrNull()
 
         if (declared == null && bom == null && hasBinarySignature(prefixBytes)) {
-            throw WebRequestException("BINARY_CONTENT", "响应包含二进制文件内容，请使用其他合适的工具处理")
+            throw WebRequestException("BINARY_CONTENT", t("响应包含二进制文件内容，请使用其他合适的工具处理", "The response contains binary file content. Use another suitable tool"))
         }
 
         val mime = declared?.let { "${it.type}/${it.subtype}" }?.lowercase(Locale.ROOT)
@@ -61,7 +62,7 @@ internal object WebResponseDecoder {
         if (!isReadableMime(mime)) {
             throw WebRequestException(
                 "UNSUPPORTED_CONTENT_TYPE",
-                "此网址内容类型（$mime）不是可直接读取的文本网页，请改用浏览器或下载工具",
+                t("此网址内容类型（$mime）不是可直接读取的文本网页，请改用浏览器或下载工具", "The content type of this URL ($mime) is not a directly readable text page. Use the browser or a download tool"),
             )
         }
 
@@ -79,7 +80,7 @@ internal object WebResponseDecoder {
         val charset = try {
             Charset.forName(charsetName.trim())
         } catch (_: IllegalArgumentException) {
-            throw WebRequestException("UNSUPPORTED_CHARSET", "网页声明了当前环境不支持的字符编码: $charsetName")
+            throw WebRequestException("UNSUPPORTED_CHARSET", t("网页声明了当前环境不支持的字符编码: $charsetName", "The web page declares a character encoding that is not supported here: $charsetName"))
         }
 
         var lossy = false
@@ -91,7 +92,7 @@ internal object WebResponseDecoder {
         }
 
         if (text.any(::isBinaryControl)) {
-            throw WebRequestException("BINARY_CONTENT", "响应包含二进制控制字符，不能作为网页正文读取")
+            throw WebRequestException("BINARY_CONTENT", t("响应包含二进制控制字符，不能作为网页正文读取", "The response contains binary control characters and cannot be read as web page text"))
         }
         return DecodedWebResponse(text, mime, charset.name(), lossy)
     }
@@ -135,11 +136,11 @@ internal object WebResponseDecoder {
         val output = CharBuffer.allocate(capacity)
         val result = decoder.decode(input, output, endOfInput)
         if (result.isError) result.throwException()
-        if (result.isOverflow) throw WebRequestException("WEB_DECODE_LIMIT", "网页解码超过容量限制")
+        if (result.isOverflow) throw WebRequestException("WEB_DECODE_LIMIT", t("网页解码超过容量限制", "Web page decoding exceeds the size limit"))
         if (endOfInput) {
             val flushed = decoder.flush(output)
             if (flushed.isError) flushed.throwException()
-            if (flushed.isOverflow) throw WebRequestException("WEB_DECODE_LIMIT", "网页解码超过容量限制")
+            if (flushed.isOverflow) throw WebRequestException("WEB_DECODE_LIMIT", t("网页解码超过容量限制", "Web page decoding exceeds the size limit"))
         }
         output.flip()
         return output.toString()
@@ -163,3 +164,5 @@ internal object WebResponseDecoder {
     private fun ByteArray.startsWith(vararg prefix: Int): Boolean =
         size >= prefix.size && prefix.indices.all { (this[it].toInt() and 0xff) == prefix[it] }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

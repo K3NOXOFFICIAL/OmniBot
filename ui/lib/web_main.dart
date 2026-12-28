@@ -61,7 +61,7 @@ class _WebChatAppState extends State<WebChatApp> {
       if (mounted && _bootstrap != null) {
         setState(() {
           _bootstrap = null;
-          _error = '连接已过期，请重新输入访问令牌';
+          _error = LegacyTextLocalizer.localize('连接已过期，请重新输入访问令牌');
         });
       }
     };
@@ -91,8 +91,8 @@ class _WebChatAppState extends State<WebChatApp> {
       if (mounted) {
         _error = switch (error) {
           WebChatFailure(status: 401) => null,
-          WebChatFailure(status: 403) => '令牌无效或当前网络不允许访问',
-          _ => '无法连接手机，请检查本机服务后重试',
+          WebChatFailure(status: 403) => LegacyTextLocalizer.localize('令牌无效或当前网络不允许访问'),
+          _ => LegacyTextLocalizer.localize('无法连接手机，请检查本机服务后重试'),
         };
       }
     } finally {
@@ -167,8 +167,8 @@ class _WebChatAppState extends State<WebChatApp> {
                           autocorrect: false,
                           enableSuggestions: false,
                           decoration: InputDecoration(
-                            labelText: '访问令牌',
-                            helperText: '在手机「设置 → 本机服务」中查看',
+                            labelText: LegacyTextLocalizer.localize('访问令牌'),
+                            helperText: LegacyTextLocalizer.localize('在手机「设置 → 本机服务」中查看'),
                             errorText: _error,
                           ),
                           onSubmitted: (value) => _connect(value),
@@ -178,7 +178,7 @@ class _WebChatAppState extends State<WebChatApp> {
                           width: double.infinity,
                           child: FilledButton(
                             onPressed: () => _connect(_token.text),
-                            child: const Text('连接手机'),
+                            child: Text(LegacyTextLocalizer.localize('连接手机')),
                           ),
                         ),
                       ],

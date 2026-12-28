@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/services/omnibot_resource_service.dart';
 
 class WorkspaceMountEntry {
@@ -150,21 +151,21 @@ class WorkspaceMountService {
 
     final sourceDirectory = Directory(_normalizePath(sourcePath));
     if (!sourceDirectory.existsSync()) {
-      throw ArgumentError('目录不存在：${sourceDirectory.path}');
+      throw ArgumentError(LegacyTextLocalizer.localize('目录不存在：${sourceDirectory.path}'));
     }
     if (FileSystemEntity.typeSync(sourceDirectory.path) !=
         FileSystemEntityType.directory) {
-      throw ArgumentError('仅支持挂载文件夹：${sourceDirectory.path}');
+      throw ArgumentError(LegacyTextLocalizer.localize('仅支持挂载文件夹：${sourceDirectory.path}'));
     }
 
     final canonicalRoot = _resolveExistingDirectoryPath(normalizedRoot);
     final canonicalSource = _resolveExistingDirectoryPath(sourceDirectory.path);
     if (canonicalSource == canonicalRoot ||
         canonicalSource.startsWith('$canonicalRoot/')) {
-      throw ArgumentError('不能把 workspace 目录自身再次挂载到 /workspace。');
+      throw ArgumentError(LegacyTextLocalizer.localize('不能把 workspace 目录自身再次挂载到 /workspace。'));
     }
     if (canonicalRoot.startsWith('$canonicalSource/')) {
-      throw ArgumentError('不能把 workspace 的父级目录直接挂载进 /workspace。');
+      throw ArgumentError(LegacyTextLocalizer.localize('不能把 workspace 的父级目录直接挂载进 /workspace。'));
     }
 
     final linkPath = _normalizePath('$canonicalRoot/$normalizedAlias');
@@ -181,7 +182,7 @@ class WorkspaceMountService {
           existingMount.sourcePath == canonicalSource) {
         return existingMount;
       }
-      throw ArgumentError('/workspace/$normalizedAlias 已存在，请更换挂载名称。');
+      throw ArgumentError(LegacyTextLocalizer.localize('/workspace/$normalizedAlias 已存在，请更换挂载名称。'));
     }
 
     final link = Link(linkPath);
@@ -206,7 +207,7 @@ class WorkspaceMountService {
     final normalizedLinkPath = _normalizePath(linkPath);
     if (FileSystemEntity.typeSync(normalizedLinkPath, followLinks: false) !=
         FileSystemEntityType.link) {
-      throw ArgumentError('挂载入口不存在：$normalizedLinkPath');
+      throw ArgumentError(LegacyTextLocalizer.localize('挂载入口不存在：$normalizedLinkPath'));
     }
     Link(normalizedLinkPath).deleteSync();
   }
@@ -240,22 +241,22 @@ class WorkspaceMountService {
   static String? validateAlias(String alias) {
     final trimmed = alias.trim();
     if (trimmed.isEmpty) {
-      return '挂载名称不能为空';
+      return LegacyTextLocalizer.localize('挂载名称不能为空');
     }
     if (trimmed == '.' || trimmed == '..') {
-      return '挂载名称不能为 . 或 ..';
+      return LegacyTextLocalizer.localize('挂载名称不能为 . 或 ..');
     }
     if (trimmed.contains('/')) {
-      return '挂载名称不能包含 /';
+      return LegacyTextLocalizer.localize('挂载名称不能包含 /');
     }
     if (trimmed.contains('\\')) {
-      return '挂载名称不能包含 \\';
+      return LegacyTextLocalizer.localize('挂载名称不能包含 \\');
     }
     if (trimmed.contains('\u0000')) {
-      return '挂载名称包含非法字符';
+      return LegacyTextLocalizer.localize('挂载名称包含非法字符');
     }
     if (trimmed == '.omnibot' || trimmed.startsWith('.omnibot/')) {
-      return '挂载名称不能与内部目录冲突';
+      return LegacyTextLocalizer.localize('挂载名称不能与内部目录冲突');
     }
     return null;
   }

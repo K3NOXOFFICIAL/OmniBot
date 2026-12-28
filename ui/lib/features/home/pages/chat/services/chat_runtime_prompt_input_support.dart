@@ -445,6 +445,53 @@ extension ChatRuntimePromptInputSupport on ChatConversationRuntimeCoordinator {
     _notifyRuntimeListeners();
   }
 
+  /// Moves a waiting draft to the front and sends it as soon as no turn runs,
+  /// also from a paused queue. [stopForQueuedPrompt] then ends a running turn.
+  /// Returns false once the draft was dispatched, or while it is being edited,
+  /// and throws when its Agent no longer owns the conversation.
+  bool prioritizeQueuedPrompt({
+    required int conversationId,
+    required String mode,
+    required String promptId,
+  }) {
+    final runtime = runtimeFor(conversationId: conversationId, mode: mode);
+    if (runtime == null) return false;
+    final index = runtime.pendingPrompts.indexWhere(
+      (item) => item.id == promptId,
+    );
+    if (index == -1 || runtime._pendingPromptAdmissions.contains(promptId)) {
+      return false;
+    }
+    if (_queuedAgentWasReplaced(runtime, runtime.pendingPrompts[index])) {
+      throw StateError('The conversation Agent has changed.');
+    }
+    final waiting = runtime._sendAfterStop;
+    if (waiting?.promptId == promptId) return true;
+    final prompt = runtime.pendingPrompts.removeAt(index);
+    // A second request waits right behind the one already stopping the run.
+    runtime.pendingPrompts.insert(
+      waiting == null
+          ? 0
+          : 1 +
+                runtime.pendingPrompts.indexWhere(
+                  (item) => item.id == waiting.promptId,
+                ),
+      prompt,
+    );
+    runtime._sendAfterStop ??= (
+      promptId: promptId,
+      runId: runtime.currentDispatchTurnId,
+    );
+    unawaited(
+      _persistPromptQueue(runtime).catchError((Object error) {
+        debugPrint('Unable to persist prompt queue order: $error');
+      }),
+    );
+    _notifyRuntimeListeners();
+    unawaited(_drainQueuedPrompts(runtime));
+    return true;
+  }
+
   void _withdrawSendAfterStop(
     ChatConversationRuntimeState runtime,
     String promptId,
@@ -613,6 +660,13 @@ extension ChatRuntimePromptInputSupport on ChatConversationRuntimeCoordinator {
         // Preserve the exact input before the RPC can consume it. Recovery only
         // offers this as an unconfirmed draft, never as an automatic new prompt.
         await _persistSteeringReceipt(runtime);
+        // A message steered out of the queue must not stay executable there: a
+        // restart would drop the receipt and send it a second time.
+        if (runtime.pendingPrompts.any((item) => item.id == requestId)) {
+          runtime.pendingPrompts.removeWhere((item) => item.id == requestId);
+          _notifyRuntimeListeners();
+          await _persistPromptQueue(runtime);
+        }
         final result = await _awaitSteeringAnswer(
           runtime,
           turnId,
@@ -780,6 +834,13 @@ extension ChatRuntimePromptInputSupport on ChatConversationRuntimeCoordinator {
           runtime._sendAfterStop = null;
           runtime.promptQueuePaused = true;
           return;
+        }
+        // Settings chosen during the reply come first. The queue can change
+        // meanwhile, so every condition above is checked again.
+        final pendingConfig = settleSessionConfig(runtime);
+        if (pendingConfig != null) {
+          await pendingConfig;
+          continue;
         }
         final prompt = runtime.pendingPrompts.removeAt(0);
         final needsReopen =

@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.plugin.official.agentweb
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.baselib.llm.AssistantToolCall
 import cn.com.omnimind.bot.agent.AgentCallback
@@ -364,18 +365,20 @@ private fun JsonObject.reasoningEffort(): String? =
     get("reasoning_effort")?.jsonPrimitive?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
 
 private fun AgentWebOperationResult.summary(): String = when (code) {
-    AgentWebResultCode.OPENED -> "已在系统浏览器打开 ${service.displayName}"
-    AgentWebResultCode.RUNNING -> "${service.displayName} 正在运行"
-    AgentWebResultCode.STARTING -> "${service.displayName} 正在启动"
-    AgentWebResultCode.STOPPED -> "已停止 ${service.displayName}"
-    AgentWebResultCode.NOT_RUNNING -> "${service.displayName} 未在运行"
-    AgentWebResultCode.RUNTIME_MISSING -> "${service.displayName} 尚未安装"
-    AgentWebResultCode.PROVIDER_REQUIRED -> "尚未配置统一 Dispatch Provider"
-    AgentWebResultCode.MODEL_REQUIRED -> "尚未选择统一 Dispatch 模型"
-    AgentWebResultCode.UNSUPPORTED_PROVIDER -> "当前 Provider 不受 ${service.displayName} 支持"
-    AgentWebResultCode.START_FAILED -> "${service.displayName} 启动失败"
-    AgentWebResultCode.STOP_FAILED -> "${service.displayName} 停止失败"
-    AgentWebResultCode.URL_TIMEOUT -> "等待 ${service.displayName} 就绪超时"
-    AgentWebResultCode.BROWSER_UNAVAILABLE -> "没有可用的系统浏览器"
-    AgentWebResultCode.PAIRING_FAILED -> "${service.displayName} 浏览器登录链接生成失败，请重试"
+    AgentWebResultCode.OPENED -> t("已在系统浏览器打开 ${service.displayName}", "Opened ${service.displayName} in the system browser")
+    AgentWebResultCode.RUNNING -> t("${service.displayName} 正在运行", "${service.displayName} is running")
+    AgentWebResultCode.STARTING -> t("${service.displayName} 正在启动", "${service.displayName} is starting")
+    AgentWebResultCode.STOPPED -> t("已停止 ${service.displayName}", "${service.displayName} stopped")
+    AgentWebResultCode.NOT_RUNNING -> t("${service.displayName} 未在运行", "${service.displayName} is not running")
+    AgentWebResultCode.RUNTIME_MISSING -> t("${service.displayName} 尚未安装", "${service.displayName} is not installed")
+    AgentWebResultCode.PROVIDER_REQUIRED -> t("尚未配置统一 Dispatch Provider", "The shared Dispatch provider is not configured")
+    AgentWebResultCode.MODEL_REQUIRED -> t("尚未选择统一 Dispatch 模型", "The shared Dispatch model is not selected")
+    AgentWebResultCode.UNSUPPORTED_PROVIDER -> t("当前 Provider 不受 ${service.displayName} 支持", "${service.displayName} does not support the current provider")
+    AgentWebResultCode.START_FAILED -> t("${service.displayName} 启动失败", "${service.displayName} failed to start")
+    AgentWebResultCode.STOP_FAILED -> t("${service.displayName} 停止失败", "${service.displayName} failed to stop")
+    AgentWebResultCode.URL_TIMEOUT -> t("等待 ${service.displayName} 就绪超时", "Timed out waiting for ${service.displayName}")
+    AgentWebResultCode.BROWSER_UNAVAILABLE -> t("没有可用的系统浏览器", "No system browser is available")
+    AgentWebResultCode.PAIRING_FAILED -> t("${service.displayName} 浏览器登录链接生成失败，请重试", "Could not create the browser sign-in link for ${service.displayName}. Try again")
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

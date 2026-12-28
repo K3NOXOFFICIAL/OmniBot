@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.runtime
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.account.AccountApiException
 import cn.com.omnimind.baselib.account.AccountRepository
 import com.google.gson.Gson
@@ -29,10 +30,10 @@ internal class NaCloudConnection(
         fun officialBaseUrl(raw: String, debug: Boolean): String {
             val url = raw.trim().trimEnd('/').toHttpUrl()
             require(url.username.isEmpty() && url.password.isEmpty() && url.query == null && url.fragment == null && url.encodedPath == "/") {
-                "Cloud 地址必须是不带路径或凭证的服务入口。"
+                t("Cloud 地址必须是不带路径或凭证的服务入口。", "The Cloud address must be the service root without a path or credentials.")
             }
             require(url.scheme == "https" || (debug && url.scheme == "http" && url.host in setOf("127.0.0.1", "::1"))) {
-                "Cloud 连接必须使用 HTTPS。"
+                t("Cloud 连接必须使用 HTTPS。", "The Cloud connection must use HTTPS.")
             }
             return url.toString().trimEnd('/')
         }
@@ -67,7 +68,7 @@ internal class NaCloudConnection(
             }).build()
             return naHttpResponse(client, authenticated, retryReads) { response ->
                 if (managed && response.code == 401) {
-                    throw AccountApiException(401, "authentication_required", "登录已失效，请重新连接。")
+                    throw AccountApiException(401, "authentication_required", t("登录已失效，请重新连接。", "Your sign-in has expired. Connect again."))
                 }
                 consume(response)
             }.also { currentCoroutineContext().ensureActive() }
@@ -94,18 +95,20 @@ internal class NaCloudConnection(
         }
         var state = workspace("GET")
         if (state["workspace"] == null && allowClaim) state = workspace("POST")
-        check(state["executionAvailable"] == true) { "云端空间尚未准备好，请稍后重试。" }
+        check(state["executionAvailable"] == true) { t("云端空间尚未准备好，请稍后重试。", "The cloud space is not ready yet. Try again later.") }
     }
 }
 
 internal fun naCloudPublicError(status: Int, raw: Any?): String {
     val code = (raw as? Map<*, *>)?.get("code")?.toString()
     return when (code) {
-        "cloud_entitlement_required" -> "当前账号尚未开通 Na 云端使用权限。"
-        "cloud_entitlement_expired" -> "当前账号的 Na 云端使用权限已到期。"
-        "cloud_capacity_exhausted" -> "Na 云端名额已满，请联系管理员。"
-        "cloud_runtime_unavailable", "cloud_workspace_required" -> "云端空间尚未准备好，请稍后重试。"
-        "account_authorization_unavailable" -> "账号服务暂时不可用，请稍后重试。"
-        else -> if (status == 401) "登录已失效，请重新登录。" else "Na 云端请求失败（HTTP $status）。"
+        "cloud_entitlement_required" -> t("当前账号尚未开通 Na 云端使用权限。", "This account does not have access to Na cloud yet.")
+        "cloud_entitlement_expired" -> t("当前账号的 Na 云端使用权限已到期。", "The Na cloud access of this account has expired.")
+        "cloud_capacity_exhausted" -> t("Na 云端名额已满，请联系管理员。", "Na cloud is full. Contact the administrator.")
+        "cloud_runtime_unavailable", "cloud_workspace_required" -> t("云端空间尚未准备好，请稍后重试。", "The cloud space is not ready yet. Try again later.")
+        "account_authorization_unavailable" -> t("账号服务暂时不可用，请稍后重试。", "The account service is temporarily unavailable. Try again later.")
+        else -> if (status == 401) t("登录已失效，请重新登录。", "Your sign-in has expired. Sign in again.") else t("Na 云端请求失败（HTTP $status）。", "The Na cloud request failed (HTTP ${status}).")
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

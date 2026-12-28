@@ -62,6 +62,92 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeModeSystem => 'System';
 
   @override
+  String get themePresetTitle => 'Theme preset';
+
+  @override
+  String get themePresetSubtitle => 'A complete look for light and dark';
+
+  @override
+  String get themePresetOriginal => 'Original';
+
+  @override
+  String get themePresetTrueBlack => 'True black';
+
+  @override
+  String get themePresetPink => 'Pink';
+
+  @override
+  String get themePresetOcean => 'Ocean';
+
+  @override
+  String get themePresetForest => 'Forest';
+
+  @override
+  String get themePresetSunset => 'Sunset';
+
+  @override
+  String get themeAccentTitle => 'Accent color';
+
+  @override
+  String get themeAccentSubtitle => 'Lightness adapts so text stays readable';
+
+  @override
+  String get themeAccentHexLabel => 'Hex color';
+
+  @override
+  String get themeAccentHexError => 'Enter 6 hex digits, for example #2C7FEB';
+
+  @override
+  String get themeResetTitle => 'Reset theme to default';
+
+  @override
+  String get lookTextScaleTitle => 'Interface text size';
+
+  @override
+  String get lookTextScaleSubtitle =>
+      'Scales all app text on top of the Android font size';
+
+  @override
+  String get lookSpacingTitle => 'Message spacing';
+
+  @override
+  String get lookSpacingSubtitle => 'Space between chat messages';
+
+  @override
+  String get lookSpacingComfortable => 'Comfortable';
+
+  @override
+  String get lookSpacingCompact => 'Compact';
+
+  @override
+  String get lookBubbleRadiusTitle => 'Bubble corners';
+
+  @override
+  String get lookBubbleRadiusSubtitle => 'Corner radius of your messages';
+
+  @override
+  String get lookCodeSizeTitle => 'Code block text size';
+
+  @override
+  String get lookCodeSizeSubtitle => 'Relative to the chat text size';
+
+  @override
+  String get lookShowTokensTitle => 'Show token usage';
+
+  @override
+  String get lookShowTokensSubtitle =>
+      'Input, output and cache counts below answers';
+
+  @override
+  String get lookShowTimesTitle => 'Show answer times';
+
+  @override
+  String get lookShowTimesSubtitle => 'Duration and finish time below answers';
+
+  @override
+  String get lookResetTitle => 'Reset text and chat look';
+
+  @override
   String get languageTitle => 'Language';
 
   @override
@@ -153,6 +239,27 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsHideRecentsSubtitle =>
       'Hide the app from the recent tasks list when enabled';
+
+  @override
+  String get settingsAssistantTitle => 'Default digital assistant';
+
+  @override
+  String get settingsAssistantSubtitle =>
+      'Start the voice assistant with the system gesture or button';
+
+  @override
+  String get settingsAssistantSelected => 'Selected';
+
+  @override
+  String get settingsAssistantNotSelected => 'Not selected';
+
+  @override
+  String get settingsAssistantNote =>
+      'Android gives the default digital assistant SMS and call log permissions. There is no wake word.';
+
+  @override
+  String get settingsAssistantOpenFailed =>
+      'Could not open the system assistant settings';
 
   @override
   String get settingsRecentConversationsOnlyTitle =>
@@ -1022,9 +1129,85 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelProviderInvalidBaseUrl => 'Enter a valid http(s) Base URL';
 
   @override
+  String get modelProviderAdvancedSummary =>
+      'Request endpoint, custom headers & request options';
+
+  @override
+  String get modelProviderRequestOptions => 'Request options';
+
+  @override
+  String get modelProviderRequestOptionDefault => 'Leave blank for the default';
+
+  @override
+  String get modelProviderRequestOptionsFixHint =>
+      'Open Advanced Settings, correct the value, then save.';
+
+  @override
+  String get modelProviderExtraBodyLabel => 'Extra request fields (JSON)';
+
+  @override
+  String get modelProviderExtraBodyHelper =>
+      'Added to every request to this provider. Stored encrypted.';
+
+  @override
+  String get modelProviderExtraBodyUnreadable =>
+      'Could not load the saved fields. Leave blank to keep them.';
+
+  @override
+  String get modelProviderExtraBodyInvalid =>
+      'Extra fields must be a valid JSON object';
+
+  @override
+  String modelProviderExtraBodyReserved(Object keys) {
+    return 'These fields cannot be set here: $keys';
+  }
+
+  @override
+  String get modelProviderTimeoutLabel => 'Timeout (seconds)';
+
+  @override
+  String get modelProviderTimeoutInvalid =>
+      'Timeout must be a whole number from 1 to 3600';
+
+  @override
+  String get modelProviderMaxRetriesLabel => 'Maximum retries';
+
+  @override
+  String get modelProviderMaxRetriesInvalid =>
+      'Maximum retries must be a whole number from 0 to 5';
+
+  @override
   String modelProviderFetchedModels(Object count) {
     return 'Fetched $count models';
   }
+
+  @override
+  String modelProviderFetchingElapsed(int seconds) {
+    return 'Fetching models… $seconds s';
+  }
+
+  @override
+  String get modelProviderFetchOutdated =>
+      'The connection changed while fetching';
+
+  @override
+  String get modelProviderFetchAgain => 'Fetch again';
+
+  @override
+  String get modelProviderListHelp =>
+      'Shows what the provider sends for this key.';
+
+  @override
+  String modelProviderEnableManyTitle(int count) {
+    return 'Enable $count models?';
+  }
+
+  @override
+  String get modelProviderEnableManyMessage =>
+      'They will be available in scenes and chat.';
+
+  @override
+  String get modelProviderEnableManyConfirm => 'Enable';
 
   @override
   String modelProviderFetchFailed(Object error) {
@@ -1621,6 +1804,143 @@ class AppLocalizationsEn extends AppLocalizations {
   String get workspaceMemoryMd => 'MEMORY.md (Long-term Memory)';
 
   @override
+  String get personalizationTitle => 'Personality & instructions';
+
+  @override
+  String get personalizationSubtitle => 'Choose how agents answer you';
+
+  @override
+  String get personalizationAppliesNote =>
+      'Applies from your next message, in new and existing sessions.';
+
+  @override
+  String get personalizationLoadFailed => 'Failed to load personality settings';
+
+  @override
+  String get personalizationRetry => 'Retry';
+
+  @override
+  String get personalizationSave => 'Save';
+
+  @override
+  String get personalizationSaved => 'Personality settings saved';
+
+  @override
+  String get personalizationSaveFailed =>
+      'Not saved. Your changes are still here; try again.';
+
+  @override
+  String get personalizationGlobalSection => 'All agents';
+
+  @override
+  String get personalizationPreset => 'Personality preset';
+
+  @override
+  String get personalizationPresetBalanced => 'Balanced';
+
+  @override
+  String get personalizationPresetConcise => 'Concise';
+
+  @override
+  String get personalizationPresetFriendly => 'Friendly';
+
+  @override
+  String get personalizationPresetCriticalReviewer => 'Critical reviewer';
+
+  @override
+  String get personalizationPresetTeacher => 'Teacher';
+
+  @override
+  String get personalizationPersonality => 'Your own description';
+
+  @override
+  String get personalizationPersonalityHint =>
+      'For example: curious, calm, with dry humor';
+
+  @override
+  String get personalizationTone => 'Tone';
+
+  @override
+  String get personalizationToneNeutral => 'Neutral';
+
+  @override
+  String get personalizationToneWarm => 'Warm';
+
+  @override
+  String get personalizationToneDirect => 'Direct';
+
+  @override
+  String get personalizationToneFormal => 'Formal';
+
+  @override
+  String get personalizationLength => 'Answer length';
+
+  @override
+  String get personalizationLengthShort => 'Short';
+
+  @override
+  String get personalizationLengthMedium => 'Medium';
+
+  @override
+  String get personalizationLengthDetailed => 'Detailed';
+
+  @override
+  String get personalizationLanguage => 'Answer language';
+
+  @override
+  String get personalizationLanguageHint => 'For example: English';
+
+  @override
+  String get personalizationInstructions => 'Custom instructions';
+
+  @override
+  String get personalizationInstructionsHint =>
+      'What should agents know or always do?';
+
+  @override
+  String get personalizationNotSet => 'Not set';
+
+  @override
+  String get personalizationUseGlobal => 'Same as all agents';
+
+  @override
+  String get personalizationOverridesSection => 'Per agent';
+
+  @override
+  String get personalizationOverridesNote =>
+      'Empty fields use the settings for all agents.';
+
+  @override
+  String get personalizationOverrideActive => 'Has its own settings';
+
+  @override
+  String get personalizationOverrideClear => 'Clear own settings';
+
+  @override
+  String personalizationOverrideLimit(Object count) {
+    return 'At most $count agents can have their own settings.';
+  }
+
+  @override
+  String get personalizationAgentsLoadFailed =>
+      'The agent list could not be loaded.';
+
+  @override
+  String get personalizationTooLong => 'Too long. Shorten the text to save.';
+
+  @override
+  String get personalizationUnsavedTitle => 'Discard changes?';
+
+  @override
+  String get personalizationUnsavedBody => 'Your changes are not saved.';
+
+  @override
+  String get personalizationKeepEditing => 'Keep editing';
+
+  @override
+  String get personalizationDiscard => 'Discard';
+
+  @override
   String get alpineNodeJs => 'Node.js Runtime';
 
   @override
@@ -1666,20 +1986,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alpineDetectFailed => 'Failed to detect terminal environment';
 
   @override
-  String get alpineBootTasksLoadFailed => 'Failed to load boot tasks';
+  String get alpineBootTasksLoadFailed => 'Failed to load services';
 
   @override
   String get alpineConfigOpenFailed =>
       'Failed to open terminal environment config';
 
   @override
-  String get alpineBootTaskAdded => 'Boot task added';
+  String get alpineBootTaskAdded => 'Service added';
 
   @override
-  String get alpineBootTaskUpdated => 'Boot task updated';
+  String get alpineBootTaskUpdated => 'Service updated';
 
   @override
-  String get alpineBootTaskSaveFailed => 'Failed to save boot task';
+  String get alpineBootTaskSaveFailed => 'Failed to save the service';
 
   @override
   String get alpineBootEnabled => 'Enabled auto-start on app launch';
@@ -1688,10 +2008,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alpineBootDisabled => 'Disabled auto-start';
 
   @override
-  String get alpineBootTaskUpdateFailed => 'Failed to update task';
+  String get alpineBootTaskUpdateFailed => 'Failed to update the service';
 
   @override
-  String get alpineDeleteBootTask => 'Delete Boot Task';
+  String get alpineDeleteBootTask => 'Delete service';
 
   @override
   String alpineDeleteBootTaskMsg(Object name) {
@@ -1699,16 +2019,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get alpineBootTaskDeleted => 'Boot task deleted';
+  String get alpineBootTaskDeleted => 'Service deleted';
 
   @override
-  String get alpineBootTaskDeleteFailed => 'Failed to delete task';
+  String get alpineBootTaskDeleteFailed => 'Failed to delete the service';
 
   @override
   String get alpineCommandSent => 'Start command sent';
 
   @override
-  String get alpineStartFailed => 'Failed to start task';
+  String get alpineStartFailed => 'Failed to start the service';
 
   @override
   String get alpineDetecting => 'Detecting environment';
@@ -1731,24 +2051,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get alpineBootTasks => 'Boot Tasks';
+  String get alpineBootTasks => 'Services';
 
   @override
   String get alpineBootTasksDesc =>
-      'When Omnibot opens, enabled tasks are checked in the background and commands are started in the corresponding ReTerminal session. Suitable for persistent services.';
+      'Commands that keep running in the terminal. Enabled services start when Omnibot opens.';
 
   @override
-  String get alpineAddTask => 'Add Task';
+  String get alpineAddTask => 'Add service';
 
   @override
   String get alpineOpenTerminal => 'Open Terminal';
 
   @override
   String get alpineNoTasksDesc =>
-      'No tasks. You can add persistent commands like `python app.py`, `node server.js`, or `./start.sh`.';
+      'No services yet. Add a command that should keep running, such as `python app.py` or `node server.js`.';
 
   @override
-  String get alpineBootOnAppOpen => 'Start after app opens on boot';
+  String get alpineBootOnAppOpen => 'Starts with the app';
 
   @override
   String get alpineNotEnabled => 'Not enabled';
@@ -1757,7 +2077,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alpineRunning => 'Running';
 
   @override
-  String get alpineStartNow => 'Start Now';
+  String get alpineStartNow => 'Start';
 
   @override
   String get alpineEdit => 'Edit';
@@ -1769,19 +2089,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alpineVersionNotFound => 'Not detected';
 
   @override
-  String get alpineTaskNameHint => 'Enter task name';
+  String get alpineTaskNameHint => 'Enter a service name';
 
   @override
   String get alpineCommandHint => 'Enter start command';
 
   @override
-  String get alpineEditBootTask => 'Edit Boot Task';
+  String get alpineEditBootTask => 'Edit service';
 
   @override
-  String get alpineAddBootTask => 'Add Boot Task';
+  String get alpineAddBootTask => 'Add service';
 
   @override
-  String get alpineTaskName => 'Task Name';
+  String get alpineTaskName => 'Service name';
 
   @override
   String get alpineTaskNameExample => 'e.g., Local API service';
@@ -1838,7 +2158,214 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeDrawerScheduled => 'Scheduled';
 
   @override
+  String get agentGroupChatYou => 'You';
+
+  @override
+  String get agentGroupChatFormerMember => 'Former member';
+
+  @override
+  String get agentGroupChatEmpty =>
+      'No messages yet. Write something to start.';
+
+  @override
+  String get agentGroupChatInputHint => 'Message the group, @ to mention';
+
+  @override
+  String get agentGroupChatSend => 'Send';
+
+  @override
+  String agentGroupChatAnswering(String name) {
+    return '$name is answering';
+  }
+
+  @override
+  String agentGroupChatTurns(int used, int max) {
+    return '$used of $max turns';
+  }
+
+  @override
+  String get agentGroupChatStop => 'Stop';
+
+  @override
+  String get agentGroupChatResume => 'Resume';
+
+  @override
+  String agentGroupChatConsent(String name) {
+    return 'The next reply is from $name, a different agent. It would receive messages that may contain personal data. Resume allows this until your next message.';
+  }
+
+  @override
+  String agentGroupChatApproval(String name) {
+    return '$name waits for your approval';
+  }
+
+  @override
+  String get agentGroupChatOpenConversation => 'Open conversation';
+
+  @override
+  String agentGroupChatPassed(String name) {
+    return '$name had nothing to add';
+  }
+
+  @override
+  String get agentGroupChatMessageFailed => 'This message failed.';
+
+  @override
+  String get agentGroupChatMute => 'Mute';
+
+  @override
+  String get agentGroupChatUnmute => 'Unmute';
+
+  @override
+  String get agentGroupChatRename => 'Rename';
+
+  @override
+  String get agentGroupChatRemove => 'Remove';
+
+  @override
+  String agentGroupChatRemoveConfirm(String name) {
+    return 'Remove $name from the group? The member conversation is archived.';
+  }
+
+  @override
+  String get agentGroupChatDelete => 'Delete group';
+
+  @override
+  String get agentGroupChatDeleteConfirm =>
+      'The group and its messages are deleted. The member conversations are archived.';
+
+  @override
+  String get agentGroupChatNobodyAnswers =>
+      'Every agent this message asks is muted. Unmute one or mention another agent.';
+
+  @override
+  String get agentGroupChatActionFailed =>
+      'That did not work. Please try again.';
+
+  @override
+  String get agentGroupsTitle => 'Group chats';
+
+  @override
+  String get agentGroupsEmpty => 'No group chats yet.';
+
+  @override
+  String get agentGroupsUnavailable =>
+      'Group chats are not available in this version of the app.';
+
+  @override
+  String get agentGroupsLoadFailed => 'Could not load group chats.';
+
+  @override
+  String get agentGroupsRetry => 'Retry';
+
+  @override
+  String get agentGroupsStateRunning => 'Running';
+
+  @override
+  String get agentGroupsStateApproval => 'Needs approval';
+
+  @override
+  String get agentGroupsStatePaused => 'Paused';
+
+  @override
+  String get agentGroupNew => 'New group';
+
+  @override
+  String get agentGroupEdit => 'Edit group';
+
+  @override
+  String get agentGroupTitleLabel => 'Group name';
+
+  @override
+  String get agentGroupTitleRequired => 'Enter a group name.';
+
+  @override
+  String get agentGroupMembers => 'Members';
+
+  @override
+  String get agentGroupMembersHint =>
+      'Pick 2 to 6 agents. The same agent can join more than once.';
+
+  @override
+  String get agentGroupMemberName => 'Name';
+
+  @override
+  String get agentGroupMemberRole => 'Role (optional)';
+
+  @override
+  String get agentGroupNameRequired => 'Enter a name.';
+
+  @override
+  String get agentGroupNameDuplicate => 'Another member already has this name.';
+
+  @override
+  String get agentGroupRemoveMember => 'Remove member';
+
+  @override
+  String get agentGroupAddAgent => 'Add an agent';
+
+  @override
+  String get agentGroupAgentUnavailable => 'This agent cannot join a group.';
+
+  @override
+  String get agentGroupAgentsLoadFailed => 'Could not load the agents.';
+
+  @override
+  String get agentGroupTurnPolicy => 'Who replies';
+
+  @override
+  String get agentGroupPolicyMention => 'When mentioned';
+
+  @override
+  String get agentGroupPolicyMentionHint =>
+      'Agents that you @mention reply. Without a mention, every unmuted agent replies.';
+
+  @override
+  String get agentGroupPolicyRoundRobin => 'In turn';
+
+  @override
+  String get agentGroupPolicyRoundRobinHint =>
+      'The agents reply one after another.';
+
+  @override
+  String get agentGroupMaxTurns => 'Turn limit';
+
+  @override
+  String get agentGroupMaxTurnsHint =>
+      'The most replies the agents write before they stop.';
+
+  @override
+  String get agentGroupTokenBudget => 'Token limit (optional)';
+
+  @override
+  String get agentGroupTokenBudgetNone => 'No limit';
+
+  @override
+  String get agentGroupCreate => 'Create group';
+
+  @override
+  String get agentGroupSave => 'Save';
+
+  @override
+  String get agentGroupSaveFailed => 'Could not save the group chat.';
+
+  @override
   String get homeDrawerScheduledTasks => 'Scheduled tasks';
+
+  @override
+  String get scheduleTaskAskBeforePrivileged => 'Ask before privileged actions';
+
+  @override
+  String get scheduleTaskCreate => 'New scheduled task';
+
+  @override
+  String get scheduleTaskTitleLabel => 'Title';
+
+  @override
+  String get scheduleTaskPromptLabel => 'Prompt';
+
+  @override
+  String get scheduleTaskPromptRequired => 'Required: what the agent should do';
 
   @override
   String get homeDrawerPinnedConversations => 'Pinned conversations';
@@ -2093,30 +2620,979 @@ class AppLocalizationsEn extends AppLocalizations {
       'Android GUI Accessibility permission';
 
   @override
-  String modelProviderFetchingElapsed(int seconds) {
-    return 'Fetching models… $seconds s';
+  String get backupTitle => 'Export & Import';
+
+  @override
+  String get backupSubtitle =>
+      'Back up or restore providers, tools and settings';
+
+  @override
+  String get backupExportSection => 'Export';
+
+  @override
+  String get backupImportSection => 'Import';
+
+  @override
+  String get backupEverything => 'Everything';
+
+  @override
+  String get backupCategoryProviders => 'Model providers';
+
+  @override
+  String get backupCategoryMcp => 'MCP servers';
+
+  @override
+  String get backupCategoryModels => 'Model settings';
+
+  @override
+  String get backupCategorySettings => 'App settings';
+
+  @override
+  String get backupCategoryVariables => 'Environment variables';
+
+  @override
+  String get backupIncludeSecrets => 'Include secrets';
+
+  @override
+  String get backupSecretsHint =>
+      'Without secrets, API keys, tokens and variable values are left out. With secrets, the file is encrypted with your password. A lost password cannot be recovered.';
+
+  @override
+  String get backupPassword => 'Password';
+
+  @override
+  String get backupPasswordRepeat => 'Repeat password';
+
+  @override
+  String get backupPasswordTitle => 'This backup is encrypted';
+
+  @override
+  String get backupPasswordTooShort =>
+      'The password needs at least 8 characters';
+
+  @override
+  String get backupPasswordMismatch => 'The passwords do not match';
+
+  @override
+  String get backupExportAction => 'Export to file';
+
+  @override
+  String get backupExported => 'Backup saved';
+
+  @override
+  String get backupChooseFile => 'Choose backup file';
+
+  @override
+  String get backupImportHint =>
+      'You see what changes before anything is imported.';
+
+  @override
+  String get backupPreviewTitle => 'Import this backup?';
+
+  @override
+  String get backupNoOverwrites => 'No existing entries are overwritten.';
+
+  @override
+  String get backupOverwrites => 'These entries are overwritten:';
+
+  @override
+  String get backupWarnings => 'Please note:';
+
+  @override
+  String get backupMcpWarning =>
+      'MCP servers change. Running agents are disconnected.';
+
+  @override
+  String get backupImportAction => 'Import';
+
+  @override
+  String get backupContinue => 'Continue';
+
+  @override
+  String get backupCancel => 'Cancel';
+
+  @override
+  String get backupOk => 'OK';
+
+  @override
+  String get backupImported => 'Backup imported';
+
+  @override
+  String get backupImportFailed => 'Import failed';
+
+  @override
+  String get backupRestartHint =>
+      'Restart the app so that every change takes effect.';
+
+  @override
+  String get backupWarningInvalid => 'invalid entry, skipped';
+
+  @override
+  String get backupWarningAccount => 'account provider, sign in again instead';
+
+  @override
+  String get backupWarningProviderMissing => 'its model provider is missing';
+
+  @override
+  String get backupWarningCredential => 'enter the key again';
+
+  @override
+  String get backupWarningVariable => 'enter the value again';
+
+  @override
+  String get backupWarningBuiltin => 'uses the built-in service instead';
+
+  @override
+  String get backupErrorNotABackup => 'This file is not an OmniBot backup';
+
+  @override
+  String get backupErrorVersion => 'This backup needs a newer app version';
+
+  @override
+  String get backupErrorCorrupt => 'The backup file is damaged';
+
+  @override
+  String get backupErrorWrongPassword =>
+      'Wrong password, or the file was changed';
+
+  @override
+  String get backupErrorWrite =>
+      'The import failed. Your old settings were restored.';
+
+  @override
+  String get backupErrorRestore =>
+      'The import failed and your old settings could not be restored completely. Check your settings.';
+
+  @override
+  String get backupErrorGeneric => 'The backup operation failed';
+
+  @override
+  String chatQueueCount(Object count) {
+    return '$count queued';
   }
 
   @override
-  String get modelProviderFetchOutdated =>
-      'The connection changed while fetching';
+  String get chatQueuePaused => 'Queue paused';
 
   @override
-  String get modelProviderFetchAgain => 'Fetch again';
+  String get chatQueueSendNow => 'Send now';
 
   @override
-  String get modelProviderListHelp =>
-      'Shows what the provider sends for this key.';
+  String get chatQueueEdit => 'Edit queued message';
 
   @override
-  String modelProviderEnableManyTitle(int count) {
-    return 'Enable $count models?';
+  String get chatQueueRemove => 'Remove from queue';
+
+  @override
+  String get chatQueueAttachment => 'Attachment';
+
+  @override
+  String get chatQueueAdded => 'Follow-up queued.';
+
+  @override
+  String get chatQueueAlreadySent => 'This message was already sent.';
+
+  @override
+  String get chatQueueSentToTask =>
+      'Sent. The agent reads it at its next step.';
+
+  @override
+  String get chatQueueUnavailable =>
+      'The message could not be queued. Wait for the current response to finish.';
+
+  @override
+  String get chatQueueNext => 'Queue next';
+
+  @override
+  String get chatQueueSteer => 'Steer';
+
+  @override
+  String get chatQueueHint => 'Add a follow-up…';
+
+  @override
+  String get chatStopAndSend => 'Stop and send now';
+
+  @override
+  String get chatQueueNextDescription =>
+      'Sends your message after the current reply ends';
+
+  @override
+  String get chatQueueSteerDescription =>
+      'Adds your message to the running task, or queues it if the agent cannot take it';
+
+  @override
+  String get chatStopAndSendDescription =>
+      'Stops the current task, then sends your message';
+
+  @override
+  String get chatBusySendSetDefault => 'Set as default';
+
+  @override
+  String get settingsDefaultAgentTitle => 'Default agent';
+
+  @override
+  String get settingsDefaultAgentSubtitle =>
+      'New chats and the home screen start with it';
+
+  @override
+  String get settingsDefaultAgentBuiltIn => 'Omnibot';
+
+  @override
+  String get settingsDefaultAgentPureChat => 'Pure chat';
+
+  @override
+  String get settingsBusySendTitle => 'While the agent is working';
+
+  @override
+  String get settingsBusySendFollowDefault => 'Use default';
+
+  @override
+  String get chatSteerQueuedInstead =>
+      'This task can\'t take additions right now. Message queued.';
+
+  @override
+  String get chatStopFailedQueued =>
+      'The current task could not be stopped. Message queued.';
+
+  @override
+  String get chatSteeringWaiting => 'Waiting to be added';
+
+  @override
+  String get chatSteeringUnconfirmed => 'Follow-up awaiting confirmation';
+
+  @override
+  String get chatSteeringReviewed => 'Reviewed';
+
+  @override
+  String get chatSteeringCheck =>
+      'Check the conversation before sending it again.';
+
+  @override
+  String get vscreenTitle => 'Virtual screen';
+
+  @override
+  String get vscreenSubtitle => 'Let agents use apps on a private screen';
+
+  @override
+  String get vscreenSwitchDesc =>
+      'Agents use apps on a private screen while you keep yours.';
+
+  @override
+  String get vscreenUnavailable =>
+      'The virtual screen needs Shizuku or root access.';
+
+  @override
+  String get vscreenOpenPermissions => 'Open permissions';
+
+  @override
+  String get vscreenLoadFailed => 'The virtual screen could not be loaded.';
+
+  @override
+  String get vscreenRetry => 'Try again';
+
+  @override
+  String get vscreenActionFailed => 'That did not work. Try again.';
+
+  @override
+  String get vscreenNoApp => 'No app open';
+
+  @override
+  String vscreenOwner(String name) {
+    return 'Used by $name';
   }
 
   @override
-  String get modelProviderEnableManyMessage =>
-      'They will be available in scenes and chat.';
+  String vscreenLastAction(String action) {
+    return 'Last action: $action';
+  }
 
   @override
-  String get modelProviderEnableManyConfirm => 'Enable';
+  String get vscreenYouControl => 'You are in control. The agent waits.';
+
+  @override
+  String get vscreenTakeControl => 'Take control';
+
+  @override
+  String get vscreenHandBack => 'Hand back';
+
+  @override
+  String get vscreenStop => 'Stop';
+
+  @override
+  String vscreenPictureLabel(String app) {
+    return 'Live picture of the virtual screen: $app';
+  }
+
+  @override
+  String get vscreenNoPicture => 'No picture';
+
+  @override
+  String get vscreenBlockedTitle => 'This app is blocked';
+
+  @override
+  String get vscreenBlockedDesc =>
+      'Its picture is not shown, and agents cannot use it.';
+
+  @override
+  String get vscreenTextHint => 'Text to type';
+
+  @override
+  String get vscreenSendText => 'Send text';
+
+  @override
+  String get vscreenKeyBack => 'Back';
+
+  @override
+  String get vscreenKeyRecents => 'Recents';
+
+  @override
+  String get vscreenKeyDelete => 'Delete';
+
+  @override
+  String get vscreenKeyEnter => 'Enter';
+
+  @override
+  String get vscreenBlockedApps => 'Blocked apps';
+
+  @override
+  String get vscreenBlockedAppsDesc => 'Agents cannot open or see these apps.';
+
+  @override
+  String get vscreenBlockApp => 'Block an app';
+
+  @override
+  String get vscreenSearchApps => 'Search apps';
+
+  @override
+  String get vscreenNoApps => 'No apps found';
+
+  @override
+  String get vscreenAppsLoadFailed => 'The apps could not be loaded.';
+
+  @override
+  String get vscreenAlwaysBlocked => 'Always blocked';
+
+  @override
+  String vscreenUnblockApp(String name) {
+    return 'Unblock $name';
+  }
+
+  @override
+  String vscreenUnblockTitle(String name) {
+    return 'Unblock $name?';
+  }
+
+  @override
+  String get vscreenUnblockDesc =>
+      'Agents can then open this app and see its content.';
+
+  @override
+  String get vscreenUnblock => 'Unblock';
+
+  @override
+  String get agentFeedbackTitle => 'Feedback';
+
+  @override
+  String get agentFeedbackDescription =>
+      'Notes from your ratings. Notes that are on and have text are sent to your agents with the prompt.';
+
+  @override
+  String get agentFeedbackEmpty =>
+      'Rate an answer in a chat to add a note here.';
+
+  @override
+  String get chatReplyMore => 'More actions';
+
+  @override
+  String get chatReplyCopy => 'Copy';
+
+  @override
+  String get chatReplyRegenerate => 'Regenerate';
+
+  @override
+  String get chatReplyShorter => 'Shorter';
+
+  @override
+  String get chatReplyEasier => 'Easier to understand';
+
+  @override
+  String get chatReplyChangeStyle => 'Change style';
+
+  @override
+  String get chatReplyDetailed => 'More detailed';
+
+  @override
+  String get chatReplyBullets => 'Bullet points';
+
+  @override
+  String get chatReplySteps => 'Step by step';
+
+  @override
+  String get chatReplyFriendly => 'Friendly';
+
+  @override
+  String get chatReplyFormal => 'Formal';
+
+  @override
+  String get chatReplyBranch => 'Branch from here';
+
+  @override
+  String get chatMessageDelete => 'Delete';
+
+  @override
+  String get chatDeleteTurnTitle => 'Delete message and reply?';
+
+  @override
+  String get chatDeleteReplyTitle => 'Delete reply?';
+
+  @override
+  String get chatDeleteTurnBody =>
+      'This deletes your message and its reply. It cannot be undone. The Agent starts a new session from the remaining messages.';
+
+  @override
+  String get chatDeleteReplyBody =>
+      'This deletes only the reply. Your message stays. It cannot be undone. The Agent starts a new session from the remaining messages.';
+
+  @override
+  String chatDeleteFailed(Object reason) {
+    return 'Could not delete: $reason';
+  }
+
+  @override
+  String get chatDeleteHistoryUnavailable =>
+      'older messages could not be loaded';
+
+  @override
+  String get chatBranchOpened => 'Branch opened';
+
+  @override
+  String chatBranchFailed(Object reason) {
+    return 'Could not create the branch: $reason';
+  }
+
+  @override
+  String chatStylePromptLast(Object style) {
+    return 'Rewrite your last reply: $style. Do not run any tools or repeat the work. Answer in the same language as the original reply.';
+  }
+
+  @override
+  String chatStylePromptEarlier(Object style) {
+    return 'Rewrite your earlier reply that begins with the quote below: $style. Do not run any tools or repeat the work. Answer in the same language as the original reply.';
+  }
+
+  @override
+  String get chatStyleShorter => 'shorter, only the key points';
+
+  @override
+  String get chatStyleEasier =>
+      'easier to understand, with simple words and no jargon';
+
+  @override
+  String get chatStyleDetailed =>
+      'more detailed, with explanations and examples';
+
+  @override
+  String get chatStyleBullets => 'as a list of bullet points';
+
+  @override
+  String get chatStyleSteps => 'as step-by-step instructions';
+
+  @override
+  String get chatStyleFriendly => 'in a friendly, casual tone';
+
+  @override
+  String get chatStyleFormal => 'in a formal, professional tone';
+
+  @override
+  String get agentFeedbackGood => 'Good answer';
+
+  @override
+  String get agentFeedbackBad => 'Bad answer';
+
+  @override
+  String get agentFeedbackNoteHint => 'What should agents remember? (optional)';
+
+  @override
+  String get agentFeedbackNoNote => 'No note, so not sent to agents';
+
+  @override
+  String get agentFeedbackOnlyThisAgent => 'Only for this agent';
+
+  @override
+  String get agentFeedbackSave => 'Save';
+
+  @override
+  String get agentFeedbackDelete => 'Delete';
+
+  @override
+  String get agentFeedbackSaveFailed => 'Could not save the feedback';
+
+  @override
+  String get agentFeedbackLoadFailed => 'Could not load the feedback';
+
+  @override
+  String get advancedTitle => 'Advanced';
+
+  @override
+  String get advancedWarning =>
+      'These values change how agents run on this device. Poor values can make them slow or unreliable. Reset a value if something stops working.';
+
+  @override
+  String get advancedSearchHint => 'Search settings';
+
+  @override
+  String get advancedNoMatch => 'No matching settings';
+
+  @override
+  String get advancedLoadFailed => 'Could not load. Tap to retry.';
+
+  @override
+  String advancedDefault(String value) {
+    return 'Default $value';
+  }
+
+  @override
+  String advancedRange(String min, String max) {
+    return 'Range $min–$max';
+  }
+
+  @override
+  String get advancedAppliesLive => 'Applies immediately';
+
+  @override
+  String get advancedAppliesNextTurn => 'Applies from the next message';
+
+  @override
+  String get advancedAppliesAgentRestart => 'Applies after the agent restarts';
+
+  @override
+  String advancedAdjusted(String value, String min, String max) {
+    return 'Set to $value. Allowed: $min–$max.';
+  }
+
+  @override
+  String get advancedOn => 'On';
+
+  @override
+  String get advancedOff => 'Off';
+
+  @override
+  String get advancedSave => 'Save';
+
+  @override
+  String get advancedReset => 'Reset to default';
+
+  @override
+  String get advancedResetAll => 'Reset all';
+
+  @override
+  String get advancedResetAllConfirm =>
+      'Set every value on this page back to its default?';
+
+  @override
+  String get agentQuestionAnswer => 'Answer';
+
+  @override
+  String get agentQuestionAnswered => 'Answered';
+
+  @override
+  String get agentQuestionDismiss => 'Dismiss';
+
+  @override
+  String get agentQuestionNext => 'Next';
+
+  @override
+  String get agentQuestionRecommended => 'Recommended';
+
+  @override
+  String get agentQuestionSelectMany => 'Select all that apply';
+
+  @override
+  String get agentQuestionSendFailed => 'Reply was not sent. Try again.';
+
+  @override
+  String get agentQuestionSubmit => 'Submit';
+
+  @override
+  String get agentQuestionTypeAnswer => 'Type your own answer';
+
+  @override
+  String get diagnosticsCopy => 'Copy diagnostics';
+
+  @override
+  String get diagnosticsCopied => 'Diagnostics copied';
+
+  @override
+  String get diagnosticsOverlay => 'Performance overlay';
+
+  @override
+  String get diagnosticsOverlayHint =>
+      'Shows frame timing graphs until the app restarts.';
+
+  @override
+  String get serviceStateStopped => 'Stopped';
+
+  @override
+  String get serviceStateUnhealthy => 'Unhealthy';
+
+  @override
+  String get serviceStateRestarting => 'Restarting';
+
+  @override
+  String get serviceStateGaveUp => 'Gave up';
+
+  @override
+  String serviceRestartCount(int count) {
+    return 'Restarts: $count';
+  }
+
+  @override
+  String get serviceStop => 'Stop';
+
+  @override
+  String get serviceRestart => 'Restart';
+
+  @override
+  String get serviceStopFailed => 'Failed to stop the service';
+
+  @override
+  String get serviceRestartFailed => 'Failed to restart the service';
+
+  @override
+  String get serviceGaveUpDesc =>
+      'The watchdog stopped after too many restarts.';
+
+  @override
+  String serviceExitCode(int code) {
+    return 'Exit code $code.';
+  }
+
+  @override
+  String get serviceStartAfterReboot => 'Start after reboot';
+
+  @override
+  String get serviceStartAfterRebootDesc =>
+      'Covers enabled services with the watchdog on.';
+
+  @override
+  String get serviceStartAfterRebootFailed =>
+      'Failed to change the reboot setting';
+
+  @override
+  String get serviceWatchdog => 'Watchdog';
+
+  @override
+  String get serviceWatchdogDesc =>
+      'Restarts the service when it crashes or fails its health check. A service that ends normally stays stopped.';
+
+  @override
+  String get serviceRestartDelay => 'Restart delay (seconds)';
+
+  @override
+  String get serviceRestartDelayHelp =>
+      'Wait before the first restart. Later waits get longer.';
+
+  @override
+  String get serviceMaxRestarts => 'Max restarts';
+
+  @override
+  String get serviceWindowMinutes => 'Within (minutes)';
+
+  @override
+  String get serviceMaxRestartsHelp =>
+      'After more restarts than this in that time, the watchdog gives up.';
+
+  @override
+  String get serviceHealthCheck => 'Health check';
+
+  @override
+  String get serviceHealthNone => 'None';
+
+  @override
+  String get serviceHealthTcp => 'Port';
+
+  @override
+  String get serviceHealthHttp => 'URL';
+
+  @override
+  String get serviceHealthCommand => 'Command';
+
+  @override
+  String get serviceHealthTcpHelp =>
+      'Healthy when this port on the device accepts a connection.';
+
+  @override
+  String get serviceHealthHttpHelp =>
+      'Healthy when the URL answers without an error.';
+
+  @override
+  String get serviceHealthCheckCommand => 'Check command';
+
+  @override
+  String get serviceHealthCommandHelp =>
+      'Healthy when the command ends with exit code 0.';
+
+  @override
+  String get serviceHealthInterval => 'Check every (seconds)';
+
+  @override
+  String get serviceHealthFailures => 'Failures before restart';
+
+  @override
+  String get serviceHealthFailuresHelp =>
+      'Failed checks in a row that trigger a restart.';
+
+  @override
+  String serviceRangeError(int min, int max) {
+    return 'Enter a number from $min to $max';
+  }
+
+  @override
+  String get serviceUrlError => 'Enter a valid http or https URL';
+
+  @override
+  String get serviceHealthCommandError => 'Enter a check command';
+
+  @override
+  String get serviceRestartNowTitle => 'Restart now?';
+
+  @override
+  String serviceRestartNowDesc(String name) {
+    return '\"$name\" uses the new command or folder after a restart.';
+  }
+
+  @override
+  String get serviceRestartLater => 'Later';
+
+  @override
+  String get speechTitle => 'Speech';
+
+  @override
+  String get speechSubtitle => 'Dictation and reading replies aloud';
+
+  @override
+  String get speechDictation => 'Dictation';
+
+  @override
+  String get speechDictationHint => 'Tap to dictate or hold to talk';
+
+  @override
+  String speechDictationPrivacy(String name) {
+    return 'Your recording is sent to $name when you finish dictating.';
+  }
+
+  @override
+  String get speechProvider => 'Provider';
+
+  @override
+  String get speechModel => 'Model';
+
+  @override
+  String get speechLanguage => 'Language';
+
+  @override
+  String get speechLanguageAuto => 'Automatic';
+
+  @override
+  String get speechLanguageChinese => 'Chinese';
+
+  @override
+  String get speechLanguageJapanese => 'Japanese';
+
+  @override
+  String get speechReadAloud => 'Read aloud';
+
+  @override
+  String get speechSceneModel => 'Scene model';
+
+  @override
+  String get speechCustomCurl => 'Custom cURL';
+
+  @override
+  String get speechVoice => 'Voice';
+
+  @override
+  String get speechVoiceOther => 'Other voice name';
+
+  @override
+  String get speechSpeed => 'Speed';
+
+  @override
+  String get speechSpeedReset => 'Reset speed';
+
+  @override
+  String get speechStyle => 'Speaking style';
+
+  @override
+  String get speechStyleHint => 'For example: calm and friendly';
+
+  @override
+  String get speechSaveText => 'Save';
+
+  @override
+  String get speechAutoPlay => 'Read replies aloud automatically';
+
+  @override
+  String get speechAutoPlayUnavailable => 'Set up read aloud first';
+
+  @override
+  String speechReadAloudPrivacy(String name) {
+    return 'Text is sent to $name when you play a reply or turn on automatic reading.';
+  }
+
+  @override
+  String get speechPlaybackReady =>
+      'You can play replies or have them read automatically.';
+
+  @override
+  String get speechPlaybackUnbound =>
+      'Choose a provider here or a scene model to play replies.';
+
+  @override
+  String get speechSceneLink => 'Choose the scene model';
+
+  @override
+  String get speechApiKey => 'Set up a model provider API key';
+
+  @override
+  String get speechApiKeyDesc => 'Speech uses the keys of your model providers';
+
+  @override
+  String get speechProviderDeleted =>
+      'The saved provider no longer exists. Choose another one.';
+
+  @override
+  String speechProviderNotReady(String name) {
+    return '$name needs an API key.';
+  }
+
+  @override
+  String get speechNotSet => 'Not set';
+
+  @override
+  String get speechSaved => 'Speech settings saved';
+
+  @override
+  String speechSaveFailed(String error) {
+    return 'Speech settings could not be saved: $error';
+  }
+
+  @override
+  String get speechLoadFailed => 'Speech settings could not be loaded.';
+
+  @override
+  String get speechRetry => 'Try again';
+
+  @override
+  String get speechModelSearch => 'Search or enter a model ID';
+
+  @override
+  String speechModelUseId(String id) {
+    return 'Use \"$id\"';
+  }
+
+  @override
+  String get speechModelFetch => 'Fetch models';
+
+  @override
+  String get speechModelNone => 'No models saved for this provider';
+
+  @override
+  String get speechModelNoMatch => 'No models found';
+
+  @override
+  String get speechModelLikely => 'Speech model';
+
+  @override
+  String get speechTestReadAloud => 'Test read aloud';
+
+  @override
+  String get speechTestDictation => 'Test dictation';
+
+  @override
+  String get speechTestStop => 'Stop';
+
+  @override
+  String get speechTestSample => 'This is how your replies will sound.';
+
+  @override
+  String speechTestListening(int seconds) {
+    return 'Listening… $seconds s';
+  }
+
+  @override
+  String get speechTestTranscribing => 'Transcribing…';
+
+  @override
+  String get speechTestNothingHeard => 'Nothing heard';
+
+  @override
+  String get speechTestPermission => 'Allow the microphone to test dictation.';
+
+  @override
+  String get speechTestFailed => 'The test failed. Try again.';
+
+  @override
+  String get chatAttachPhotoLibrary => 'Photo library';
+
+  @override
+  String get chatAttachTakePhoto => 'Take photo';
+
+  @override
+  String get chatAttachFilesAndApps => 'Files and apps';
+
+  @override
+  String get chatAttachFolder => 'Folder';
+
+  @override
+  String get chatAttachCopying => 'Copying attachment';
+
+  @override
+  String chatAttachCopyProgress(int files, String megabytes) {
+    return 'Files: $files, $megabytes MB';
+  }
+
+  @override
+  String get chatAttachFailed => 'Could not add the attachment. Try again.';
+
+  @override
+  String chatAttachUnreadable(String name) {
+    return 'Could not read $name. Check the connection of the app it comes from.';
+  }
+
+  @override
+  String get chatAttachNoPicker => 'This phone has no file picker.';
+
+  @override
+  String get chatPhotoPermissionDenied =>
+      'Allow the camera in the app settings to take a photo.';
+
+  @override
+  String get chatPhotoNoCamera => 'No camera app found.';
+
+  @override
+  String chatFolderFileCount(int count) {
+    return 'Files: $count';
+  }
+
+  @override
+  String chatFolderSkipped(int count) {
+    return 'Files or folders that could not be read: $count';
+  }
+
+  @override
+  String get chatFolderLimitFiles =>
+      'The folder has more than 500 files. Nothing was attached.';
+
+  @override
+  String get chatFolderLimitSize =>
+      'The folder is larger than 200 MB. Nothing was attached.';
+
+  @override
+  String get chatFolderLimitDepth =>
+      'The folder has more than 12 levels. Nothing was attached.';
+
+  @override
+  String get chatFolderLocalOnly =>
+      'This agent cannot read folders on the phone. Remove the folder or attach single files.';
 }

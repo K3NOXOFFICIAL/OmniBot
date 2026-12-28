@@ -3,6 +3,7 @@ package cn.com.omnimind.bot.agent.runtime
 import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.JsonParser
+import com.tencent.mmkv.MMKV
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -475,6 +476,45 @@ class NaCloudAdmissionRecoveryTest {
                 assertEquals(attempts + 3, server.requestCount)
                 assertEquals(1, fixture.emitted.size)
                 assertEquals(1, mockingDetails(fixture.bindings).invocations.count { it.method.name == "ensureBinding" })
+            }
+        }
+    }
+
+    @Test fun personalizationTravelsWithThePromptUntilARunCompletesAndStaysOutOfHistory() = runBlocking {
+        val settings = mock(MMKV::class.java)
+        `when`(settings.decodeString("agent_personalization_v1"))
+            .thenReturn("""{"global":{"instructions":"Say please."}}""")
+        mockStatic(MMKV::class.java).use { store ->
+            store.`when`<MMKV> { MMKV.defaultMMKV() }.thenReturn(settings)
+            Fixture(directory.newFolder()).use { fixture ->
+                MockWebServer().use { server ->
+                    val failed = MockResponse().setBody("""{"run":{"status":"failed","items":[]}}""")
+                    for (run in listOf(failed, completed(), completed())) {
+                        server.enqueue(capabilities())
+                        server.enqueue(MockResponse().setBody("""{"runId":"run"}"""))
+                        server.enqueue(run)
+                    }
+                    server.start()
+                    val connection = NaCloudConnection(server.url("/").toString().trimEnd('/'))
+                    val sessionId = connection.prefix + "remote-session"
+                    `when`(fixture.bindings.ensureBinding(sessionId, NA_AGENT_ID, cwd = "na-cloud")).thenReturn(42L)
+                    val runtime = fixture.runtime()
+                    withContext(connection) {
+                        for (turn in 1..3) runtime.callConnected("session/prompt",
+                            mapOf("sessionId" to sessionId, "requestId" to "turn-$turn", "text" to "hello"))
+                    }
+                    val texts = List(server.requestCount) { server.recorded() }
+                        .filter { it.path.orEmpty().endsWith("/messages") }.map { it.json()["text"].asString }
+                    assertEquals(3, texts.size)
+                    for (text in texts.take(2)) {
+                        assertTrue(text.startsWith("hello\n\n<omnibot-personalization>"))
+                        assertTrue(text.contains("Say please."))
+                    }
+                    assertEquals("hello", texts[2])
+                    val history = naThreadSnapshot(sessionId, mapOf("runs" to listOf(mapOf("id" to "run", "input" to texts[0]))))
+                    assertTrue(Gson().toJson(history).contains("hello"))
+                    assertFalse(Gson().toJson(history).contains("Say please."))
+                }
             }
         }
     }

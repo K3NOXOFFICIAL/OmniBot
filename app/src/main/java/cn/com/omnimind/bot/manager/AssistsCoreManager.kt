@@ -1,5 +1,7 @@
 package cn.com.omnimind.bot.manager
 
+import cn.com.omnimind.bot.agent.AgentPromptSettingsStore
+import cn.com.omnimind.bot.agent.AgentPersonalization
 import cn.com.omnimind.baselib.permission.LocalNetworkPermission
 
 import android.content.Context
@@ -257,7 +259,7 @@ class AssistsCoreManager(private val context: Context) {
     companion object {
         private const val SUMMARY_TASK_PREFIX_TASK = "task-summary-"
         private const val MEMORY_GREETING_TOOL = "submit_memory_greeting"
-        private const val DEFAULT_MEMORY_GREETING = "愿你今天也有温暖收获"
+        private val DEFAULT_MEMORY_GREETING: String get() = if (AppLocaleManager.isEnglish()) "May today bring you something warm" else "愿你今天也有温暖收获"
         private const val SUBAGENT_MODE = "subagent"
 
         @Volatile
@@ -306,7 +308,7 @@ class AssistsCoreManager(private val context: Context) {
     }
 
     private fun defaultMemoryGreeting(): String =
-        t("愿你今天也有温暖收获", "Hope today brings you something warm and worthwhile.")
+        if (AppLocaleManager.isEnglish()) "Hope today brings you something warm and worthwhile." else "愿你今天也有温暖收获"
 
     private fun localizedPermissionName(name: String): String {
         val trimmed = name.trim()
@@ -1762,7 +1764,7 @@ class AssistsCoreManager(private val context: Context) {
                             mapOf(
                                 "available" to available,
                                 "code" to if (available) 200 else 404,
-                                "message" to if (available) "OK" else "该模型不在当前官方模型列表中"
+                                "message" to if (available) "OK" else t("该模型不在当前官方模型列表中", "This model is not in the current official model list")
                             )
                         )
                     }
@@ -1876,22 +1878,14 @@ class AssistsCoreManager(private val context: Context) {
 
         workJob.launch {
             try {
-                val previousProviderId = SceneModelBindingStore.getBinding(sceneId)
-                    ?.providerProfileId
                 SceneModelBindingStore.saveBinding(sceneId, providerProfileId, modelId)
                 if (sceneId == SceneOperationConfigStore.SCENE_ID) {
                     SceneOperationConfigStore.saveConfig(
                         SceneOperationConfig(useOfficialService = false)
                     )
                 }
-                // A model selection is session configuration, not a change of
-                // credentials or endpoint. Preserve the live ACP session that
-                // has just accepted session/set_config_option for this model.
-                if (sceneId == "scene.dispatch.model" &&
-                    previousProviderId != providerProfileId) {
-                    AgentRuntimeManager.getIfInitialized()
-                        ?.invalidateSharedProviderRuntime()
-                }
+                // Only the default for conversations without their own choice. Running Agents keep
+                // their Provider; the next prompt of such a conversation takes the new default.
                 withContext(Dispatchers.Main) {
                     result.success(SceneModelBindingStore.getBindingEntries().map { it.toMap() })
                 }
@@ -1910,10 +1904,6 @@ class AssistsCoreManager(private val context: Context) {
         workJob.launch {
             try {
                 SceneModelBindingStore.clearBinding(sceneId)
-                if (sceneId == "scene.dispatch.model") {
-                    AgentRuntimeManager.getIfInitialized()
-                        ?.invalidateSharedProviderRuntime()
-                }
                 withContext(Dispatchers.Main) {
                     result.success(SceneModelBindingStore.getBindingEntries().map { it.toMap() })
                 }
@@ -2198,6 +2188,31 @@ class AssistsCoreManager(private val context: Context) {
         }
     }
 
+    fun getAgentPersonalization(call: MethodCall, result: MethodChannel.Result) =
+        personalizationResult(result, "GET_AGENT_PERSONALIZATION_ERROR") {
+            AgentPromptSettingsStore.readPersonalization()
+        }
+
+    fun saveAgentPersonalization(call: MethodCall, result: MethodChannel.Result) =
+        personalizationResult(result, "SAVE_AGENT_PERSONALIZATION_ERROR") {
+            AgentPromptSettingsStore.editPersonalization(context, call.argument("content"), call.argument("feedback"))
+        }
+
+    private fun personalizationResult(
+        result: MethodChannel.Result,
+        errorCode: String,
+        load: () -> AgentPersonalization
+    ) {
+        workJob.launch {
+            try {
+                val content = load().encode()
+                withContext(Dispatchers.Main) { result.success(mapOf("content" to content)) }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { result.error(errorCode, e.message, null) }
+            }
+        }
+    }
+
     fun getChatPromptSetting(call: MethodCall, result: MethodChannel.Result) {
         workJob.launch {
             try {
@@ -2328,7 +2343,7 @@ class AssistsCoreManager(private val context: Context) {
                 withContext(Dispatchers.Main) { result.success(mapOf("deletedCount" to deleted)) }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    result.error("DELETE_SHORT_MEMORY_ERROR", "删除失败，请刷新记忆列表后重试", null)
+                    result.error("DELETE_SHORT_MEMORY_ERROR", t("删除失败，请刷新记忆列表后重试", "Delete failed. Refresh the memory list and try again"), null)
                 }
             }
         }
@@ -3346,6 +3361,7 @@ class AssistsCoreManager(private val context: Context) {
                     messages = messages,
                     allowHistoryRemoval = call.argument<Boolean>("allowHistoryRemoval") == true,
                     removedMessageIds = call.argument<List<String>>("removedMessageIds"),
+                    forgetAgentContext = call.argument<Boolean>("forgetAgentContext") == true,
                 )
                 withContext(Dispatchers.Main) {
                     result.success("SUCCESS")
@@ -3354,6 +3370,29 @@ class AssistsCoreManager(private val context: Context) {
                 OmniLog.e(TAG, "替换对话消息失败: ${e.message}")
                 withContext(Dispatchers.Main) {
                     result.error("REPLACE_CONVERSATION_MESSAGES_ERROR", e.message, null)
+                }
+            }
+        }
+    }
+
+    fun branchConversation(call: MethodCall, result: MethodChannel.Result) {
+        val conversationId = call.argument<Number>("conversationId")?.toLong() ?: 0L
+        val mode = normalizeConversationMode(call.argument<String>("mode"))
+        val throughMessageId = call.argument<String>("throughMessageId")?.trim().orEmpty()
+        if (conversationId <= 0L || throughMessageId.isEmpty()) {
+            result.error("INVALID_ARGUMENTS", "conversationId or throughMessageId is invalid", null)
+            return
+        }
+        workJob.launch {
+            try {
+                val branch = conversationDomainService.branchConversation(conversationId, mode, throughMessageId)
+                withContext(Dispatchers.Main) {
+                    result.success(branch)
+                }
+            } catch (e: Exception) {
+                OmniLog.e(TAG, "创建对话分支失败: ${e.message}")
+                withContext(Dispatchers.Main) {
+                    result.error("BRANCH_CONVERSATION_ERROR", e.message, null)
                 }
             }
         }
@@ -3579,13 +3618,30 @@ class AssistsCoreManager(private val context: Context) {
         }
     }
 
+    fun getConversationPromptTokenThreshold(call: MethodCall, result: MethodChannel.Result) {
+        val conversationId = call.argument<Number>("conversationId")?.toLong() ?: 0L
+        workJob.launch {
+            val threshold = runCatching {
+                // A new chat has no id yet; it starts with the default limit.
+                if (conversationId <= 0L) conversationDomainService.defaultPromptTokenThreshold()
+                else conversationDomainService.promptTokenThreshold(conversationId)
+            }
+            withContext(Dispatchers.Main) {
+                threshold.fold(result::success) { error ->
+                    OmniLog.e(TAG, "读取对话压缩阈值失败: ${error.message}")
+                    result.error("GET_CONVERSATION_THRESHOLD_ERROR", error.message, null)
+                }
+            }
+        }
+    }
+
     fun updateConversationPromptTokenThreshold(call: MethodCall, result: MethodChannel.Result) {
         val conversationId = (call.argument<Number>("conversationId"))?.toLong()
         val promptTokenThreshold = (call.argument<Number>("promptTokenThreshold"))?.toInt()
 
         workJob.launch {
             try {
-                if (conversationId == null || conversationId <= 0L || promptTokenThreshold == null) {
+                if (conversationId == null || promptTokenThreshold == null || promptTokenThreshold <= 0) {
                     withContext(Dispatchers.Main) {
                         result.error(
                             "INVALID_ARGUMENTS",
@@ -3595,10 +3651,14 @@ class AssistsCoreManager(private val context: Context) {
                     }
                     return@launch
                 }
-                conversationDomainService.updateConversationPromptTokenThreshold(
-                    conversationId = conversationId,
-                    promptTokenThreshold = promptTokenThreshold
-                )
+                if (conversationId <= 0L) {
+                    conversationDomainService.updateDefaultPromptTokenThreshold(promptTokenThreshold)
+                } else {
+                    conversationDomainService.updateConversationPromptTokenThreshold(
+                        conversationId = conversationId,
+                        promptTokenThreshold = promptTokenThreshold
+                    )
+                }
                 withContext(Dispatchers.Main) {
                     result.success("SUCCESS")
                 }

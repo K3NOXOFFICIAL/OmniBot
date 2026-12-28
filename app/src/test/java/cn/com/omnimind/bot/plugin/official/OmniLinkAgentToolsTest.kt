@@ -1,10 +1,21 @@
 package cn.com.omnimind.bot.plugin.official
 
+import java.util.Locale
+import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OmniLinkAgentToolsTest {
+    private val originalLocale = Locale.getDefault()
+
+    @Before
+    fun useChinese() = Locale.setDefault(Locale.SIMPLIFIED_CHINESE)
+
+    @After
+    fun restoreLocale() = Locale.setDefault(originalLocale)
+
     @Test
     fun `plugin exposes generic collaboration primitives`() {
         val definitions = OmniLinkAgentTools.definitions()

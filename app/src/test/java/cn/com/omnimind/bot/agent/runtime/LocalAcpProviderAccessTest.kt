@@ -312,7 +312,7 @@ class LocalAcpProviderAccessTest {
             context, scope, mock(AgentSessionBindingRepository::class.java), store,
             ownerAgentId = profile.id,
             currentDistribution = { TerminalDistribution.alpine },
-            prepareLaunchEnvironment = { _, purpose ->
+            prepareLaunchEnvironment = { _, purpose, _ ->
                 fixture.preparationPurposes += purpose
                 fixture.preparations++
                 beforePrepare?.invoke(purpose)

@@ -1,5 +1,6 @@
 package cn.com.omnimind.assists
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.runlog.CanonicalRunLogRecord
 import cn.com.omnimind.baselib.runlog.OobActionSchema
 
@@ -15,7 +16,7 @@ object ManualRecordingRunLogRecovery {
     const val HUMAN_TRAJECTORY_SOURCE = "human_trajectory"
     const val DONE_REASON_RECOVERED_AFTER_RESTART = "recovered_after_restart"
     const val DONE_REASON_EMPTY_AFTER_RESTART = "empty_recording_after_restart"
-    const val EMPTY_RECORDING_ERROR = "未记录到可复用的人类操作"
+    val EMPTY_RECORDING_ERROR: String get() = t("未记录到可复用的人类操作", "No reusable human actions were recorded")
 
     private val replayableManualActions = setOf(
         OobActionSchema.TOOL_CLICK,
@@ -122,3 +123,5 @@ object ManualRecordingRunLogRecovery {
         return ""
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

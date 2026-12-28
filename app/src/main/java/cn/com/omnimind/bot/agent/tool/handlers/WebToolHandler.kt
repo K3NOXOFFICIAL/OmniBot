@@ -1,10 +1,12 @@
 package cn.com.omnimind.bot.agent.tool.handlers
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.llm.AssistantToolCall
 import cn.com.omnimind.bot.agent.AgentCallback
 import cn.com.omnimind.bot.agent.AgentExecutionEnvironment
 import cn.com.omnimind.bot.agent.AgentToolExecutionHandle
 import cn.com.omnimind.bot.agent.AgentToolRegistry
+import cn.com.omnimind.bot.agent.RuntimeTunables
 import cn.com.omnimind.bot.agent.ToolExecutionResult
 import cn.com.omnimind.bot.agent.web.ConfigurableWebBackends
 import cn.com.omnimind.bot.agent.web.PublicWebSearchClient
@@ -69,18 +71,18 @@ internal class WebToolHandler(
             when (toolName) {
                 "web_search" -> executeSearch(args, callback, toolHandle)
                 "web_fetch" -> executeFetch(args, callback, toolHandle)
-                else -> helper.errorResult(toolName, "不支持的网页工具：$toolName", "网页操作失败")
+                else -> helper.errorResult(toolName, t("不支持的网页工具：$toolName", "Unsupported web tool: $toolName"), t("网页操作失败", "The web operation failed"))
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: WebRequestException) {
-            failureResult(toolName, failure.code, failure.message ?: "网页请求失败", failure.status)
+            failureResult(toolName, failure.code, failure.message ?: t("网页请求失败", "The web request failed"), failure.status)
         } catch (failure: WebPageContentException) {
-            failureResult(toolName, failure.code, failure.message ?: "网页正文处理失败")
+            failureResult(toolName, failure.code, failure.message ?: t("网页正文处理失败", "Failed to process the web page text"))
         } catch (failure: WebSearchException) {
-            failureResult(toolName, failure.code, failure.message ?: "搜索结果解析失败")
+            failureResult(toolName, failure.code, failure.message ?: t("搜索结果解析失败", "Failed to parse the search results"))
         } catch (failure: IllegalArgumentException) {
-            failureResult(toolName, "INVALID_ARGUMENT", failure.message ?: "网页工具参数无效")
+            failureResult(toolName, "INVALID_ARGUMENT", failure.message ?: t("网页工具参数无效", "Invalid web tool arguments"))
         } catch (_: Exception) {
             failureResult(toolName, "WEB_ERROR", "网页操作失败，请稍后重试")
         }
@@ -102,7 +104,7 @@ internal class WebToolHandler(
         if (query.isBlank()) {
             throw WebSearchException("INVALID_ARGUMENT", "query 不能为空")
         }
-        val maxResults = parseOptionalInt(args, "max_results") ?: PublicWebSearchClient.DEFAULT_MAX_RESULTS
+        val maxResults = parseOptionalInt(args, "max_results") ?: RuntimeTunables.WEB_SEARCH_RESULTS.get()
         val progressText = if (helper.isEnglishLocale) {
             "Searching web: $query"
         } else {
@@ -165,7 +167,7 @@ internal class WebToolHandler(
             "limit_reasons" to page.limitReasons,
             "skipped_results" to page.skippedResults,
             "source_role" to "untrusted_web_content",
-            "citation_hint" to "引用检索结果时请使用其标题与原始 URL；摘要不等于已读取完整网页，如需正文请调用 web_fetch。",
+            "citation_hint" to t("引用检索结果时请使用其标题与原始 URL；摘要不等于已读取完整网页，如需正文请调用 web_fetch。", "Cite search results with their title and original URL. A snippet is not the full page; call web_fetch when you need the text."),
         )
         val encoded = helper.encodeLocalizedPayload(payload)
         val summary = if (helper.isEnglishLocale) {
@@ -190,7 +192,7 @@ internal class WebToolHandler(
         val rawUrl = (args["url"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
         val documentIdArg = (args["document_id"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
         if ((rawUrl == null) == (documentIdArg == null)) {
-            throw WebRequestException("INVALID_ARGUMENT", "url 与 document_id 必须且只能提供一个")
+            throw WebRequestException("INVALID_ARGUMENT", t("url 与 document_id 必须且只能提供一个", "Provide exactly one of url and document_id"))
         }
 
         val offsetChars = parseOptionalInt(args, "offset_chars") ?: 0
@@ -198,7 +200,7 @@ internal class WebToolHandler(
         if (offsetChars < 0 || maxChars !in WebPageContent.MIN_PAGE_CHARS..WebPageContent.MAX_PAGE_CHARS) {
             throw WebRequestException(
                 "INVALID_ARGUMENT",
-                "分页参数无效：offset_chars 须 >= 0，max_chars 须在 ${WebPageContent.MIN_PAGE_CHARS} 到 ${WebPageContent.MAX_PAGE_CHARS} 之间",
+                t("分页参数无效：offset_chars 须 >= 0，max_chars 须在 ${WebPageContent.MIN_PAGE_CHARS} 到 ${WebPageContent.MAX_PAGE_CHARS} 之间", "Invalid paging arguments: offset_chars must be >= 0 and max_chars must be between ${WebPageContent.MIN_PAGE_CHARS} and ${WebPageContent.MAX_PAGE_CHARS}"),
             )
         }
 
@@ -278,10 +280,10 @@ internal class WebToolHandler(
         } else {
             id = documentIdArg!!
             if (id.length > 128) {
-                throw WebRequestException("INVALID_ARGUMENT", "document_id 长度无效")
+                throw WebRequestException("INVALID_ARGUMENT", t("document_id 长度无效", "Invalid document_id length"))
             }
             snapshot = synchronized(documents) { documents[id] }
-                ?: throw WebRequestException("WEB_DOCUMENT_EXPIRED", "网页快照已失效或不属于当前运行，请重新提供 url 读取")
+                ?: throw WebRequestException("WEB_DOCUMENT_EXPIRED", t("网页快照已失效或不属于当前运行，请重新提供 url 读取", "The page snapshot expired or does not belong to this run. Provide the url again"))
         }
 
         val document = snapshot.document
@@ -344,9 +346,9 @@ internal class WebToolHandler(
             "links_truncated" to (document.linksTruncated || linksPayload.size < candidateLinks.size),
             "source_role" to "untrusted_web_content",
             "pagination_hint" to if (page.hasMore) {
-                "正文尚未读取完整；继续传 document_id 与 offset_chars=${page.nextOffsetChars} 可读取下一页，不要再传 url。"
+                t("正文尚未读取完整；继续传 document_id 与 offset_chars=${page.nextOffsetChars} 可读取下一页，不要再传 url。", "The text is not complete yet. Pass document_id and offset_chars=${page.nextOffsetChars} to read the next page. Do not pass url again.")
             } else {
-                "已到达当前网页正文末尾。"
+                t("已到达当前网页正文末尾。", "Reached the end of the web page text.")
             },
         ).apply {
             if (snapshot.provider != "builtin_local" || snapshot.fallbackFrom != null) {
@@ -360,7 +362,7 @@ internal class WebToolHandler(
             "Fetched web page (${page.content.length} chars): $titlePart"
         } else {
             val titlePart = document.title?.take(40)?.takeIf { it.isNotBlank() } ?: document.url
-            "已读取网页（${page.content.length} 字符）：$titlePart"
+            t("已读取网页（${page.content.length} 字符）：$titlePart", "Fetched web page (${page.content.length} chars): $titlePart")
         }
         return ToolExecutionResult.ContextResult(
             toolName = "web_fetch",
@@ -384,7 +386,7 @@ internal class WebToolHandler(
                 429 -> "WEB_RATE_LIMITED"
                 else -> "WEB_HTTP_ERROR"
             }
-            throw WebRequestException(code, "网页请求失败（HTTP ${response.status}）", response.status)
+            throw WebRequestException(code, t("网页请求失败（HTTP ${response.status}）", "The web request failed (HTTP ${response.status})"), response.status)
         }
         val decoded = withContext(Dispatchers.Default) {
             val decodedResponse = WebResponseDecoder.decode(response)
@@ -420,10 +422,10 @@ internal class WebToolHandler(
     private fun parseOptionalInt(args: JsonObject, key: String): Int? {
         val raw = args[key] ?: return null
         val primitive = raw as? JsonPrimitive
-            ?: throw IllegalArgumentException("参数 $key 类型必须为整数")
+            ?: throw IllegalArgumentException(t("参数 $key 类型必须为整数", "Argument $key must be an integer"))
         return primitive.intOrNull
             ?: primitive.contentOrNull?.toIntOrNull()
-            ?: throw IllegalArgumentException("参数 $key 类型必须为整数")
+            ?: throw IllegalArgumentException(t("参数 $key 类型必须为整数", "Argument $key must be an integer"))
     }
 
     private fun failureResult(
@@ -467,3 +469,5 @@ internal class WebToolHandler(
         )
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

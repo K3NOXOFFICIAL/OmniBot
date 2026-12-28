@@ -241,9 +241,11 @@ const List<ProviderPresetOption> kProviderPresets = <ProviderPresetOption>[
   ProviderPresetOption(
     value: 'bailian',
     label: '阿里百炼',
+    labelEn: 'Alibaba Bailian',
     sourceType: 'bailian',
     baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     defaultName: '阿里百炼',
+    defaultNameEn: 'Alibaba Bailian',
     protocolType: 'openai_compatible',
     wireApi: 'chat_completions',
     vendorKey: 'alibaba',
@@ -931,12 +933,13 @@ String buildProviderRowSubtitle(
     chatGptReady: profile.ready,
     english: english,
   );
-  if (missingItem != null) {
-    parts.add(missingItem);
-  } else if (totalModelCount > 0) {
-    parts.add(t('$totalModelCount 个模型', '$totalModelCount models'));
-  } else {
-    parts.add(t('未获取模型', 'No models fetched'));
+  // The row's warning tag already names a missing item.
+  if (missingItem == null) {
+    parts.add(
+      totalModelCount > 0
+          ? t('$totalModelCount 个模型', '$totalModelCount models')
+          : t('未获取模型', 'No models fetched'),
+    );
   }
 
   return parts.join(' · ');

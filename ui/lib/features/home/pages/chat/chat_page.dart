@@ -1,4 +1,10 @@
 import 'widgets/acp_config_button.dart';
+import 'widgets/acp_host_settings.dart';
+import 'package:ui/features/home/pages/agent/agent_setup_actions.dart';
+import 'package:ui/services/default_agent_settings.dart';
+import 'package:ui/features/home/pages/agent/agent_settings_catalog.dart';
+import 'package:ui/features/home/pages/chat/widgets/queued_prompt_send_button.dart';
+import 'package:ui/services/remote_mcp_config_service.dart';
 // ignore_for_file: unused_element, unused_element_parameter
 
 import 'dart:async';
@@ -7,8 +13,10 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:ui/l10n/l10n.dart';
+import 'package:ui/services/attachment_sources.dart';
 import 'package:ui/utils/picked_attachment_metadata.dart';
 import 'package:flutter/material.dart';
 import 'package:ui/widgets/omni_menu.dart';
@@ -29,6 +37,8 @@ import '../../../../services/assists_core_service.dart';
 import '../../widgets/home_drawer.dart';
 import '../authorize/authorize_page_args.dart';
 import '../command_overlay/widgets/chat_input_area.dart';
+import '../command_overlay/widgets/chat_reply_actions.dart';
+import 'widgets/attachment_copy_dialog.dart';
 import '../command_overlay/services/manual_recording_flow_controller.dart';
 import '../command_overlay/services/manual_recording_result_card.dart';
 
@@ -69,9 +79,13 @@ import 'package:ui/services/storage_service.dart';
 import 'package:ui/utils/ui.dart';
 import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/models/chat_startup_behavior.dart';
+import 'package:ui/features/home/pages/chat/services/agent_question_sheet_controller.dart';
+import 'package:ui/features/home/pages/chat/adapters/agent_question_form.dart';
 import 'package:ui/features/home/pages/chat/utils/agent_run_timeline.dart';
 import 'package:ui/features/home/pages/chat/utils/agent_runtime_attachment_payload.dart';
 import 'package:ui/features/home/pages/chat/utils/agent_thinking_card_locator.dart';
+import 'package:ui/features/home/pages/chat/services/agent_command_memory.dart';
+import 'package:ui/features/home/pages/chat/utils/chat_turn_entries.dart';
 import 'package:ui/features/home/pages/chat/utils/agent_slash_commands.dart';
 import 'package:ui/features/home/pages/chat/utils/deep_thinking_persistence.dart';
 import 'package:ui/features/home/pages/chat/utils/composer_lift_intent_tracker.dart';
@@ -117,6 +131,7 @@ part 'chat_page_agent.dart';
 part 'chat_page_remote_codex.dart';
 part 'chat_page_conversation_flow.dart';
 part 'chat_page_ui.dart';
+part 'chat_page_reply_actions.dart';
 part 'chat_page_user_message_actions.dart';
 part 'chat_page_prompt_input.dart';
 part 'adapters/agent_runtime_config_parser.dart';
@@ -224,6 +239,7 @@ abstract class _ChatPageStateBase extends State<ChatPage>
   // in flight until its ACP turn completes, but that must not block sending
   // from another conversation that the user opens in the meantime.
   final Set<int> _sendMessageInFlightTargetIds = <int>{};
+  final Set<int> _messageActionInFlightTargetIds = <int>{};
   final HarnessSwitchSendBarrier _harnessSwitchSendBarrier =
       HarnessSwitchSendBarrier();
   final Set<String> _consumedInitialMessageRequests = <String>{};
@@ -250,6 +266,9 @@ abstract class _ChatPageStateBase extends State<ChatPage>
   int _dispatchSceneModelSelectionSerial = 0;
   ConversationModelOverride? _conversationModelOverride;
   _ChatModelOverrideSelection? _pendingConversationModelOverride;
+
+  /// Choice in a new Agent chat that is not stored yet.
+  _ChatModelOverrideSelection? _pendingAgentModelSelection;
   String? _conversationReasoningEffort;
   String? _pendingConversationReasoningEffort;
   bool _showConversationModelMentionChip = false;
@@ -290,6 +309,13 @@ abstract class _ChatPageStateBase extends State<ChatPage>
   StreamSubscription<Map<String, dynamic>>? _omniLinkEventSubscription;
   final Set<String> _pendingManualAgentRetryTaskIds = <String>{};
   bool _pendingAgentInputResponseInFlight = false;
+  late final AgentQuestionSheetController _agentQuestions =
+      AgentQuestionSheetController(
+        onSettled: _settleAgentQuestion,
+        onClosed: () {
+          if (mounted) _syncAgentQuestions();
+        },
+      );
   Future<void>? _remoteCodexSessionSyncFuture;
   String? _remoteCodexSessionSyncThreadId;
   AgentRuntimeStatus _agentRuntimeStatus = AgentRuntimeStatus.disconnected;
@@ -438,9 +464,16 @@ abstract class _ChatPageStateBase extends State<ChatPage>
   bool get _activeAgentTargetIsRemote =>
       _activeAcpAgentId == _kRemoteCodexModeAgentId;
 
+  /// Remote and cloud agents get files by upload, one by one. They cannot
+  /// read a folder on the phone.
+  bool get _canAttachFolder =>
+      !_activeAgentTargetIsRemote && _activeAcpAgentId != 'na-cloud';
+
+  // Two chats with the same Agent can use two Providers, each with its models.
   String get _activeAgentModelSourceKey => _activeAgentTargetIsRemote
       ? 'remote'
-      : 'local-${_activeAcpAgentId ?? 'agent'}';
+      : 'local-${_activeAcpAgentId ?? 'agent'}'
+            '@${_activeDispatchSceneSelection?.providerProfileId ?? ''}';
 
   bool get _isActiveAgentRetired =>
       _activeMode == ChatPageMode.agent &&
@@ -1107,6 +1140,14 @@ abstract class _ChatPageStateBase extends State<ChatPage>
     _modeState(_activeMode).browserSessionSnapshot = value;
   }
 
+  /// Live commands of the session, else what this Agent advertised last.
+  List<Map<String, dynamic>> get _agentCommandCatalog {
+    final live = _runtimeForMode(ChatPageMode.agent)?.availableAcpCommands;
+    return live != null && live.isNotEmpty
+        ? live
+        : AgentCommandMemory.read(_activeAcpAgentId);
+  }
+
   bool get _supportsReasoningEffortCommand =>
       _activeMode == ChatPageMode.normal && !_isOpenClawSurface;
 
@@ -1117,7 +1158,8 @@ abstract class _ChatPageStateBase extends State<ChatPage>
     }
     final normalized = trimmed.toLowerCase();
     if (_activeMode == ChatPageMode.agent &&
-        (normalized == '/model' || normalized.startsWith('/model '))) {
+        (normalized == '/model' || normalized.startsWith('/model ')) &&
+        advertisedCommandForText(_agentCommandCatalog, '/model') == null) {
       return _SlashCommandPanelRoute.agentModel;
     }
     if (normalized == '/effort' || normalized.startsWith('/effort ')) {
@@ -1203,15 +1245,8 @@ abstract class _ChatPageStateBase extends State<ChatPage>
     return null;
   }
 
-  String? get _activeNormalChatModelId {
-    final dispatchScene = _dispatchSceneCatalogItem;
-    final effectiveModel = dispatchScene?.effectiveModel.trim() ?? '';
-    if (dispatchScene?.effectiveProviderProfileId.trim().isNotEmpty == true &&
-        effectiveModel.isNotEmpty) {
-      return effectiveModel;
-    }
-    return null;
-  }
+  String? get _activeNormalChatModelId =>
+      _activeDispatchSceneSelection?.modelId;
 
   bool get _hasSelectableNormalChatModels {
     return _hasSelectableProviderModels;
@@ -1228,7 +1263,35 @@ abstract class _ChatPageStateBase extends State<ChatPage>
     });
   }
 
-  _ChatModelOverrideSelection? get _activeDispatchSceneSelection {
+  /// Provider and model of the visible conversation: its own choice, else the
+  /// default for conversations without one.
+  _ChatModelOverrideSelection? get _activeDispatchSceneSelection =>
+      (_activeMode == ChatPageMode.agent
+          ? _agentConversationSelection
+          : _activeConversationModelOverrideSelection) ??
+      _defaultDispatchSelection;
+
+  _ChatModelOverrideSelection? get _agentConversationSelection {
+    final conversationId = _modeState(ChatPageMode.agent).currentConversationId;
+    if (conversationId == null) return _pendingAgentModelSelection;
+    final stored = ConversationModelOverrideService.peekOverride(
+      conversationId,
+    );
+    if (stored == null) return null;
+    // A choice whose Provider was deleted no longer counts.
+    if (_modelProviderProfiles.isNotEmpty &&
+        !_modelProviderProfiles.any(
+          (item) => item.configured && item.id == stored.providerProfileId,
+        )) {
+      return null;
+    }
+    return _ChatModelOverrideSelection(
+      providerProfileId: stored.providerProfileId,
+      modelId: stored.modelId,
+    );
+  }
+
+  _ChatModelOverrideSelection? get _defaultDispatchSelection {
     final dispatchScene = _dispatchSceneCatalogItem;
     if (dispatchScene == null) {
       return null;
@@ -1430,6 +1493,8 @@ abstract class _ChatPageStateBase extends State<ChatPage>
       _runtimeCoordinator.restoreNaHistoryView(conversation);
     }
     final pageMode = _pageModeForConversationMode(mode);
+    // A choice of an abandoned new chat must not reach the opened one.
+    if (pageMode == ChatPageMode.agent) _pendingAgentModelSelection = null;
     final runtime = _runtimeCoordinator.runtimeFor(
       conversationId: conversationId,
       mode: _modeKey(pageMode),
@@ -1481,6 +1546,19 @@ abstract class _ChatPageStateBase extends State<ChatPage>
     }
     _modeState(pageMode).currentConversationId = conversationId;
     _modeState(pageMode).currentConversation = conversation;
+    final agentChoice = _pendingAgentModelSelection;
+    if (pageMode == ChatPageMode.agent && agentChoice != null) {
+      _pendingAgentModelSelection = null;
+      unawaited(
+        ConversationModelOverrideService.pinIfMissing(
+          ConversationModelOverride(
+            conversationId: conversationId,
+            providerProfileId: agentChoice.providerProfileId,
+            modelId: agentChoice.modelId,
+          ),
+        ),
+      );
+    }
     _syncRuntimeSnapshotForMode(
       pageMode,
       conversation: conversation,
@@ -1661,6 +1739,7 @@ abstract class _ChatPageStateBase extends State<ChatPage>
       _lastAgentEventProjection = projection;
       _handleAgentRuntimeProjection(projection);
     }
+    _syncAgentQuestions();
     if (_activeRuntime == null) return;
     _scheduleBrowserSessionRefreshIfNeeded();
     final mode = _activeMode;
@@ -1697,6 +1776,7 @@ abstract class _ChatPageStateBase extends State<ChatPage>
     _releaseUnboundConfigurationSession(mode);
     _modeState(mode).resetConversation();
     if (mode == ChatPageMode.agent) {
+      _pendingAgentModelSelection = null;
       _stopRemoteCodexSessionSync();
       _activeRemoteCodexRuntimeId = null;
       _activeAgentThreadId = null;
@@ -1766,6 +1846,7 @@ abstract class _ChatPageStateBase extends State<ChatPage>
   );
 
   Future<void> _persistVisibleThreadTargetIfNeeded();
+  Map<String, String> _agentPreferencesOf(int conversationId);
 
   Future<void> _syncVisibleChatConversation();
 
@@ -1789,6 +1870,11 @@ abstract class _ChatPageStateBase extends State<ChatPage>
 
   Future<void> _refreshAgentCommandPreferences();
 
+  Future<void> _writeConversationReasoningEffort(
+    int conversationId,
+    String value,
+  );
+
   Future<void> _loadAgentModelOptionsWhenReady({bool force = false});
 
   Future<void> _loadAgentModelOptions({bool force = false});
@@ -1809,6 +1895,9 @@ abstract class _ChatPageStateBase extends State<ChatPage>
   });
 
   Future<void> _deactivateAgentPlanMode({bool dismissPanel = true});
+
+  List<AgentHostCommand> get _agentHostCommands;
+  AcpAgentProfile? get _agentWithOwnLogin;
 
   Future<void> _handleAgentSlashCommandCardSelected(
     Map<String, dynamic> cardData,
@@ -2018,6 +2107,9 @@ abstract class _ChatPageStateBase extends State<ChatPage>
   });
 
   Future<void> _pickAttachments({FileType type = FileType.any});
+  Future<void> _takePhoto();
+  Future<void> _recoverPhoto();
+  Future<void> _pickFolder();
 
   void _removePendingAttachment(String id);
 

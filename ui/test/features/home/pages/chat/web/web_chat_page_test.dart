@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/features/home/pages/chat/web/web_chat_api.dart';
 import 'package:ui/features/home/pages/chat/web/web_chat_page.dart';
 import 'package:ui/features/home/pages/chat/web/web_conversations.dart';
@@ -96,6 +97,8 @@ class _Api extends WebChatApi {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // These expectations are the Chinese texts.
+  setUp(() => LegacyTextLocalizer.setResolvedLocale(const Locale('zh')));
   late _Api api;
   late WebConversations chats;
   setUp(() async {
@@ -241,7 +244,7 @@ void main() {
       await tester.pumpWidget(ProviderScope(child: WebChatApp(api: api)));
       await tester.pump();
       await tester.enterText(find.byType(TextField), 'abc');
-      await tester.tap(find.text('连接手机'));
+      await tester.tap(find.text('Connect to phone'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(WebChatPage), findsOneWidget);
@@ -252,7 +255,7 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'Thread 2');
       await tester.pump();
       expect(find.byType(HomeConversationTileContent), findsOneWidget);
-      await tester.tap(find.byTooltip('新对话').first);
+      await tester.tap(find.byTooltip('New Chat').first);
       await tester.pump();
       expect(find.byType(NewConversationModeSelector), findsOneWidget);
       expect(

@@ -5,6 +5,7 @@ import cn.com.omnimind.baselib.permission.LocalNetworkPermission
 import cn.com.omnimind.bot.App
 
 import cn.com.omnimind.baselib.util.OmniLog
+import cn.com.omnimind.bot.agent.RuntimeTunables
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +23,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -37,19 +39,27 @@ object RemoteMcpClient {
     private const val TAG = "[RemoteMcpClient]"
     internal const val DEFAULT_PROTOCOL_VERSION = "2025-11-25"
     internal const val MODERN_PROTOCOL_VERSION = "2026-07-28"
+    private const val MAX_IDLE_CONNECTIONS = 16
     private const val SESSION_ID_HEADER = "Mcp-Session-Id"
     private const val PROTOCOL_VERSION_HEADER = "MCP-Protocol-Version"
     private val gson = Gson()
     private val mapType = object : TypeToken<Map<String, Any?>>() {}.type
     private val sessions = ConcurrentHashMap<String, RemoteMcpSession>()
+    private val sessionRecovery = Mutex()
     private val initializationLocks = ConcurrentHashMap<String, Mutex>()
     private val protocolProbeLocks = ConcurrentHashMap<String, Mutex>()
     private val modernHeaderBindings =
         ConcurrentHashMap<String, List<ModernHeaderBinding>>()
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(40, TimeUnit.SECONDS)
-        .writeTimeout(40, TimeUnit.SECONDS)
+    // Keeps enough idle connections for parallel calls to one server.
+    private val baseClient = OkHttpClient.Builder()
+        .connectionPool(ConnectionPool(MAX_IDLE_CONNECTIONS, 5, TimeUnit.MINUTES))
+        .build()
+
+    /** Shares one connection pool; only the owner-tuned timeouts are read per request. */
+    internal fun httpClient(): OkHttpClient = baseClient.newBuilder()
+        .connectTimeout(RuntimeTunables.MCP_CONNECT_TIMEOUT_S.secondsAsMillis(), TimeUnit.MILLISECONDS)
+        .readTimeout(RuntimeTunables.MCP_READ_TIMEOUT_S.secondsAsMillis(), TimeUnit.MILLISECONDS)
+        .writeTimeout(RuntimeTunables.MCP_WRITE_TIMEOUT_S.secondsAsMillis(), TimeUnit.MILLISECONDS)
         .build()
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
     private data class HttpJsonResponse(
@@ -203,6 +213,7 @@ object RemoteMcpClient {
                 toolName = name,
                 description = toolMap["description"]?.toString()?.trim().orEmpty(),
                 inputSchema = inputSchema,
+                readOnly = deepStringMap(toolMap["annotations"])?.get("readOnlyHint") == true,
             )
         }
     }
@@ -213,14 +224,7 @@ object RemoteMcpClient {
         arguments: Map<String, Any?>,
         meta: Map<String, Any?> = emptyMap()
     ): RemoteMcpCallResult = try {
-        callToolOnce(config, toolName, arguments, meta)
-    } catch (error: HttpStatusException) {
-        val hasStatefulSession = sessions[config.id]?.sessionId != null
-        if (error.code != 404 || !hasStatefulSession) throw error
-        // MCP identifies an expired stateful session with HTTP 404. Recreate
-        // only that session; authorization failures must not replay the tool.
-        invalidateSession(config.id)
-        callToolOnce(config, toolName, arguments, meta)
+        callToolRecoveringSession(config, toolName, arguments, meta)
     } catch (error: RpcErrorException) {
         if (error.code != HEADER_MISMATCH_ERROR ||
             sessions[config.id]?.protocolEra != ProtocolEra.MODERN
@@ -240,6 +244,32 @@ object RemoteMcpClient {
         }
         callToolOnce(config, toolName, arguments, meta)
     }
+
+    private suspend fun callToolRecoveringSession(
+        config: RemoteMcpServerConfig,
+        toolName: String,
+        arguments: Map<String, Any?>,
+        meta: Map<String, Any?>,
+    ): RemoteMcpCallResult {
+        val usedSession = sessions[config.id]?.sessionId
+        return try {
+            callToolOnce(config, toolName, arguments, meta)
+        } catch (error: HttpStatusException) {
+            // MCP identifies an expired stateful session with HTTP 404. Recreate
+            // only that session; authorization failures must not replay the tool.
+            if (error.code != 404 || !dropExpiredSession(config.id, usedSession)) throw error
+            callToolOnce(config, toolName, arguments, meta)
+        }
+    }
+
+    /** False when no session was involved. Parallel calls drop an expired session only once. */
+    private suspend fun dropExpiredSession(serverId: String, usedSession: String?): Boolean =
+        sessionRecovery.withLock {
+            val current = sessions[serverId]?.sessionId
+            if (usedSession == null && current == null) return@withLock false
+            if (usedSession == null || usedSession == current) invalidateSession(serverId)
+            true
+        }
 
     private suspend fun callToolOnce(
         config: RemoteMcpServerConfig,
@@ -426,7 +456,7 @@ object RemoteMcpClient {
         if (Build.VERSION.SDK_INT >= 37) {
             LocalNetworkPermission.requireForEndpoint(App.instance, request.url.toString())
         }
-        val call = client.newCall(request)
+        val call = httpClient().newCall(request)
         try {
             return coroutineScope {
                 val cancellation = launch(start = CoroutineStart.UNDISPATCHED) {

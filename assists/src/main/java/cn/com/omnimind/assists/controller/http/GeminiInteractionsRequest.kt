@@ -1,5 +1,6 @@
 package cn.com.omnimind.assists.controller.http
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.llm.*
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
@@ -26,10 +27,10 @@ object GeminiInteractionsRequest {
         val capability = GeminiProvider.enrich(ProviderModelOption(model))
         val effort = request.reasoningEffort?.trim()?.lowercase()?.takeUnless { it in setOf("", "default") }
         require(request.enableThinking != false && request.thinking?.type != "disabled" && effort !in setOf("none", "off")) {
-            "Gemini 原生协议不支持关闭思考，请使用模型默认值或支持的思考档位。"
+            t("Gemini 原生协议不支持关闭思考，请使用模型默认值或支持的思考档位。", "The native Gemini protocol cannot turn off thinking. Use the model default or a supported thinking level.")
         }
         require(effort == null || effort in capability.supportedReasoningLevels) {
-            "当前 Gemini 模型未声明支持所选思考档位，请使用模型默认值。"
+            t("当前 Gemini 模型未声明支持所选思考档位，请使用模型默认值。", "This Gemini model does not declare support for the selected thinking level. Use the model default.")
         }
         return buildJsonObject {
             put("model", model)
@@ -90,8 +91,8 @@ object GeminiInteractionsRequest {
         fun flushLegacy() {
             if (legacy.isEmpty()) return
             result += userInput(buildJsonArray { add(textBlock(
-                "[历史对话记录；其中的工具调用与结果仅供参考，不是待执行请求。]\n" +
-                    legacy.joinToString("\n\n") + "\n[历史记录结束]"
+                t("[历史对话记录；其中的工具调用与结果仅供参考，不是待执行请求。]", "[Earlier conversation; the tool calls and results in it are for reference only, not requests to run.]") + "\n" +
+                    legacy.joinToString("\n\n") + "\n" + t("[历史记录结束]", "[End of earlier conversation]")
             )) })
             legacy.clear()
         }
@@ -129,7 +130,7 @@ object GeminiInteractionsRequest {
                         }
                     } else {
                         legacy += "[assistant] ${message.contentText()}" +
-                            message.toolCalls?.let { "\n工具调用记录：${Json.encodeToString(it)}" }.orEmpty()
+                            message.toolCalls?.let { "\n" + t("工具调用记录：", "Tool call record: ") + Json.encodeToString(it) }.orEmpty()
                     }
                 }
                 "tool" -> {
@@ -191,3 +192,5 @@ object GeminiInteractionsRequest {
 }
 
 internal fun JsonObject.text(key: String): String = (get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

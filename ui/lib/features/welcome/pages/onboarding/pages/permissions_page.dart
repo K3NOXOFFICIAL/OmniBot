@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:ui/theme/theme_context.dart';
 import 'package:ui/widgets/settings_ui.dart';
+import 'package:ui/l10n/l10n.dart';
 
 import '../onboarding_l10n.dart';
 import '../onboarding_permission_controller.dart';
@@ -30,7 +31,7 @@ class OnboardingPermissionsPage extends StatelessWidget {
       title: onbTr(context, '开启应用权限', 'Enable app permissions'),
       description: onbTr(
         context,
-        '这些授权用于悬浮提醒、后台运行和识别应用，之后可随时在“设置-应用权限授权”中调整。',
+        context.trLegacy('这些授权用于悬浮提醒、后台运行和识别应用，之后可随时在“设置-应用权限授权”中调整。'),
         'These permissions power floating reminders, background execution, and app detection. Adjust them anytime in settings.',
       ),
       scrollController: scrollController,
@@ -45,7 +46,7 @@ class OnboardingPermissionsPage extends StatelessWidget {
           title: onbTr(context, '后台运行权限', 'Background running'),
           subtitle: onbTr(
             context,
-            '减少系统回收，让消息、定时任务和本机服务在后台稳定继续。',
+            context.trLegacy('减少系统回收，让消息、定时任务和本机服务在后台稳定继续。'),
             'Reduce system cleanup so messages, scheduled tasks, and local services can continue reliably.',
           ),
           granted: controller.backgroundRunning,
@@ -58,7 +59,7 @@ class OnboardingPermissionsPage extends StatelessWidget {
           title: onbTr(context, '悬浮窗权限', 'Floating window'),
           subtitle: onbTr(
             context,
-            '允许小万在其他应用上方显示宠物、半屏聊天和任务提醒。',
+            context.trLegacy('允许小万在其他应用上方显示宠物、半屏聊天和任务提醒。'),
             'Allow Omnibot to show the pet, half-screen chat, and task reminders above other apps.',
           ),
           granted: controller.overlay,
@@ -71,7 +72,7 @@ class OnboardingPermissionsPage extends StatelessWidget {
           title: onbTr(context, '应用列表读取', 'Installed apps access'),
           subtitle: onbTr(
             context,
-            '用于识别设备已安装应用，并提供应用上下文。',
+            context.trLegacy('用于识别设备已安装应用，并提供应用上下文。'),
             'Used to identify installed apps and provide app context.',
           ),
           granted: controller.installedApps,
@@ -87,7 +88,7 @@ class OnboardingPermissionsPage extends StatelessWidget {
           title: onbTr(context, '所有文件访问权限', 'All files access'),
           subtitle: onbTr(
             context,
-            '允许小万访问设备公共存储中的文件与文件夹，用于文件读取、整理和下载等操作。',
+            context.trLegacy('允许小万访问设备公共存储中的文件与文件夹，用于文件读取、整理和下载等操作。'),
             'Allow Omnibot to read and manage files in shared device storage for file tasks and downloads.',
           ),
           granted: controller.publicStorage,
@@ -153,7 +154,7 @@ class _CoreProgressOverview extends StatelessWidget {
           child: Text(
             onbTr(
               context,
-              '$ready / $total 项核心授权已就绪',
+              context.trLegacy('$ready / $total 项核心授权已就绪'),
               '$ready of $total core permissions ready',
             ),
             key: ValueKey<int>(ready),
@@ -373,7 +374,7 @@ class _NotificationRow extends StatelessWidget {
                     Text(
                       onbTr(
                         context,
-                        '任务进度与结果会通过通知提醒你。',
+                        context.trLegacy('任务进度与结果会通过通知提醒你。'),
                         'Get notified about task progress and results.',
                       ),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(

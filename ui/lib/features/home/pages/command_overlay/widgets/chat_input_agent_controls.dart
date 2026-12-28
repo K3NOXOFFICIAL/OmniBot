@@ -1,6 +1,11 @@
 part of 'chat_input_area.dart';
 
 extension _ChatInputAgentControls on _ChatInputAreaStateBase {
+  /// The config button beside it lists the permissions itself.
+  bool get _rowOffersPermissions =>
+      _shouldShowAgentPermissionSelector &&
+      (widget.runtimeConfigButton == null || _shouldShowModelPicker);
+
   bool get _shouldShowAgentPermissionSelector =>
       widget.agentPermissionMode != null &&
       widget.onAgentPermissionModeChanged != null;

@@ -832,7 +832,7 @@ class _ProviderModelsTabState extends State<ProviderModelsTab> {
                   onPressed: widget.onSwitchToConnectionTab,
                   style: FilledButton.styleFrom(
                     backgroundColor: palette.accentPrimary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: context.onAccent,
                   ),
                   icon: const Icon(LucideIcons.slidersHorizontal, size: 15),
                   label: Text(_text('前往填写连接信息', 'Configure Connection')),
@@ -892,7 +892,7 @@ class _ProviderModelsTabState extends State<ProviderModelsTab> {
                     : null,
                 style: FilledButton.styleFrom(
                   backgroundColor: palette.accentPrimary,
-                  foregroundColor: Colors.white,
+                  foregroundColor: context.onAccent,
                 ),
                 icon: const Icon(LucideIcons.arrowBigDown, size: 16),
                 label: Text(_text('获取模型', 'Fetch Models')),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/widgets/flclash/popup.dart';
 import 'package:flutter/material.dart';
 import 'package:ui/services/chat_detail_sheet_preferences.dart';
@@ -148,7 +149,7 @@ class _OmnibotArtifactPreviewPageState
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = '读取失败：$e';
+        _error = LegacyTextLocalizer.localize('读取失败：$e');
         _loadingText = false;
       });
     }
@@ -599,7 +600,7 @@ class _OmnibotArtifactPreviewPageState
         );
         actions.add(
           IconButton(
-            tooltip: '保存文件',
+            tooltip: LegacyTextLocalizer.localize('保存文件'),
             onPressed: _isSaving ? null : _handleSaveText,
             icon: _isSaving
                 ? const SizedBox(
@@ -613,7 +614,7 @@ class _OmnibotArtifactPreviewPageState
       } else {
         actions.add(
           IconButton(
-            tooltip: '编辑文件',
+            tooltip: LegacyTextLocalizer.localize('编辑文件'),
             onPressed: _handleEditPressed,
             icon: const Icon(Icons.edit_outlined),
           ),

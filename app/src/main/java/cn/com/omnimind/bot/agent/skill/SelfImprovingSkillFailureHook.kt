@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import java.io.File
 import java.security.MessageDigest
 import java.time.Instant
@@ -50,12 +51,34 @@ object SelfImprovingSkillFailureHook {
     private const val STATUS_RESOLVED = "resolved"
     private const val STAGE_EXECUTION = "execution"
 
+    /** A text of ERRORS.md: written in the app language, read in both. */
+    private class Label(val zh: String, val en: String) {
+        val text: String get() = t(zh, en)
+        val all = setOf(zh, en)
+        val pattern = "(${Regex.escape(zh)}|${Regex.escape(en)})"
+    }
+
+    private val FINGERPRINT = Label("指纹", "Fingerprint")
+    private val OCCURRENCES = Label("出现次数", "Occurrences")
+    private val LAST_SEEN = Label("最近发生", "Last seen")
+    private val LAST_RUN = Label("最近 Agent run", "Last agent run")
+    private val FAILURE_STAGE = Label("失败阶段", "Failure stage")
+    private val ARGUMENT_KEYS = Label("参数键", "Argument keys")
+    private val RESOLVED_AT = Label("解决时间", "Resolved at")
+    private val RESOLUTION = Label("解决方式", "Resolution")
+    private val SUMMARY = Label("摘要", "Summary")
+    private val SUGGESTED_FIX = Label("建议修复", "Suggested Fix")
+    private val METADATA = Label("元数据", "Metadata")
+    private val STATUS = Label("状态", "Status")
+    private val PRIORITY = Label("优先级", "Priority")
+    private val FIX_PLACEHOLDER = Label("（待补充）", "(to be filled in)")
+
     fun resolveInstalledSkill(
         installedSkills: List<SkillIndexEntry>,
         skillLoader: SkillLoader
     ): ResolvedSkillContext? {
         val entry = installedSkills.firstOrNull { it.id == SKILL_ID } ?: return null
-        return skillLoader.load(entry, "失败后自动读取")
+        return skillLoader.load(entry, t("失败后自动读取", "Read automatically after a failure"))
     }
 
     fun shouldHandle(result: ToolExecutionResult): Boolean {
@@ -106,7 +129,7 @@ object SelfImprovingSkillFailureHook {
             val timestamp = Instant.now().toString()
             val blocks = extractBlocks(errorsFile.readText()).toMutableList()
             val existingIndex = blocks.indexOfLast { block ->
-                metadataValue(block, "指纹") == signature
+                metadataValue(block, FINGERPRINT) == signature
             }
 
             val entryId: String
@@ -115,16 +138,16 @@ object SelfImprovingSkillFailureHook {
             if (existingIndex >= 0) {
                 val previous = blocks.removeAt(existingIndex)
                 entryId = entryIdFromBlock(previous) ?: newEntryId()
-                occurrences = (metadataValue(previous, "出现次数")?.toIntOrNull() ?: 1) + 1
+                occurrences = (metadataValue(previous, OCCURRENCES)?.toIntOrNull() ?: 1) + 1
                 var updated = replaceStatus(previous, STATUS_PENDING)
-                updated = upsertMetadataLine(updated, "出现次数", occurrences.toString())
-                updated = upsertMetadataLine(updated, "最近发生", timestamp)
-                updated = upsertMetadataLine(updated, "最近 Agent run", agentRunId)
-                updated = upsertMetadataLine(updated, "失败阶段", failureStage)
+                updated = upsertMetadataLine(updated, OCCURRENCES, occurrences.toString())
+                updated = upsertMetadataLine(updated, LAST_SEEN, timestamp)
+                updated = upsertMetadataLine(updated, LAST_RUN, agentRunId)
+                updated = upsertMetadataLine(updated, FAILURE_STAGE, failureStage)
                 if (argumentKeys.isNotEmpty()) {
                     updated = upsertMetadataLine(
                         updated,
-                        "参数键",
+                        ARGUMENT_KEYS,
                         argumentKeys.joinToString(", ")
                     )
                 }
@@ -137,12 +160,12 @@ object SelfImprovingSkillFailureHook {
                 blocks += buildString {
                     appendLine("## [$entryId] $toolName")
                     appendLine()
-                    appendLine("**记录时间**: $timestamp")
-                    appendLine("**优先级**: high")
-                    appendLine("**状态**: $STATUS_PENDING")
-                    appendLine("**领域**: runtime")
+                    appendLine("**${t("记录时间", "Logged")}**: $timestamp")
+                    appendLine("**${PRIORITY.text}**: high")
+                    appendLine("**${STATUS.text}**: $STATUS_PENDING")
+                    appendLine("**${t("领域", "Area")}**: runtime")
                     appendLine()
-                    appendLine("### 摘要")
+                    appendLine("### ${SUMMARY.text}")
                     appendLine(summary)
                     appendLine()
                     appendLine("### Error")
@@ -151,26 +174,26 @@ object SelfImprovingSkillFailureHook {
                     appendLine("```")
                     appendLine()
                     appendLine("### Context")
-                    appendLine("- 用户目标: ${userGoal.ifBlank { "（空）" }}")
-                    appendLine("- 工具名称: $toolName")
-                    appendLine("- 工具类型: $toolType")
-                    appendLine("- 工具参数: ${argsBlock.ifBlank { "（空）" }}")
+                    appendLine("- ${t("用户目标", "User goal")}: ${userGoal.ifBlank { t("（空）", "(empty)") }}")
+                    appendLine("- ${t("工具名称", "Tool name")}: $toolName")
+                    appendLine("- ${t("工具类型", "Tool type")}: $toolType")
+                    appendLine("- ${t("工具参数", "Tool arguments")}: ${argsBlock.ifBlank { t("（空）", "(empty)") }}")
                     appendLine()
-                    appendLine("### 建议修复")
-                    appendLine("（待补充）")
+                    appendLine("### ${SUGGESTED_FIX.text}")
+                    appendLine(FIX_PLACEHOLDER.text)
                     appendLine()
-                    appendLine("### 元数据")
-                    appendLine("- 来源: auto_failure_hook")
-                    appendLine("- 作用域: skill")
-                    appendLine("- 关联技能: $SKILL_ID")
-                    appendLine("- 指纹: $signature")
-                    appendLine("- 出现次数: 1")
-                    appendLine("- 首次 Agent run: $agentRunId")
-                    appendLine("- 最近 Agent run: $agentRunId")
-                    appendLine("- 最近发生: $timestamp")
-                    appendLine("- 失败阶段: $failureStage")
+                    appendLine("### ${METADATA.text}")
+                    appendLine("- ${t("来源", "Source")}: auto_failure_hook")
+                    appendLine("- ${t("作用域", "Scope")}: skill")
+                    appendLine("- ${t("关联技能", "Related skill")}: $SKILL_ID")
+                    appendLine("- ${FINGERPRINT.text}: $signature")
+                    appendLine("- ${OCCURRENCES.text}: 1")
+                    appendLine("- ${t("首次 Agent run", "First agent run")}: $agentRunId")
+                    appendLine("- ${LAST_RUN.text}: $agentRunId")
+                    appendLine("- ${LAST_SEEN.text}: $timestamp")
+                    appendLine("- ${FAILURE_STAGE.text}: $failureStage")
                     if (argumentKeys.isNotEmpty()) {
-                        appendLine("- 参数键: ${argumentKeys.joinToString(", ")}")
+                        appendLine("- ${ARGUMENT_KEYS.text}: ${argumentKeys.joinToString(", ")}")
                     }
                     appendLine()
                     appendLine("---")
@@ -213,21 +236,21 @@ object SelfImprovingSkillFailureHook {
             val blocks = extractBlocks(errorsFile.readText()).toMutableList()
             val index = blocks.indexOfLast { block ->
                 toolNameFromBlock(block).equals(toolName, ignoreCase = true) &&
-                    metadataValue(block, "最近 Agent run") == agentRunId &&
+                    metadataValue(block, LAST_RUN) == agentRunId &&
                     statusFromBlock(block) == STATUS_PENDING
             }
             if (index < 0) return null
 
             val block = blocks[index]
             val entryId = entryIdFromBlock(block) ?: return null
-            val stage = metadataValue(block, "失败阶段") ?: STAGE_EXECUTION
+            val stage = metadataValue(block, FAILURE_STAGE) ?: STAGE_EXECUTION
             val argumentRecovery = stage == "argument_parse" || stage == "argument_validation"
             if (!argumentRecovery) return null
-            val summary = extractSectionFirstLine(block, "### 摘要")
+            val summary = extractSectionFirstLine(block, SUMMARY)
                 ?.trim()
                 .orEmpty()
-                .ifBlank { "工具调用失败" }
-            val capturedKeys = metadataValue(block, "参数键")
+                .ifBlank { t("工具调用失败", "Tool call failed") }
+            val capturedKeys = metadataValue(block, ARGUMENT_KEYS)
                 ?.split(',')
                 ?.map { it.trim() }
                 ?.filter { it.isNotEmpty() }
@@ -237,19 +260,19 @@ object SelfImprovingSkillFailureHook {
                 .distinct()
                 .take(12)
             val lesson = buildString {
-                append("调用 ").append(toolName).append(" 遇到“")
-                    .append(summary.take(120)).append("”时，")
-                append("先按工具 schema 检查并修正参数")
+                append(t("调用 ", "When calling ")).append(toolName).append(t(" 遇到“", " hits \""))
+                    .append(summary.take(120)).append(t("”时，", "\", "))
+                append(t("先按工具 schema 检查并修正参数", "first check and correct the arguments against the tool schema"))
                 if (relevantKeys.isNotEmpty()) {
-                    append("（涉及字段：").append(relevantKeys.joinToString(", ")).append("）")
+                    append(t("（涉及字段：", " (fields: ")).append(relevantKeys.joinToString(", ")).append(t("）", ")"))
                 }
-                append("；修正后已在同一 Agent 运行中验证成功。")
+                append(t("；修正后已在同一 Agent 运行中验证成功。", ". The corrected call succeeded in the same agent run."))
             }
             val resolvedAt = Instant.now().toString()
             var updated = replaceStatus(block, STATUS_RESOLVED)
-            updated = replaceSectionFirstLine(updated, "### 建议修复", lesson)
-            updated = upsertMetadataLine(updated, "解决时间", resolvedAt)
-            updated = upsertMetadataLine(updated, "解决方式", "same_run_verified_success")
+            updated = replaceSectionFirstLine(updated, SUGGESTED_FIX, lesson)
+            updated = upsertMetadataLine(updated, RESOLVED_AT, resolvedAt)
+            updated = upsertMetadataLine(updated, RESOLUTION, "same_run_verified_success")
             blocks[index] = updated
             persistBlocks(errorsFile, blocks)
             FailureLearningResolution(
@@ -268,24 +291,24 @@ object SelfImprovingSkillFailureHook {
         val base = buildString {
             appendLine(
                 if (occurrences > 1) {
-                    "self-improving-agent 已合并同类失败（累计 $occurrences 次），没有重复追加日志。"
+                    t("self-improving-agent 已合并同类失败（累计 $occurrences 次），没有重复追加日志。", "self-improving-agent merged this failure with the same earlier failure ($occurrences times in total). No duplicate log was added.")
                 } else {
-                    "self-improving-agent 已自动读取并记录本次失败。"
+                    t("self-improving-agent 已自动读取并记录本次失败。", "self-improving-agent read its skill and recorded this failure automatically.")
                 }
             )
             appendLine(skill.stepGuidance(800))
             if (relatedHints.isNotEmpty()) {
-                appendLine("相关历史：")
+                appendLine(t("相关历史：", "Related history:"))
                 relatedHints.forEach { hint ->
                     appendLine("- $hint")
                 }
             }
-            append("不要机械重复刚刚失败的同一步骤；先依据失败结果修正方案。")
+            append(t("不要机械重复刚刚失败的同一步骤；先依据失败结果修正方案。", "Do not repeat the step that just failed. Correct the plan based on the failure result first."))
             appendLine()
             append(
-                "找到修复方法后，用 memory_write_daily 写一条“遇到X先Y”的简短规则" +
-                    "（跨会话稳定则用 memory_upsert_longterm），并回填本条 ERRORS 的“建议修复”与状态。" +
-                    "历史失败教训已纳入记忆检索，相关操作前会被自动召回。"
+                t("找到修复方法后，用 memory_write_daily 写一条“遇到X先Y”的简短规则", "After you find the fix, use memory_write_daily to write a short rule such as \"When X happens, do Y first\" ") +
+                    t("（跨会话稳定则用 memory_upsert_longterm），并回填本条 ERRORS 的“建议修复”与状态。", "(use memory_upsert_longterm if it holds across conversations), and fill in the suggested fix and the status of this ERRORS entry. ") +
+                    t("历史失败教训已纳入记忆检索，相关操作前会被自动召回。", "Lessons from past failures are part of memory search and are recalled before related actions.")
             )
         }.trim()
         return base
@@ -318,14 +341,14 @@ object SelfImprovingSkillFailureHook {
             ?.getOrNull(1)
             ?.trim()
             .orEmpty()
-        val summary = extractSectionFirstLine(block, "### 摘要")?.trim().orEmpty()
+        val summary = extractSectionFirstLine(block, SUMMARY)?.trim().orEmpty()
         if (summary.isBlank()) {
             return null
         }
-        val fix = extractSectionFirstLine(block, "### 建议修复")
+        val fix = extractSectionFirstLine(block, SUGGESTED_FIX)
             ?.trim()
-            ?.takeUnless { it.isBlank() || it == "（待补充）" }
-        val occurrences = metadataValue(block, "出现次数")
+            ?.takeUnless { it.isBlank() || it in FIX_PLACEHOLDER.all }
+        val occurrences = metadataValue(block, OCCURRENCES)
             ?.toIntOrNull()
             ?.takeIf { it > 1 }
         return buildString {
@@ -351,8 +374,8 @@ object SelfImprovingSkillFailureHook {
             is ToolExecutionResult.MemoryResult -> result.summaryText
             is ToolExecutionResult.McpResult -> result.summaryText
             is ToolExecutionResult.ScheduleResult -> result.summaryText
-            else -> "工具调用失败"
-        }.ifBlank { "工具调用失败" }
+            else -> t("工具调用失败", "Tool call failed")
+        }.ifBlank { t("工具调用失败", "Tool call failed") }
     }
 
     private fun failureDetails(result: ToolExecutionResult): String {
@@ -372,8 +395,8 @@ object SelfImprovingSkillFailureHook {
             is ToolExecutionResult.MemoryResult -> result.rawResultJson.ifBlank { result.summaryText }
             is ToolExecutionResult.McpResult -> result.rawResultJson.ifBlank { result.summaryText }
             is ToolExecutionResult.ScheduleResult -> result.previewJson.ifBlank { result.summaryText }
-            else -> "工具调用失败"
-        }.ifBlank { "工具调用失败" }
+            else -> t("工具调用失败", "Tool call failed")
+        }.ifBlank { t("工具调用失败", "Tool call failed") }
     }
 
     private fun ensureErrorsFile(file: File) {
@@ -479,59 +502,51 @@ object SelfImprovingSkillFailureHook {
     }
 
     private fun statusFromBlock(block: String): String? {
-        return Regex("^\\*\\*状态\\*\\*:\\s*(\\S+)", RegexOption.MULTILINE)
+        return Regex("^\\*\\*${STATUS.pattern}\\*\\*:\\s*(\\S+)", RegexOption.MULTILINE)
             .find(block)
             ?.groupValues
-            ?.getOrNull(1)
+            ?.getOrNull(2)
             ?.trim()
     }
 
     private fun replaceStatus(block: String, status: String): String {
-        val regex = Regex("^\\*\\*状态\\*\\*:\\s*.*$", RegexOption.MULTILINE)
-        return if (regex.containsMatchIn(block)) {
-            regex.replaceFirst(block, "**状态**: $status")
-        } else {
-            block.replaceFirst("**优先级**: high", "**优先级**: high\n**状态**: $status")
+        val current = Regex("^\\*\\*${STATUS.pattern}\\*\\*:.*$", RegexOption.MULTILINE).find(block)
+        if (current != null) {
+            return block.replaceRange(current.range, "**${current.groupValues[1]}**: $status")
         }
+        val priority = Regex("^\\*\\*${PRIORITY.pattern}\\*\\*: high", RegexOption.MULTILINE).find(block)
+            ?: return block
+        return block.replaceRange(priority.range, "${priority.value}\n**${STATUS.text}**: $status")
     }
 
-    private fun metadataValue(block: String, label: String): String? {
-        val regex = Regex(
-            "^- ${Regex.escape(label)}:\\s*(.*)$",
-            RegexOption.MULTILINE
-        )
-        return regex.find(block)
+    private fun metadataValue(block: String, label: Label): String? {
+        return Regex("^- ${label.pattern}:[ \\t]*(.*)$", RegexOption.MULTILINE)
+            .find(block)
             ?.groupValues
-            ?.getOrNull(1)
+            ?.getOrNull(2)
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
     }
 
-    private fun upsertMetadataLine(block: String, label: String, value: String): String {
-        val line = "- $label: $value"
-        val regex = Regex(
-            "^- ${Regex.escape(label)}:\\s*.*$",
-            RegexOption.MULTILINE
-        )
-        if (regex.containsMatchIn(block)) {
-            return regex.replaceFirst(block, line)
+    /** An existing line keeps the language it was written in. */
+    private fun upsertMetadataLine(block: String, label: Label, value: String): String {
+        val current = Regex("^- ${label.pattern}:.*$", RegexOption.MULTILINE).find(block)
+        if (current != null) {
+            return block.replaceRange(current.range, "- ${current.groupValues[1]}: $value")
         }
-        val heading = "### 元数据"
-        val headingIndex = block.indexOf(heading)
-        if (headingIndex < 0) {
-            return block.trimEnd() + "\n\n$heading\n$line\n"
-        }
-        val insertAt = headingIndex + heading.length
-        return block.substring(0, insertAt) + "\n$line" + block.substring(insertAt)
+        val line = "- ${label.text}: $value"
+        val heading = Regex("^### ${METADATA.pattern}[ \\t]*$", RegexOption.MULTILINE).find(block)
+            ?: return block.trimEnd() + "\n\n### ${METADATA.text}\n$line\n"
+        return block.replaceRange(heading.range, "${heading.value}\n$line")
     }
 
     private fun replaceSectionFirstLine(
         block: String,
-        heading: String,
+        heading: Label,
         value: String
     ): String {
         val lines = block.lines().toMutableList()
-        val headingIndex = lines.indexOfFirst { it.trim() == heading }
+        val headingIndex = lines.indexOfFirst { it.trim().removePrefix("### ") in heading.all && it.trim().startsWith("### ") }
         if (headingIndex < 0) return block
         for (index in headingIndex + 1 until lines.size) {
             val current = lines[index].trim()
@@ -580,7 +595,7 @@ object SelfImprovingSkillFailureHook {
                 if (toolNameFromBlock(block).lowercase(Locale.ROOT) != normalizedToolName) {
                     return@mapNotNull null
                 }
-                val summary = extractSectionFirstLine(block, "### 摘要")
+                val summary = extractSectionFirstLine(block, SUMMARY)
                     ?: return@mapNotNull null
                 "$entryId $summary"
             }
@@ -603,10 +618,10 @@ object SelfImprovingSkillFailureHook {
 
     private fun extractSectionFirstLine(
         block: String,
-        heading: String
+        heading: Label
     ): String? {
         val lines = block.lines()
-        val startIndex = lines.indexOfFirst { it.trim() == heading }
+        val startIndex = lines.indexOfFirst { it.trim().removePrefix("### ") in heading.all && it.trim().startsWith("### ") }
         if (startIndex < 0) {
             return null
         }
@@ -632,3 +647,5 @@ object SelfImprovingSkillFailureHook {
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

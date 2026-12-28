@@ -39,17 +39,17 @@ shader path now uses the shared upstream capture host described below.
 Desktop-only integration is not included. Application-specific
 icons, labels, colors, providers and destinations are supplied by OmnibotApp.
 
-Tab motion uses FlClash's optional slide branch: the PageView moves horizontally
-over `kTabScrollDuration` (300 ms) with `easeOut`, retaining the adjacent-page
-warp. FlClash's upstream default remains the separate 220 ms fade branch.
+Tab motion started from FlClash's optional slide branch and keeps its
+adjacent-page warp and kept pages. OmnibotApp replaced the PageView and its
+300 ms `easeOut` with a paint-only strip on a critically damped spring that a
+finger can drag, catch and pull past the ends. FlClash's upstream default remains the separate 220 ms fade branch.
 OmnibotApp adds reduced-motion support and explicit kept-tab focus/semantics
 gating. To avoid moving visible pages when clicks interrupt a warp, it reverses
 within the current page pair from the existing offset; a third destination is
 queued until landing, and only the latest requested destination continues.
 The selected cold destination gets one layout frame before its slide starts,
-adapting the upstream `DeferredPushRouteMixin` preparation mechanism to the
-PageView's adjacent cache slot. Unrequested slots remain placeholders, and
-visited pages retain their state. Static settings rows are present throughout
+adapting the upstream `DeferredPushRouteMixin` preparation mechanism.
+Unrequested tabs stay out of the strip, and visited pages retain their state. Static settings rows are present throughout
 the slide. The application's UI reads and result publication use the actual
 tab activity/landing signal instead of a timer: identical pending reads merge,
 and reactivation invalidates an already-issued old snapshot and schedules one

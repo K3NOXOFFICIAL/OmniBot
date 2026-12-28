@@ -249,7 +249,7 @@ String resolveAgentToolTitle(Map<String, dynamic> cardData) {
     return LegacyTextLocalizer.localize(summary);
   }
 
-  final displayName = (cardData['displayName'] ?? '工具调用').toString().trim();
+  final displayName = (cardData['displayName'] ?? LegacyTextLocalizer.localize('工具调用')).toString().trim();
   final serverName = (cardData['serverName'] ?? '').toString().trim();
   if ((cardData['toolType'] ?? '').toString() == 'mcp' &&
       serverName.isNotEmpty) {

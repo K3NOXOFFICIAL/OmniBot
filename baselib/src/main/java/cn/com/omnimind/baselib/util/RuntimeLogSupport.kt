@@ -1,5 +1,6 @@
 package cn.com.omnimind.baselib.util
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import java.util.Collections
 import java.util.IdentityHashMap
 import kotlinx.coroutines.CancellationException
@@ -15,7 +16,7 @@ internal object RuntimeLogLimits {
     const val MESSAGE_BYTES = 4 * 1024
     const val STACK_BYTES = 8 * 1024
     const val QUEUE_CAPACITY = 32
-    const val OMITTED = "\n[内容过长，已省略]"
+    val OMITTED: String get() = t("\n[内容过长，已省略]", "\n[Content too long, omitted]")
 }
 
 /**
@@ -168,3 +169,5 @@ internal class RuntimeLogWriter(
         job.join()
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

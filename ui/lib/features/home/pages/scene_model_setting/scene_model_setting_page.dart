@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/widgets/omni_adaptive_layout.dart';
 import 'package:ui/widgets/flclash/page_activity.dart';
 import 'package:flutter/material.dart';
@@ -121,7 +122,9 @@ class _SceneModelSettingPageState extends State<SceneModelSettingPage>
           ? 'Conversation title'
           : '对话标题';
     }
-    return _sceneDisplayNameMap[sceneId] ?? sceneId;
+    return LegacyTextLocalizer.localize(
+      _sceneDisplayNameMap[sceneId] ?? sceneId,
+    );
   }
 
   String _sceneTooltip(SceneCatalogItem item) {

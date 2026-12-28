@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -247,7 +248,19 @@ class WorkspaceScheduledTaskScheduler(
                     ?.ifEmpty { null }
                     ?: raw["id"]?.toString()?.trim().orEmpty()
                 if (taskId.isEmpty()) return@forEach
-                var task = parseTask(raw, existingMap[taskId])
+                val stored = existingMap[taskId]
+                var task = parseTask(raw, stored)
+                // As in rescheduleAllEnabled: the end of its scheduled run decides about a
+                // one-shot, unless the user changed it. Only its time would change here.
+                if (stored != null && stored.enabled && !stored.isRecurring &&
+                    activeRuns[taskId] == ActiveRun.SCHEDULED &&
+                    task.copy(nextExecutionTime = null) == stored.copy(nextExecutionTime = null)
+                ) {
+                    stored.nextExecutionTime?.takeIf { it > System.currentTimeMillis() }
+                        ?.let { scheduleAlarm(stored) }
+                    nextMap[taskId] = stored
+                    return@forEach
+                }
                 if (task.enabled) {
                     task = task.copy(
                         nextExecutionTime = resolveNextExecutionAt(
@@ -517,7 +530,7 @@ class WorkspaceScheduledTaskScheduler(
             ?.ifEmpty { null }
         return runBlocking {
             val conversation = ConversationDomainService(appContext).createConversation(
-                title = task.title.ifBlank { "SubAgent 定时任务" },
+                title = task.title.ifBlank { t("SubAgent 定时任务", "SubAgent scheduled task") },
                 mode = SUBAGENT_MODE,
                 parentConversationId = parentConversationId?.takeIf { it > 0L },
                 parentConversationMode = parentConversationMode,
@@ -554,7 +567,7 @@ class WorkspaceScheduledTaskScheduler(
         val nextExecutionTime = toLong(rawTask["nextExecutionTime"]) ?: existing?.nextExecutionTime
 
         val title = rawTask["title"]?.toString()?.trim().orEmpty()
-            .ifEmpty { existing?.title ?: "定时任务" }
+            .ifEmpty { existing?.title ?: t("定时任务", "Scheduled task") }
         val subagentConversationId =
             rawTask["subagentConversationId"]?.toString()?.trim()?.ifEmpty { null }
                 ?: existing?.subagentConversationId
@@ -889,3 +902,5 @@ class WorkspaceScheduledTaskScheduler(
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

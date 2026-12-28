@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui/widgets/flclash/tab_view.dart';
 
@@ -65,7 +66,11 @@ void main() {
             expect(_end(leaving, axis), closeTo(_start(arriving, axis), .01));
             expect(
               _start(leaving, axis),
-              closeTo(-extent * Curves.easeOut.transform(90 / 300), .01),
+              closeTo(
+                -extent *
+                    SpringSimulation(FlClashTabView.spring, 0, 1, 0).x(.09),
+                1 / tester.view.devicePixelRatio,
+              ),
             );
             await tester.pumpAndSettle();
             expect(
@@ -149,7 +154,8 @@ void main() {
           await tester.pump();
           expect(tester.getRect(_page(0)), beforeReverse[0]);
           expect(tester.getRect(_page(3)), beforeReverse[1]);
-          await tester.pump(const Duration(milliseconds: 40));
+          // The pair keeps its speed, so it slows down before it turns round.
+          await tester.pump(const Duration(milliseconds: 120));
           expect(
             _start(tester.getRect(_page(0)), axis),
             greaterThan(_start(beforeReverse[0], axis)),
@@ -163,7 +169,7 @@ void main() {
           await tester.pump();
           expect(tester.getRect(_page(0)), beforeForward[0]);
           expect(tester.getRect(_page(3)), beforeForward[1]);
-          await tester.pump(const Duration(milliseconds: 40));
+          await tester.pump(const Duration(milliseconds: 120));
           expect(
             _start(tester.getRect(_page(0)), axis),
             lessThan(_start(beforeForward[0], axis)),

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/widgets/omni_glass.dart';
 import 'package:ui/widgets/common_app_bar.dart';
 import 'package:ui/widgets/omni_adaptive_layout.dart';
@@ -51,15 +52,26 @@ String buildFunctionEnhancementPrompt(Map<String, dynamic> function) {
   // chat layer only forwards the local source identity and the current draft;
   // duplicating the staged authoring prompt here made the Agent search for a
   // RunLog and created a second, conflicting enhancement mechanism.
+  final payload =
+      'function_id: $functionId\n'
+      'source_run_id: $sourceRunId\n'
+      'function: ${jsonEncode(functionArtifact)}';
+  if (LegacyTextLocalizer.isEnglish) {
+    return 'Call the official local OmniFlow save_function to complete the Function enhance. '
+        'The arguments must be run_id=$sourceRunId, functions=[the full Function below], enhance=true; '
+        'do not run the Function and do not call list_run_logs/get_run_log/get_function, '
+        'do not write the Function or RunLog to a remote, and do not rewrite the enhancement rules. '
+        'The official enhancement flow built into OmniFlow generates the result and writes it back to the local Store; '
+        'if source_run_id is empty, return a clear error.\n\n'
+        '$payload';
+  }
   return '请调用本机 OmniFlow 官方 save_function 完成 Function enhance。'
       '参数必须是 run_id=$sourceRunId、functions=[下面的完整 Function]、enhance=true；'
       '不要执行 Function，不要调用 list_run_logs/get_run_log/get_function，'
       '不要把 Function 或 RunLog 写到远端，也不要自行改写增强规则。'
       '由 OmniFlow 内置的官方增强流程生成并写回本地 Store；若 source_run_id 为空，'
       '直接返回明确错误。\n\n'
-      'function_id: $functionId\n'
-      'source_run_id: $sourceRunId\n'
-      'function: ${jsonEncode(functionArtifact)}';
+      '$payload';
 }
 
 class _OmniFlowExecutionCenterPageState
@@ -360,7 +372,7 @@ class _OmniFlowExecutionCenterPageState
     ];
     final argumentText = arguments.isEmpty
         ? ''
-        : '参数: ${jsonEncode(arguments)}';
+        : LegacyTextLocalizer.localize('参数: ${jsonEncode(arguments)}');
     final goal = [
       ...summary,
       if (argumentText.isNotEmpty) argumentText,

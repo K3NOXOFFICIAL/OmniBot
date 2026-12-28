@@ -17,12 +17,12 @@ internal object PiConfigAdapter : AgentConfigAdapter {
         val provider = requireNotNull(input.provider) { "Pi requires a shared Provider." }
         val model = requireNotNull(input.model) { "Select a shared Provider model before starting Pi." }
         return AgentProviderMapping(
-            launchConfigPath = PI_MODELS_PATH,
+            launchConfigPath = input.setupPath(PI_MODELS_PATH, PI_AGENT_HOME),
             launchConfigExecutorKey = "pi-model-catalog-read",
             environment = buildMap {
                 putAll(mapOf(
-                    "PI_CODING_AGENT_DIR" to PI_AGENT_HOME,
-                    "OMNIBOT_PI_MODELS_PATH" to PI_MODELS_PATH,
+                    "PI_CODING_AGENT_DIR" to (input.home ?: PI_AGENT_HOME),
+                    "OMNIBOT_PI_MODELS_PATH" to input.setupPath(PI_MODELS_PATH, PI_AGENT_HOME),
                     "OMNIBOT_PI_MODEL" to model,
                     "OMNIBOT_PI_API_KEY" to provider.apiKey,
                     "OMNIBOT_PI_HEADERS" to GsonBuilder().disableHtmlEscaping().create().toJson(provider.customHeaders),
@@ -44,7 +44,7 @@ internal object PiConfigAdapter : AgentConfigAdapter {
         providerModels: List<ProviderModelOption>,
         existingConfig: String,
     ): List<AgentConfigWrite> = listOf(AgentConfigWrite(
-        path = PI_MODELS_PATH,
+        path = input.setupPath(PI_MODELS_PATH, PI_AGENT_HOME),
         content = buildPiModelsJson(
             requireNotNull(input.provider), requireNotNull(input.model), providerModels, input.providerProfile,
         ),

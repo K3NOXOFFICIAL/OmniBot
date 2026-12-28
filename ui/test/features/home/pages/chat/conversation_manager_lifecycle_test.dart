@@ -311,6 +311,34 @@ void main() {
     },
   );
 
+  testWidgets('a recovered conversation keeps its stored context limit', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'getConversations':
+          return <Map<String, dynamic>>[];
+        case 'getConversationPromptTokenThreshold':
+          return 512000;
+        case 'getConversationMessagesPaged':
+          return <String, dynamic>{
+            'messages': [_assistantMessageJson(id: 'a-1', text: 'saved')],
+            'hasMore': false,
+          };
+        default:
+          return 'SUCCESS';
+      }
+    });
+    final key = GlobalKey<_ConversationManagerHarnessState>();
+    await tester.pumpWidget(
+      MaterialApp(home: _ConversationManagerHarness(key)),
+    );
+    key.currentState!.currentConversationId = 1;
+    await key.currentState!.checkConversationExists();
+    expect(key.currentState!.currentConversation?.promptTokenThreshold, 512000);
+  });
+
   testWidgets(
     'a conversation with more than one visible page remains fully reachable',
     (tester) async {

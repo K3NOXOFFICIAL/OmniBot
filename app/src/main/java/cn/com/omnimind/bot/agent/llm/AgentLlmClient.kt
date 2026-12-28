@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.os.Build
 import cn.com.omnimind.baselib.permission.LocalNetworkPermission
 import cn.com.omnimind.bot.App
@@ -132,7 +133,7 @@ class HttpAgentLlmClient(
         } else {
             PlatformAiProvisioner.ensureReadyStatus().defaultVisionModelId
                 ?: throw PlatformModelsUnavailableException(
-                    "官方服务当前没有可用的图片理解模型"
+                    t("官方服务当前没有可用的图片理解模型", "The official service has no available image understanding model")
                 )
         }
     },
@@ -153,15 +154,18 @@ class HttpAgentLlmClient(
     private fun effectiveMaxTransientStreamRetries(providerMaxRetries: Int?): Int =
         maxTransientStreamRetries?.coerceIn(0, 2)
             ?: providerMaxRetries?.coerceIn(0, ProviderRequestOptions.MAX_RETRIES_LIMIT)
-            ?: 2
+            ?: RuntimeTunables.MODEL_MAX_RETRIES.get()
     private val effectiveTransientStreamRetryDelayMs: Long
-        get() = (transientStreamRetryDelayMs ?: 1_000L).coerceIn(0L, MAX_RETRY_WAIT_MS)
+        get() = (transientStreamRetryDelayMs ?: RuntimeTunables.MODEL_RETRY_DELAY_MS.get().toLong())
+            .coerceIn(0L, maxRetryWaitMs)
     private val effectiveStreamIdleTimeoutMs: Long?
         get() = streamIdleTimeoutMs
+            ?: RuntimeTunables.MODEL_STREAM_IDLE_TIMEOUT_S.secondsAsMillis().takeIf { it > 0L }
+    private val maxRetryWaitMs: Long
+        get() = RuntimeTunables.MODEL_MAX_RETRY_WAIT_MS.get().toLong()
     private val modelOverride: AgentModelOverride? = modelOverride?.normalized()
     private val tag = "HttpAgentLlmClient"
     private companion object {
-        const val MAX_RETRY_WAIT_MS = 30_000L
         const val REASONING_UPDATE_INTERVAL_MS =
             ReasoningStreamUpdatePolicy.DEFAULT_INTERVAL_MS
         const val DEFAULT_CLOSED_STREAM_ERROR =
@@ -225,7 +229,7 @@ class HttpAgentLlmClient(
             allowTransportRetry = allowTransportRetry,
         )
         val description = visionTurn.message.contentText().trim()
-        check(description.isNotEmpty()) { "官方图片理解模型未返回可用内容" }
+        check(description.isNotEmpty()) { t("官方图片理解模型未返回可用内容", "The official image understanding model returned no usable content") }
         return streamRoutedTurn(
             request = request.withPlatformVisionDescription(description),
             effectiveExplicitModel = modelOverride?.modelId,
@@ -361,9 +365,9 @@ class HttpAgentLlmClient(
                 val retryAfterMs = (error as? AgentStreamRequestException)?.retryAfterMillis ?: 0L
                 // Do not retry earlier than a long Retry-After or leave the UI
                 // waiting for minutes. Surface the existing rate-limit error.
-                if (retryAfterMs > MAX_RETRY_WAIT_MS) throw error
+                if (retryAfterMs > maxRetryWaitMs) throw error
                 val backoffMs = if (immediateRecovery) 0L else
-                    (effectiveTransientStreamRetryDelayMs * (1L shl attempt)).coerceAtMost(MAX_RETRY_WAIT_MS)
+                    (effectiveTransientStreamRetryDelayMs * (1L shl attempt)).coerceAtMost(maxRetryWaitMs)
                 val delayMs = maxOf(backoffMs, retryAfterMs)
                 OmniLog.w(tag, "transport retry attempt=${attempt + 1}/$retryCount delayMs=$delayMs " +
                     "status=${(error as? AgentStreamRequestException)?.statusCode ?: "none"}")
@@ -989,12 +993,12 @@ class HttpAgentLlmClient(
                 }
                 if (index == imageMessageIndex) {
                     if (originalText.isEmpty()) {
-                        append("请根据以下图片识别结果继续完成用户请求。\n\n")
+                        append(t("请根据以下图片识别结果继续完成用户请求。", "Continue the user request with the image recognition result below.") + "\n\n")
                     }
-                    append("[图片识别结果]\n")
+                    append(t("[图片识别结果]", "[Image recognition result]") + "\n")
                     append(description)
                 } else {
-                    append("[历史图片内容已省略；请结合后续对话中的已有分析。]")
+                    append(t("[历史图片内容已省略；请结合后续对话中的已有分析。]", "[Earlier image content omitted; use the existing analysis later in the conversation.]"))
                 }
             }
             message.copy(content = JsonPrimitive(replacement))
@@ -1193,3 +1197,5 @@ internal fun parseAgentRetryAfterMillis(value: String?, nowMillis: Long = System
             .coerceAtLeast(0L)
     }.getOrNull()
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

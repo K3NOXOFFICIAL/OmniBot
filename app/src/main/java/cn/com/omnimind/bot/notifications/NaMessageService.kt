@@ -24,6 +24,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import cn.com.omnimind.baselib.account.OmniAccount
+import cn.com.omnimind.baselib.i18n.LocalizedText
 import cn.com.omnimind.bot.R
 import cn.com.omnimind.bot.activity.MainActivity
 import cn.com.omnimind.bot.agent.runtime.AgentRuntimeManager
@@ -134,8 +135,15 @@ class NaMessageService : Service() {
     override fun onCreate() {
         super.onCreate()
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Na 后台连接", NotificationManager.IMPORTANCE_LOW).apply {
-            description = "保持与 Na 的消息连接，接收主动提醒"
+        manager.createNotificationChannel(NotificationChannel(
+            CHANNEL,
+            LocalizedText("Na 后台连接", "Na background connection").resolve(this),
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = LocalizedText(
+                "保持与 Na 的消息连接，接收主动提醒",
+                "Keeps the message connection to Na and receives proactive reminders",
+            ).resolve(this@NaMessageService)
             setShowBadge(false)
         })
         val open = Intent(this, MainActivity::class.java).apply {
@@ -144,7 +152,8 @@ class NaMessageService : Service() {
             putExtra("needClear", false)
         }
         val notification = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Na 主动消息已开启").setContentText("正在接收你的个人助理提醒")
+            .setContentTitle(LocalizedText("Na 主动消息已开启", "Na proactive messages are on").resolve(this))
+            .setContentText(LocalizedText("正在接收你的个人助理提醒", "Receiving reminders from your personal assistant").resolve(this))
             .setOngoing(true).setOnlyAlertOnce(true).setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(PendingIntent.getActivity(this, ID, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build()

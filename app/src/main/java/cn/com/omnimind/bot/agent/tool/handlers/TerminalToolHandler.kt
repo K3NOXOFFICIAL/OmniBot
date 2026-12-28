@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.tool.handlers
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.util.OmniLog
 import cn.com.omnimind.bot.agent.*
 import cn.com.omnimind.bot.agent.AgentCallback
@@ -7,6 +8,7 @@ import cn.com.omnimind.bot.agent.AgentExecutionEnvironment
 import cn.com.omnimind.bot.agent.AgentToolExecutionHandle
 import cn.com.omnimind.bot.agent.AgentToolRegistry
 import cn.com.omnimind.bot.agent.AgentWorkspaceManager
+import cn.com.omnimind.bot.agent.RuntimeTunables
 import cn.com.omnimind.bot.agent.ToolExecutionResult
 import cn.com.omnimind.bot.terminal.EmbeddedTerminalRuntime
 import cn.com.omnimind.bot.terminal.EmbeddedTerminalSessionRegistry
@@ -462,7 +464,7 @@ class TerminalToolHandler(
             )
             ToolExecutionResult.TerminalResult(
                 toolName = toolName,
-                summaryText = helper.localized(if (result) "终端会话已结束：$sessionId" else "终端会话不存在或已结束：$sessionId"),
+                summaryText = helper.localized(if (result) t("终端会话已结束：$sessionId", "Terminal session ended: $sessionId") else "终端会话不存在或已结束：$sessionId"),
                 previewJson = helper.encodeLocalizedPayload(payload),
                 rawResultJson = helper.encodeLocalizedPayload(payload),
                 success = result,
@@ -1001,7 +1003,7 @@ class TerminalToolHandler(
             null
         }
         val workingDirectory = args["workingDirectory"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
-        val timeoutSeconds = args["timeoutSeconds"]?.jsonPrimitive?.intOrNull?.takeIf { it > 0 }
+        val timeoutSeconds = resolveTerminalTimeoutSeconds(args["timeoutSeconds"]?.jsonPrimitive?.intOrNull)
         return TerminalExecuteArgs(command = command, executionMode = executionMode, prootDistro = prootDistro, workingDirectory = workingDirectory, timeoutSeconds = timeoutSeconds)
     }
 
@@ -1034,3 +1036,8 @@ class TerminalToolHandler(
         )
     }
 }
+
+internal fun resolveTerminalTimeoutSeconds(requested: Int?): Int? =
+    requested?.takeIf { it > 0 } ?: RuntimeTunables.TERMINAL_TIMEOUT_S.get().takeIf { it > 0 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

@@ -24,12 +24,14 @@ class OmniTopBarBackdrop extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          stops: const [0.0, 0.30, 0.52, 0.70, 0.84, 0.94, 1.0],
+          // Solid down to the title's lower edge, so content that scrolls
+          // under the bar cannot be read through the title.
+          stops: const [0.0, 0.30, 0.62, 0.76, 0.87, 0.95, 1.0],
           colors: [
-            base.withValues(alpha: 0.96),
-            base.withValues(alpha: 0.88),
-            base.withValues(alpha: isDark ? 0.74 : 0.70),
-            base.withValues(alpha: isDark ? 0.48 : 0.44),
+            base,
+            base,
+            base.withValues(alpha: 0.98),
+            base.withValues(alpha: isDark ? 0.72 : 0.68),
             base.withValues(alpha: isDark ? 0.22 : 0.20),
             base.withValues(alpha: isDark ? 0.06 : 0.05),
             base.withValues(alpha: 0.0),

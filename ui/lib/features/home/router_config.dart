@@ -1,7 +1,8 @@
-import 'package:flutter/widgets.dart';
-import 'package:go_router/go_router.dart';
-import 'package:ui/core/router/go_router_manager.dart';
 import 'package:ui/features/home/pages/virtual_screen/virtual_screen_page.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
+import 'package:ui/core/router/go_router_manager.dart';
 import 'package:ui/core/router/conversation_route_target.dart';
 import 'package:ui/features/home/pages/main_navigation_page.dart';
 import 'package:ui/features/home/pages/alarm_setting/alarm_setting_page.dart';
@@ -10,7 +11,10 @@ import 'package:ui/features/home/pages/agent/remote_codex_setting_page.dart';
 import 'package:ui/features/home/pages/agent/agent_sessions_page.dart';
 import 'package:ui/features/home/pages/agent/agent_mode_setting_page.dart';
 import 'package:ui/features/home/pages/agent/agent_config_page.dart';
+import 'package:ui/features/home/pages/agent/agent_settings_page.dart';
 import 'package:ui/features/home/pages/agent/na_personal_page.dart';
+import 'package:ui/features/home/pages/agent_groups/agent_group_chat_page.dart';
+import 'package:ui/features/home/pages/agent_groups/agent_groups_page.dart';
 import 'package:ui/features/home/pages/chat_history/chat_history_page.dart';
 import 'package:ui/features/home/pages/permission_guide/permission_guide_detail_page.dart';
 import 'package:ui/features/home/pages/permission_guide/permission_guide_page.dart';
@@ -20,7 +24,10 @@ import 'pages/authorize/authorize_page_args.dart';
 import 'pages/chat/chat_page.dart';
 import 'pages/command_overlay/command_overlay.dart';
 import 'pages/edit_profile/edit_profile_page.dart';
+import 'pages/settings/personalization_setting_page.dart';
+import 'pages/settings/agent_feedback_section.dart';
 import 'pages/settings/workspace_memory_setting_page.dart';
+import 'pages/settings/advanced_setting_page.dart';
 import 'pages/settings/background_setting_page.dart';
 import 'pages/settings/experience_misc_setting_page.dart';
 import 'pages/settings/home_setting_page.dart';
@@ -39,6 +46,8 @@ import 'pages/plugin_market/plugin_market_page.dart';
 import 'pages/plugin_market/plugin_detail_page.dart';
 
 import 'package:ui/models/omni_plugin_item.dart';
+import 'package:ui/l10n/l10n.dart';
+import 'package:ui/widgets/common_app_bar.dart';
 
 import 'pages/termux_setting/termux_setting_page.dart';
 import 'pages/scene_model_setting/scene_model_setting_page.dart';
@@ -95,6 +104,19 @@ List<GoRoute> homeRoutes = [
     ),
   ),
   GoRoute(
+    path: '/home/agent_groups/chat/:groupId',
+    name: 'home/agent_groups/chat',
+    builder: (context, state) => AgentGroupChatPage.fromRoute(
+      state.pathParameters['groupId']!,
+      state.extra,
+    ),
+  ),
+  GoRoute(
+    path: '/home/agent_groups',
+    name: 'home/agent_groups',
+    builder: (context, state) => const AgentGroupsPage(),
+  ),
+  GoRoute(
     path: '/home/agent_mode_setting',
     name: 'home/agent_mode_setting',
     builder: (context, state) => const AgentModeSettingPage(),
@@ -118,6 +140,13 @@ List<GoRoute> homeRoutes = [
         : null,
     builder: (context, state) =>
         AgentConfigPage(agentId: state.pathParameters['agentId']?.trim() ?? ''),
+  ),
+  GoRoute(
+    path: '/home/agent_settings/:agentId',
+    name: 'home/agent_settings',
+    builder: (context, state) => AgentSettingsPage(
+      agentId: state.pathParameters['agentId']?.trim() ?? '',
+    ),
   ),
   GoRoute(
     path: '/home/remote_codex_setting',
@@ -148,7 +177,7 @@ List<GoRoute> homeRoutes = [
       return OmnibotArtifactPreviewPage(
         path: (extra['path'] ?? '').toString(),
         uri: extra['uri']?.toString(),
-        title: (extra['title'] ?? '文件预览').toString(),
+        title: (extra['title'] ?? LegacyTextLocalizer.localize('文件预览')).toString(),
         previewKind: (extra['previewKind'] ?? 'file').toString(),
         mimeType: (extra['mimeType'] ?? 'application/octet-stream').toString(),
         shellPath: extra['shellPath']?.toString(),
@@ -277,9 +306,33 @@ List<GoRoute> homeRoutes = [
   ),
 
   GoRoute(
+    path: '/home/agent_feedback',
+    name: 'home/agent_feedback',
+    builder: (context, state) => Scaffold(
+      appBar: CommonAppBar(
+        title: context.l10n.agentFeedbackTitle,
+        primary: true,
+      ),
+      body: const SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(16),
+          child: AgentFeedbackSection(),
+        ),
+      ),
+    ),
+  ),
+
+  GoRoute(
     path: '/home/workspace_memory_setting',
     name: 'home/workspace_memory_setting',
     builder: (context, state) => const WorkspaceMemorySettingPage(),
+  ),
+
+  GoRoute(
+    path: '/home/personalization_setting',
+    name: 'home/personalization_setting',
+    builder: (context, state) => const PersonalizationSettingPage(),
   ),
 
   GoRoute(
@@ -292,6 +345,12 @@ List<GoRoute> homeRoutes = [
     path: '/home/virtual_screen',
     name: 'home/virtual_screen',
     builder: (context, state) => const VirtualScreenPage(),
+  ),
+
+  GoRoute(
+    path: '/home/advanced_setting',
+    name: 'home/advanced_setting',
+    builder: (context, state) => const AdvancedSettingPage(),
   ),
 
   GoRoute(

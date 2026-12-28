@@ -181,7 +181,7 @@ private class BuiltinSkillAssetStore(
 
     fun installBuiltin(skillId: String, registryStore: SkillRegistryStore) {
         val builtin = findBuiltin(skillId)
-            ?: throw IllegalArgumentException("未找到内置 skill：$skillId")
+            ?: throw IllegalArgumentException(t("未找到内置 skill：$skillId", "Built-in skill not found: $skillId"))
         installBuiltinInternal(builtin)
         registryStore.set(
             skillId,
@@ -334,11 +334,11 @@ class SkillIndexService(
     ): SkillIndexEntry {
         synchronized(SKILL_INDEX_LOCK) {
             val sourceDir = File(sourcePath).canonicalFile
-            require(sourceDir.isDirectory) { "skill source 必须是目录" }
+            require(sourceDir.isDirectory) { t("skill source 必须是目录", "The skill source must be a directory") }
             val skillFile = File(sourceDir, "SKILL.md")
-            require(skillFile.exists()) { "skill source 缺少 SKILL.md" }
+            require(skillFile.exists()) { t("skill source 缺少 SKILL.md", "The skill source has no SKILL.md") }
             require(SKILL_TARGET_DIRECTORY.matches(targetDirectoryName)) {
-                "skill target directory 非法：$targetDirectoryName"
+                t("skill target directory 非法：$targetDirectoryName", "Invalid skill target directory: $targetDirectoryName")
             }
             val targetDir = File(workspaceManager.skillsRoot(), targetDirectoryName)
             copyRecursively(sourceDir, targetDir)
@@ -346,7 +346,7 @@ class SkillIndexService(
                 skillDir = targetDir,
                 registry = registryStore().read(),
                 builtinAssets = builtinStore().listBuiltins().associateBy { it.id }
-            ) ?: throw IllegalStateException("安装 skill 后索引失败")
+            ) ?: throw IllegalStateException(t("安装 skill 后索引失败", "Indexing failed after the skill was installed"))
             registryStore().set(
                 entry.id,
                 SkillRegistryEntry(
@@ -365,7 +365,7 @@ class SkillIndexService(
             val skillsRoot = workspaceManager.skillsRoot().canonicalFile
             require(
                 canonicalRoot.parentFile == skillsRoot && canonicalRoot.name != SKILL_REGISTRY_FILE_NAME
-            ) { "skill 安装目录非法" }
+            ) { t("skill 安装目录非法", "Invalid skill install directory") }
             val entry = buildInstalledEntry(
                 skillDir = canonicalRoot,
                 registry = registryStore().read(),
@@ -387,7 +387,7 @@ class SkillIndexService(
 
     fun setSkillEnabled(skillId: String, enabled: Boolean): SkillIndexEntry {
         val entry = findManagedInstalledSkill(skillId, includeDisabled = true)
-            ?: throw IllegalArgumentException("未找到已安装 skill：$skillId")
+            ?: throw IllegalArgumentException(t("未找到已安装 skill：$skillId", "Installed skill not found: $skillId"))
         registryStore().set(
             entry.id,
             SkillRegistryEntry(
@@ -429,7 +429,7 @@ class SkillIndexService(
         val builtinStore = builtinStore()
         builtinStore.installBuiltin(skillId, registryStore())
         return findInstalledSkill(skillId)
-            ?: throw IllegalStateException("安装内置 skill 后索引失败：$skillId")
+            ?: throw IllegalStateException(t("安装内置 skill 后索引失败：$skillId", "Indexing failed after the built-in skill was installed: $skillId"))
     }
 
     suspend fun syncOfficialSkillsRepository(): OfficialSkillsSyncResult {
@@ -446,7 +446,7 @@ class SkillIndexService(
         )
         if (!commandResult.success) {
             val message = commandResult.errorMessage
-                ?: commandResult.output.takeLast(1200).ifBlank { "同步官方 skills 失败" }
+                ?: commandResult.output.takeLast(1200).ifBlank { t("同步官方 skills 失败", "Failed to sync the official skills") }
             throw IllegalStateException(message)
         }
 
@@ -550,7 +550,7 @@ class SkillIndexService(
               git -C "${'$'}TARGET" fetch --prune origin
               git -C "${'$'}TARGET" pull --ff-only --autostash
             elif [ -e "${'$'}TARGET" ]; then
-              echo "官方 skills 目录已存在但不是 git 仓库：${'$'}TARGET" >&2
+              echo "${t("官方 skills 目录已存在但不是 git 仓库：", "The official skills directory exists but is not a git repository: ")}${'$'}TARGET" >&2
               exit 2
             else
               git clone "${'$'}REPO" "${'$'}TARGET"
@@ -722,9 +722,9 @@ object SkillTriggerMatcher {
             val confidence = score(entry, normalizedMessage)
             if (confidence <= 0.0) return@mapNotNull null
             val reason = when {
-                normalizedMessage.contains(normalize(entry.id)) -> "用户消息命中 skill id"
-                normalizedMessage.contains(normalize(entry.name)) -> "用户消息命中 skill 名称"
-                else -> "用户消息命中 skill 描述关键词"
+                normalizedMessage.contains(normalize(entry.id)) -> t("用户消息命中 skill id", "The user message matches the skill id")
+                normalizedMessage.contains(normalize(entry.name)) -> t("用户消息命中 skill 名称", "The user message matches the skill name")
+                else -> t("用户消息命中 skill 描述关键词", "The user message matches keywords in the skill description")
             }
             SkillMatchResult(entry = entry, confidence = confidence, triggerReason = reason)
         }.sortedByDescending { it.confidence }
@@ -873,3 +873,5 @@ internal fun parseIndentedBlock(raw: String): Map<String, String> {
         match.groupValues[1] to match.groupValues[2].trim().trim('"')
     }.toMap()
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

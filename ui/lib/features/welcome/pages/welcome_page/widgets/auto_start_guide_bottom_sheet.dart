@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/widgets/omni_glass.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:ui/theme/app_colors.dart';
@@ -61,20 +62,20 @@ class AutoStartGuideBottomSheet extends StatefulWidget {
 class _AutoStartGuideBottomSheetState extends State<AutoStartGuideBottomSheet>
     with WidgetsBindingObserver {
   final PageController _pageController = PageController(viewportFraction: 0.8);
-  static const List<_GuidePageData> _guidePages = [
+  static List<_GuidePageData> get _guidePages => [
     _GuidePageData(
-      title: '打开"设置",搜索"应用启动管理"',
-      subtitle: '开启该权限后，可保证后台任务和浮窗交互持续运行，不会被系统识别为异常应用，您可通过搜索找到该功能',
+      title: LegacyTextLocalizer.localize('打开"设置",搜索"应用启动管理"'),
+      subtitle: LegacyTextLocalizer.localize('开启该权限后，可保证后台任务和浮窗交互持续运行，不会被系统识别为异常应用，您可通过搜索找到该功能'),
       imagePath: 'assets/welcome/auto_start_guide_1.png',
     ),
     _GuidePageData(
       title: '',
-      subtitle: '关闭小万右侧的"自动管理开关"(状态如图),此时会出现手动管理弹框。',
+      subtitle: LegacyTextLocalizer.localize('关闭小万右侧的"自动管理开关"(状态如图),此时会出现手动管理弹框。'),
       imagePath: 'assets/welcome/auto_start_guide_2.png',
       titleSpan: TextSpan(
         children: [
           TextSpan(
-            text: '确保" 小万 " 的启动管理为',
+            text: LegacyTextLocalizer.localize('确保" 小万 " 的启动管理为'),
             style: TextStyle(
               color: Colors.black,
               fontSize: 14,
@@ -83,7 +84,7 @@ class _AutoStartGuideBottomSheetState extends State<AutoStartGuideBottomSheet>
             ),
           ),
           TextSpan(
-            text: '关闭状态',
+            text: LegacyTextLocalizer.localize('关闭状态'),
             style: TextStyle(
               color: Color(0xFFFF0000),
               fontSize: 14,
@@ -95,8 +96,8 @@ class _AutoStartGuideBottomSheetState extends State<AutoStartGuideBottomSheet>
       ),
     ),
     _GuidePageData(
-      title: '开启所有开关',
-      subtitle: '需要把所有的启动开关和后台活动开关都开启,小万就能随时陪着你啦!',
+      title: LegacyTextLocalizer.localize('开启所有开关'),
+      subtitle: LegacyTextLocalizer.localize('需要把所有的启动开关和后台活动开关都开启,小万就能随时陪着你啦!'),
       imagePath: 'assets/welcome/auto_start_guide_3.png',
     ),
   ];
@@ -185,8 +186,8 @@ class _AutoStartGuideBottomSheetState extends State<AutoStartGuideBottomSheet>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Text(
-            '应用启动管理',
+          Text(
+            LegacyTextLocalizer.localize('应用启动管理'),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w500,
@@ -197,7 +198,7 @@ class _AutoStartGuideBottomSheetState extends State<AutoStartGuideBottomSheet>
           GestureDetector(
             onTap: () => Navigator.of(context).pop(),
             child: Text(
-              '稍后设置',
+              LegacyTextLocalizer.localize('稍后设置'),
               style: TextStyle(
                 color: Colors.black.withOpacity(0.50),
                 fontSize: 12,
@@ -291,8 +292,8 @@ class _AutoStartGuideBottomSheetState extends State<AutoStartGuideBottomSheet>
             ? Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    '滑动查看下一页',
+                  Text(
+                    LegacyTextLocalizer.localize('滑动查看下一页'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w400,
@@ -331,8 +332,8 @@ class _AutoStartGuideBottomSheetState extends State<AutoStartGuideBottomSheet>
                   border: Border.all(color: AppColors.buttonPrimary, width: 1),
                 ),
                 alignment: Alignment.center,
-                child: const Text(
-                  '去设置',
+                child: Text(
+                  LegacyTextLocalizer.localize('去设置'),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w400,
@@ -348,7 +349,7 @@ class _AutoStartGuideBottomSheetState extends State<AutoStartGuideBottomSheet>
             child: Opacity(
               opacity: _showCompletedButton ? 1 : 0.5,
               child: GradientButton(
-                text: '我已开启',
+                text: LegacyTextLocalizer.localize('我已开启'),
                 width: double.infinity,
                 height: 40,
                 borderRadius: 8,

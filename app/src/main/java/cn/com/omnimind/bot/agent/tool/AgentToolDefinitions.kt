@@ -508,7 +508,39 @@ object AgentToolDefinitions {
         "正文起始字符偏移，默认 0；续页传上次返回的 next_offset_chars。" to
             "Character offset to start reading from (default 0). For continuation pages, pass the previous next_offset_chars.",
         "可选，单页最多返回正文字符数（1000 到 16000，默认 12000）。" to
-            "Optional maximum characters per page (1000 to 16000, default 12000)."
+            "Optional maximum characters per page (1000 to 16000, default 12000).",
+        "按用户目标搜索当前 Agent 可用的内置工具、插件工具和 MCP 工具。工具不在当前列表时，先调用此工具；读取返回的工具名称和说明后，再调用具体工具。不要猜测工具名。" to
+            "Search the built-in tools, plugin tools, and MCP tools available to the current agent by user goal. If a tool is not in the current list, call this tool first. After reading the returned tool names and descriptions, call the specific tool. Do not guess tool names.",
+        "要完成的目标或要查找的能力，例如读取文件、设置闹钟、联网搜索、操作手机或查询某个 MCP。" to
+            "The goal to complete or the capability to find, such as reading a file, setting an alarm, searching the web, operating the phone, or querying a specific MCP.",
+        "可选：限制返回工具数量；不填写则返回全部匹配工具。" to
+            "Optional. Limit the number of tools returned. Omit to return all matching tools.",
+        "返回设备当前的精确本地时间、UTC 时间、时区、星期和毫秒时间戳。询问‘现在几点’或需要精确时分秒时调用。" to
+            "Return the device's exact local time, UTC time, time zone, weekday, and millisecond timestamp. Call this when the user asks what time it is or when exact hours, minutes, and seconds are needed.",
+        "可选关键词，可匹配应用名或包名；查询多个应用时用空格或逗号分隔，结果按关键词输入顺序返回。" to
+            "Optional keyword that matches app names or package names. To query several apps, separate keywords with spaces or commas; results are returned in keyword input order.",
+        "手机或 Android App 操作必须使用此工具：例如下单咖啡、购物、联系人、设置、导航、打开应用等。把用户完整目标放入 goal；不要用 terminal/browser 代替。若 OmniFlow 操作模块未启用，调用后会提示用户手动启用，不会执行手机操作。" to
+            "Phone or Android app operations must use this tool, for example ordering coffee, shopping, contacts, settings, navigation, or opening an app. Put the user's complete goal in goal. Do not use terminal/browser instead. If the OmniFlow operation module is disabled, the call tells the user to enable it manually and does not perform phone actions.",
+        "可选，单次返回的字符上限，默认 65536。正文被外存时可缩小此值读取原文件；继续使用 nextOffset 分页。" to
+            "Optional. Maximum characters returned per call, default 65536. When the body is stored externally, reduce this value to read the original file. Continue paging with nextOffset.",
+        "全天事件使用日期：startAt 为首日，endAt 为不包含的结束日；同日输入代表一天。" to
+            "For all-day events, use dates: startAt is the first day, and endAt is the exclusive end day. Input for the same day represents one day.",
+        "分页偏移，默认 0；使用上次结果中的 nextOffset。" to
+            "Pagination offset, default 0. Use the nextOffset from the previous result.",
+        "在 workspace 记忆中检索与当前问题相关的长期/短期记忆。优先使用向量召回，配置缺失时自动降级词法检索。写入新记忆前可先检索，避免重复沉淀。" to
+            "Search long-term and short-term workspace memory relevant to the current question. Vector recall is preferred; if its configuration is missing, it falls back to lexical search automatically. Search before writing new memory to avoid duplicate entries.",
+        "把需要跨会话保留的用户偏好、关键决定、任务进度或外部标识写入当日短期记忆 `.omnibot/memory/short-memories/YY-MM-DD.md`。仅在任务或用户明确需要持久化该事实时调用。" to
+            "Write user preferences, key decisions, task progress, or external identifiers that must persist across sessions to today's short-term memory `.omnibot/memory/short-memories/YY-MM-DD.md`. Call only when the task or user clearly requires persisting this fact.",
+        "把跨会话稳定、可复用的结论(稳定偏好、长期约束、身份事实)写入 `.omnibot/memory/MEMORY.md`。仅用于有长期价值的信息；一次性过程细节请改用 `memory_write_daily` 写短期。" to
+            "Write conclusions that are stable and reusable across sessions (stable preferences, long-term constraints, identity facts) to `.omnibot/memory/MEMORY.md`. Use only for information with long-term value. For one-off process details, use `memory_write_daily` to write short-term memory instead.",
+        "按 slug 加载完整的长期记忆条目正文。slug 来自 memory_search 返回的长期记忆命中。" to
+            "Load the full body of a long-term memory entry by slug. The slug comes from a long-term memory hit returned by memory_search.",
+        "读取后再决定是否需要进一步检索或写入。" to
+            "After reading, decide whether further search or writing is needed.",
+        "长期记忆条目 slug，例如 `langchain-7c2b8e90`。" to
+            "Long-term memory entry slug, for example `langchain-7c2b8e90`.",
+        "可选并发度；省略时按本次子任务数并行执行。" to
+            "Optional concurrency. When omitted, subtasks run in parallel, sized to the number of subtasks.",
     )
 
     val toolSearchTool: JsonObject = buildJsonObject {

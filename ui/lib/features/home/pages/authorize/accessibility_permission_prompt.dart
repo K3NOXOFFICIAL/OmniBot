@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:ui/widgets/omni_glass.dart';
 import 'package:flutter/services.dart';
 import 'package:ui/services/special_permission.dart';
+import 'package:ui/l10n/l10n.dart';
 
 Future<bool> showAccessibilityPermissionPrompt(BuildContext context) async {
   if (await _isAccessibilityReady()) return true;
@@ -87,7 +88,7 @@ class _AccessibilityPermissionDialogState
       setState(() {
         _error = _text(
           context,
-          '尚未开启无障碍，请打开系统开关后返回。',
+          context.trLegacy('尚未开启无障碍，请打开系统开关后返回。'),
           'Accessibility is still disabled. Turn on the switch and return.',
         );
       });
@@ -107,7 +108,7 @@ class _AccessibilityPermissionDialogState
           Text(
             _text(
               context,
-              '小万需要读取页面并执行点击、滑动和输入。',
+              context.trLegacy('小万需要读取页面并执行点击、滑动和输入。'),
               'Omnibot needs to observe the screen and perform taps, swipes, and text input.',
             ),
           ),
@@ -120,7 +121,7 @@ class _AccessibilityPermissionDialogState
           Text(
             _text(
               context,
-              '系统设置 → 无障碍 → 已下载的应用（或已安装的服务）→ 小万 → 开启',
+              context.trLegacy('系统设置 → 无障碍 → 已下载的应用（或已安装的服务）→ 小万 → 开启'),
               'System Settings → Accessibility → Downloaded apps (or Installed services) → Omnibot → On',
             ),
           ),

@@ -50,7 +50,7 @@ internal fun recordChatSpeech(finish: Deferred<Unit>): Flow<ByteArray> = flow {
             }
         }
     } catch (_: SecurityException) {
-        throw SpeechProviderException("permission", "需要麦克风权限才能录音")
+        throw SpeechProviderException("permission", localizedSpeechMessage("需要麦克风权限才能录音", "Microphone permission is needed to record"))
     } catch (_: IllegalStateException) {
         throw microphoneFailure()
     } finally {
@@ -59,4 +59,4 @@ internal fun recordChatSpeech(finish: Deferred<Unit>): Flow<ByteArray> = flow {
     finish.await()
 }
 
-private fun microphoneFailure() = SpeechProviderException("microphone", "麦克风不可用，请重试")
+private fun microphoneFailure() = SpeechProviderException("microphone", localizedSpeechMessage("麦克风不可用，请重试", "Microphone is unavailable. Try again."))

@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.util.Base64
 import android.net.Uri
 import cn.com.omnimind.baselib.util.OmniLog
@@ -17,7 +18,7 @@ internal class AgentAttachmentPreparationException(message: String) :
 
 internal fun readAgentAttachmentBytes(file: File): ByteArray {
     if (!file.exists() || !file.isFile) {
-        throw AgentAttachmentPreparationException("附件文件不可读：${file.name}")
+        throw AgentAttachmentPreparationException(t("附件文件不可读：${file.name}", "The attachment file cannot be read: ${file.name}"))
     }
     // Do not impose an application-defined attachment quota here. The byte
     // array still naturally fails if the process cannot allocate it, and the
@@ -53,7 +54,7 @@ internal object AgentWorkspaceAttachmentSupport {
         val workspaceManager = AgentWorkspaceManager(context)
         workspaceManager.ensureRuntimeDirectories()
         val batchDirectory = createAttachmentBatchDirectory(workspaceManager, taskId)
-            ?: throw AgentAttachmentPreparationException("无法创建附件工作区")
+            ?: throw AgentAttachmentPreparationException(t("无法创建附件工作区", "Cannot create the attachment workspace"))
         return try {
             val prepared = rawAttachments.map { attachment ->
                 prepareSingleAttachment(
@@ -118,7 +119,7 @@ internal object AgentWorkspaceAttachmentSupport {
                 uri = contentUri,
                 attachment = attachment
             ) ?: throw AgentAttachmentPreparationException(
-                "无法读取附件，请重新选择后再试：${resolveAttachmentName(attachment, "attachment")}"
+                t("无法读取附件，请重新选择后再试：", "Cannot read the attachment. Select it again: ") + resolveAttachmentName(attachment, "attachment")
             )
         }
 
@@ -135,7 +136,7 @@ internal object AgentWorkspaceAttachmentSupport {
                 attachment = attachment
             ) ?: if (isImage) {
                 throw AgentAttachmentPreparationException(
-                    "无法读取图片附件，请重新选择后再试：${source.name}"
+                    t("无法读取图片附件，请重新选择后再试：${source.name}", "Cannot read the image attachment. Select it again: ${source.name}")
                 )
             } else {
                 attachment
@@ -146,7 +147,7 @@ internal object AgentWorkspaceAttachmentSupport {
         if (dataUrl.isEmpty()) {
             if (isImage && localPath.isNotEmpty()) {
                 throw AgentAttachmentPreparationException(
-                    "图片附件不存在或已失去访问权限：${resolveAttachmentName(attachment, localPath)}"
+                    t("图片附件不存在或已失去访问权限：", "The image attachment does not exist or can no longer be accessed: ") + resolveAttachmentName(attachment, localPath)
                 )
             }
             return attachment
@@ -158,7 +159,7 @@ internal object AgentWorkspaceAttachmentSupport {
             dataUrl = dataUrl,
             attachment = attachment
         ) ?: throw AgentAttachmentPreparationException(
-            "无法读取图片附件，请重新选择后再试：${resolveAttachmentName(attachment, "attachment")}"
+            t("无法读取图片附件，请重新选择后再试：", "Cannot read the image attachment. Select it again: ") + resolveAttachmentName(attachment, "attachment")
         )
     }
 
@@ -176,7 +177,7 @@ internal object AgentWorkspaceAttachmentSupport {
         val target = File(batchDirectory, "${UUID.randomUUID()}_${sanitizeFileName(preferredName)}")
         return try {
             val input = context.contentResolver.openInputStream(uri)
-                ?: throw AgentAttachmentPreparationException("系统未授予附件读取权限")
+                ?: throw AgentAttachmentPreparationException(t("系统未授予附件读取权限", "The system did not grant permission to read the attachment"))
             input.use { source ->
                 target.outputStream().use { sink ->
                     copyAttachmentStream(source, sink)
@@ -265,7 +266,7 @@ internal object AgentWorkspaceAttachmentSupport {
         }
     }
 
-    private fun createAttachmentBatchDirectory(
+    fun createAttachmentBatchDirectory(
         workspaceManager: AgentWorkspaceManager,
         taskId: String
     ): File? {
@@ -409,3 +410,5 @@ internal object AgentWorkspaceAttachmentSupport {
         return normalized.ifEmpty { "attachment" }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

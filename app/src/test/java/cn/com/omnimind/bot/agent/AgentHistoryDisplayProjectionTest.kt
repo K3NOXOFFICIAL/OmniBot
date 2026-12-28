@@ -71,7 +71,7 @@ class AgentHistoryDisplayProjectionTest {
         assertEquals("turn-late", actual["turnId"]!!.asString)
         assertEquals("small output", actual["terminalOutput"]!!.asString)
         assertEquals("{\"path\":\"a.txt\"}", actual["argsJson"]!!.asString)
-        assertTrue(actual["rawResultJson"]!!.asString.contains("完整工具记录"))
+        assertTrue(actual["rawResultJson"]!!.asString.contains("Full tool record"))
         assertFalse(actual.containsKey("unknownExtension"))
         assertTrue(gson.toJson(actual).length < 1024)
     }

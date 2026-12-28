@@ -151,15 +151,19 @@ class ShizukuCapabilityManager private constructor(
     fun isGranted(): Boolean = getStatus().isGranted()
 
     fun isShizukuInstalled(): Boolean {
-        return runCatching {
-            appContext.packageManager.getPackageInfo(SHIZUKU_PACKAGE_NAME, 0)
-            true
-        }.getOrDefault(false)
+        return ShizukuManagerPackages.isAnyInstalled { packageName ->
+            runCatching {
+                appContext.packageManager.getPackageInfo(packageName, 0)
+                true
+            }.getOrDefault(false)
+        }
     }
 
     fun openShizukuDownloadOrApp(): Boolean {
         return runCatching {
-            val launchIntent = appContext.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE_NAME)
+            val launchIntent = ShizukuManagerPackages.firstLaunchable(
+                appContext.packageManager::getLaunchIntentForPackage
+            )
             val intent = launchIntent ?: Intent(
                 Intent.ACTION_VIEW,
                 android.net.Uri.parse("https://shizuku.rikka.app/download/")
@@ -587,7 +591,6 @@ class ShizukuCapabilityManager private constructor(
 
     companion object {
         private const val TAG = "ShizukuCapabilityMgr"
-        private const val SHIZUKU_PACKAGE_NAME = "moe.shizuku.privileged.api"
         private const val USER_SERVICE_TAG = "omnibot-privileged-agent"
         private const val USER_SERVICE_VERSION = 6
 

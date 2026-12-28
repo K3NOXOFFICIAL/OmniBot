@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.app.Notification
 import android.app.Notification.Action
 import android.app.NotificationChannel
@@ -40,7 +41,9 @@ class AgentMusicPlaybackService : Service() {
         private const val EXTRA_POSITION_MS = "extra_position_ms"
 
         private const val CHANNEL_ID = "agent_music_playback_channel"
-        private const val CHANNEL_NAME = "音频播放控制"
+        internal val CHANNEL_NAME: String get() = t("音频播放控制", "Audio playback controls")
+        internal val PAUSE_ACTION_TITLE: String get() = t("暂停", "Pause")
+        internal val RESUME_ACTION_TITLE: String get() = t("继续", "Resume")
         private const val NOTIFICATION_ID = 2048107
 
         fun startPlayback(
@@ -120,7 +123,7 @@ class AgentMusicPlaybackService : Service() {
     private var hasAudioFocus = false
     private var currentSource: String? = null
     private var currentPlaybackTarget: String? = null
-    private var currentTitle: String = "音频播放"
+    private var currentTitle: String = t("音频播放", "Audio playback")
     private var currentLoop: Boolean = false
 
     private val audioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
@@ -249,18 +252,18 @@ class AgentMusicPlaybackService : Service() {
         if (playbackTarget.isBlank()) {
             updateSnapshot(
                 state = AgentMusicPlaybackStateStore.STATE_ERROR,
-                errorMessage = "播放地址不能为空"
+                errorMessage = t("播放地址不能为空", "The playback URL must not be empty")
             )
             stopInternal(
                 targetState = AgentMusicPlaybackStateStore.STATE_ERROR,
-                errorMessage = "播放地址不能为空"
+                errorMessage = t("播放地址不能为空", "The playback URL must not be empty")
             )
             return
         }
 
         currentSource = source
         currentPlaybackTarget = playbackTarget
-        currentTitle = title.ifBlank { "音频播放" }
+        currentTitle = title.ifBlank { t("音频播放", "Audio playback") }
         currentLoop = loop
 
         stopProgressUpdates()
@@ -294,7 +297,7 @@ class AgentMusicPlaybackService : Service() {
                     startProgressUpdates()
                     notificationManager.notify(NOTIFICATION_ID, buildNotification())
                 }.onFailure { error ->
-                    handlePlaybackError("开始播放失败：${error.message ?: "未知错误"}")
+                    handlePlaybackError(t("开始播放失败：${error.message ?: "未知错误"}", "Failed to start playback: ${error.message ?: "unknown error"}"))
                 }
             }
             setOnCompletionListener { completed ->
@@ -309,7 +312,7 @@ class AgentMusicPlaybackService : Service() {
                 stopSelf()
             }
             setOnErrorListener { _, what, extra ->
-                handlePlaybackError("播放失败：what=$what extra=$extra")
+                handlePlaybackError(t("播放失败：what=$what extra=$extra", "Playback failed: what=$what extra=$extra"))
                 true
             }
         }
@@ -320,7 +323,7 @@ class AgentMusicPlaybackService : Service() {
             mediaPlayer = player
         }.onFailure { error ->
             runCatching { player.release() }
-            handlePlaybackError("无法打开音频：${error.message ?: "未知错误"}")
+            handlePlaybackError(t("无法打开音频：${error.message ?: "未知错误"}", "Cannot open the audio: ${error.message ?: "unknown error"}"))
         }
     }
 
@@ -401,7 +404,7 @@ class AgentMusicPlaybackService : Service() {
             startProgressUpdates()
             notificationManager.notify(NOTIFICATION_ID, buildNotification())
         }.onFailure { error ->
-            handlePlaybackError("恢复播放失败：${error.message ?: "未知错误"}")
+            handlePlaybackError(t("恢复播放失败：${error.message ?: "未知错误"}", "Failed to resume playback: ${error.message ?: "unknown error"}"))
         }
     }
 
@@ -422,7 +425,7 @@ class AgentMusicPlaybackService : Service() {
             )
             notificationManager.notify(NOTIFICATION_ID, buildNotification())
         }.onFailure { error ->
-            handlePlaybackError("跳转播放进度失败：${error.message ?: "未知错误"}")
+            handlePlaybackError(t("跳转播放进度失败：${error.message ?: "未知错误"}", "Failed to seek: ${error.message ?: "unknown error"}"))
         }
     }
 
@@ -493,13 +496,13 @@ class AgentMusicPlaybackService : Service() {
         return runCatching {
             startForeground(NOTIFICATION_ID, buildNotification())
             if (!requestAudioFocus()) {
-                handlePlaybackError("无法获取音频焦点，请打开应用后重试")
+                handlePlaybackError(t("无法获取音频焦点，请打开应用后重试", "Cannot get audio focus. Open the app and try again"))
                 false
             } else {
                 true
             }
         }.getOrElse { error ->
-            handlePlaybackError("无法开始音频播放：${error.message ?: "未知错误"}")
+            handlePlaybackError(t("无法开始音频播放：${error.message ?: "未知错误"}", "Cannot start audio playback: ${error.message ?: "unknown error"}"))
             false
         }
     }
@@ -600,21 +603,21 @@ class AgentMusicPlaybackService : Service() {
                 requestCode = 811002,
                 action = ACTION_PAUSE,
                 iconRes = android.R.drawable.ic_media_pause,
-                title = "暂停"
+                title = PAUSE_ACTION_TITLE
             )
         } else {
             compactActions += buildNotificationAction(
                 requestCode = 811003,
                 action = ACTION_RESUME,
                 iconRes = android.R.drawable.ic_media_play,
-                title = "继续"
+                title = RESUME_ACTION_TITLE
             )
         }
         compactActions += buildNotificationAction(
             requestCode = 811004,
             action = ACTION_STOP,
             iconRes = android.R.drawable.ic_menu_close_clear_cancel,
-            title = "停止"
+            title = t("停止", "Stop")
         )
 
         val builder = Notification.Builder(this, CHANNEL_ID)
@@ -691,7 +694,7 @@ class AgentMusicPlaybackService : Service() {
             CHANNEL_NAME,
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "音频播放前台通知与系统媒体控制"
+            description = t("音频播放前台通知与系统媒体控制", "Foreground notification and system media controls for audio playback")
             setSound(null, null)
         }
         notificationManager.createNotificationChannel(channel)
@@ -732,3 +735,5 @@ class AgentMusicPlaybackService : Service() {
             ?.takeIf { it > 0L }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

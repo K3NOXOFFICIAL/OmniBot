@@ -12,8 +12,10 @@ import 'package:ui/features/home/pages/settings/backup_page.dart';
 import 'package:ui/l10n/generated/app_localizations.dart';
 import 'package:ui/services/backup_service.dart';
 import 'package:ui/services/storage_service.dart';
+import 'package:ui/theme/app_theme.dart';
 import 'package:ui/theme/app_theme_controller.dart';
 import 'package:ui/theme/app_theme_mode.dart';
+import 'package:ui/theme/omni_theme_style.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -46,16 +48,17 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {ThemeData? theme}) async {
     tester.view.physicalSize = const Size(1200, 3000);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      const ProviderScope(
+      ProviderScope(
         child: MaterialApp(
-          locale: Locale('en'),
+          theme: theme,
+          locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: BackupPage(),
+          home: const BackupPage(),
         ),
       ),
     );
@@ -86,6 +89,24 @@ void main() {
     expect(existedWhileSaving, isTrue);
     expect(exported.existsSync(), isFalse);
   });
+
+  for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+    testWidgets('buttons are readable on the ${theme.brightness.name} accent', (
+      tester,
+    ) async {
+      await pump(tester, theme: theme);
+      final style = tester
+          .widget<FilledButton>(find.byKey(const Key('backup-export')))
+          .style!;
+      expect(
+        contrastRatio(
+          style.foregroundColor!.resolve({})!,
+          style.backgroundColor!.resolve({})!,
+        ),
+        greaterThanOrEqualTo(4),
+      );
+    });
+  }
 
   testWidgets('secrets need the same password twice', (tester) async {
     messenger.setMockMethodCallHandler(fileSave, (call) async => null);

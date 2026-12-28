@@ -2,11 +2,14 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/features/home/pages/command_overlay/widgets/cards/agent_diff_viewer.dart';
 import 'package:ui/services/assists_core_service.dart';
 import 'package:ui/services/agent_diff_parser.dart';
 
 void main() {
+  // These expectations are the Chinese texts.
+  setUp(() => LegacyTextLocalizer.setResolvedLocale(const Locale('zh')));
   const diffText = '''
 diff --git a/lib/main.dart b/lib/main.dart
 --- a/lib/main.dart

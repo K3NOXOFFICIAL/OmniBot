@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.bot.agent.runtime.AcpAgentProfileStore
 import android.content.Context
 import cn.com.omnimind.assists.controller.http.HttpController
 import cn.com.omnimind.baselib.i18n.AppLocaleManager
@@ -409,8 +410,13 @@ class OmniAgentExecutor(
     ): List<ChatCompletionMessage> {
         val locale = AppLocaleManager.resolvePromptLocale(context)
         val chatOnly = AgentConversationModePolicy.isChatOnlyMode(conversationMode)
+        val personalization = AgentPromptSettingsStore.readPersonalization()
+            .render(AcpAgentProfileStore.XIAOWAN_AGENT_ID)
         val leadingMessages = if (chatOnly) {
-            val chatPrompt = AgentPromptSettingsStore.readChatPrompt(context).trim()
+            val chatPrompt = AgentSystemPrompt.withPersonalization(
+                AgentPromptSettingsStore.readChatPrompt(context).trim(),
+                personalization
+            )
             buildList {
                 if (chatPrompt.isNotEmpty()) {
                     add(
@@ -430,7 +436,8 @@ class OmniAgentExecutor(
                 resolvedSkills = resolvedSkills,
                 memoryContext = memoryContext,
                 locale = locale,
-                terminalDistribution = terminalDistribution
+                terminalDistribution = terminalDistribution,
+                personalization = personalization
             )
             buildList {
                 add(ChatCompletionMessage(

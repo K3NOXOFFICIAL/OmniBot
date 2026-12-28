@@ -6,6 +6,8 @@ import 'package:ui/features/home/pages/command_overlay/widgets/message_bubble.da
 import 'package:ui/services/voice_playback_channel_service.dart';
 import 'package:ui/services/voice_playback_coordinator.dart';
 import 'package:ui/theme/app_theme.dart';
+import 'package:ui/theme/chat_look.dart';
+import 'package:ui/features/home/pages/command_overlay/widgets/answer_feedback_actions.dart';
 import 'package:ui/widgets/streaming_text.dart';
 
 void main() {
@@ -51,6 +53,31 @@ void main() {
       },
     );
   }
+
+  testWidgets('hiding times keeps the answer rating buttons', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChatLookScope(
+            look: const ChatLook(showTimes: false),
+            child: MessageBubble(
+              message: ChatMessageModel(
+                id: 'answer',
+                type: 1,
+                user: 2,
+                content: {'text': '完成'},
+                turnUsage: {
+                  'endedAt': DateTime(2026, 9, 6).millisecondsSinceEpoch,
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(AnswerFeedbackActions), findsOneWidget);
+  });
 
   testWidgets('old history does not invent completion time', (tester) async {
     await tester.pumpWidget(

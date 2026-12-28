@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/services/agent_diff_parser.dart';
 import 'package:ui/theme/theme_context.dart';
 import 'package:ui/widgets/chat_drawer_gesture_guard.dart';
@@ -29,7 +30,7 @@ class AgentDiffViewer extends StatelessWidget {
       return Padding(
         padding: padding,
         child: Text(
-          '暂无 diff',
+          LegacyTextLocalizer.localize('暂无 diff'),
           style: TextStyle(
             color: colors.textSecondary,
             fontSize: 12,
@@ -99,7 +100,7 @@ class _DiffOverviewBar extends StatelessWidget {
     final path = summary.primaryPath;
     final title = summary.files.length == 1
         ? (path.isEmpty ? 'Diff' : path)
-        : '${summary.files.length} 个文件';
+        : LegacyTextLocalizer.localize('${summary.files.length} 个文件');
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -152,8 +153,8 @@ class _DiffOverviewBar extends StatelessWidget {
 
 String _buildOverviewText(AgentDiffSummary summary) {
   final fileLabel = summary.files.length == 1
-      ? '1 个文件'
-      : '${summary.files.length} 个文件';
+      ? LegacyTextLocalizer.localize('1 个文件')
+      : LegacyTextLocalizer.localize('${summary.files.length} 个文件');
   return '$fileLabel · ${formatAgentDiffStat(additions: summary.additions, deletions: summary.deletions)}';
 }
 
@@ -176,10 +177,10 @@ class _DiffFileSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final stateLabel = file.isNewFile
-        ? '新'
+        ? LegacyTextLocalizer.localize('新')
         : file.isDeletedFile
-        ? '删'
-        : '改';
+        ? LegacyTextLocalizer.localize('删')
+        : LegacyTextLocalizer.localize('改');
 
     return _HorizontalDragShield(
       child: Container(

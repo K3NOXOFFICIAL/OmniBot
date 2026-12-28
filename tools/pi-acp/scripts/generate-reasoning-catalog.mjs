@@ -6,7 +6,7 @@ import { getBuiltinModels } from "@earendil-works/pi-ai/providers/all";
 const packageRoot = fileURLToPath(new URL("..", import.meta.url));
 const repo = resolve(packageRoot, "../..");
 const packageName = "@earendil-works/pi-ai";
-const version = "1.4.0";
+const version = "1.11.0";
 const enabledLevels = ["minimal", "low", "medium", "high", "xhigh", "max"];
 const supportedApis = new Set(["anthropic-messages", "openai-completions", "openai-responses", "openai-codex-responses"]);
 const providers = [
@@ -15,13 +15,16 @@ const providers = [
 ];
 // Exact endpoint aliases reviewed in docs/third-party/pi-model-catalog-NOTICE.md.
 const chatCompletionsAliases = [
-  "gpt-4", "gpt-4-turbo", "gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano",
-  "gpt-4o", "gpt-4o-2024-05-13", "gpt-4o-2024-08-06", "gpt-4o-2024-11-20", "gpt-4o-mini",
-  "gpt-5", "gpt-5-chat-latest", "gpt-5-mini", "gpt-5-nano", "gpt-5.1", "gpt-5.2",
-  "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano", "gpt-5.5", "gpt-5.6-luna", "gpt-5.6-sol",
-  "gpt-5.6-terra", "gpt-6-astra", "gpt-6-luna", "gpt-6-sol", "gpt-6.1-sol",
-  "o1", "o3", "o3-mini", "o4-mini",
+  "gpt-4.1", "gpt-4.1-mini", "gpt-4o", "gpt-4o-2024-08-06", "gpt-4o-2024-11-20", "gpt-4o-mini",
+  "gpt-5.1", "gpt-5.2", "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano", "gpt-5.5",
+  "gpt-5.6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-6-astra", "gpt-6-luna", "gpt-6-sol", "gpt-6.1-sol",
 ];
+
+// Former gateways that still serve the same plan; saved Providers keep using them.
+const formerHosts = {
+  "token-plan.maas.qwencloudapi.com": "token-plan.ap-southeast-1.maas.aliyuncs.com",
+  "token-plan.maas.qianwenaiapi.com": "token-plan.cn-beijing.maas.aliyuncs.com",
+};
 
 /** Copy declarations only; SDK fallback levels are not model metadata. */
 export function reasoningEntry(model) {
@@ -79,6 +82,12 @@ export function generateCatalog() {
       route.models[model.id] = entry;
       routes.set(key, route);
     }
+  }
+  for (const route of [...routes.values()]) {
+    const { host } = new URL(route.baseUrl);
+    if (!Object.hasOwn(formerHosts, host)) continue;
+    const baseUrl = route.baseUrl.replace(host, formerHosts[host]);
+    routes.set(`${route.api}\n${baseUrl}`, { ...route, baseUrl });
   }
   const apiBase = "https://api.openai.com/v1";
   const responseModels = routes.get(`openai-responses\n${apiBase}`)?.models;

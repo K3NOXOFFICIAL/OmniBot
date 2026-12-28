@@ -1,11 +1,13 @@
 package cn.com.omnimind.bot.agent.tool.handlers
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.bot.agent.*
 import cn.com.omnimind.bot.agent.AgentCallback
 import cn.com.omnimind.bot.agent.AgentExecutionEnvironment
 import cn.com.omnimind.bot.agent.AgentToolExecutionHandle
 import cn.com.omnimind.bot.agent.AgentToolRegistry
 import cn.com.omnimind.bot.agent.AgentWorkspaceManager
+import cn.com.omnimind.bot.agent.RuntimeTunables
 import cn.com.omnimind.bot.agent.ToolExecutionResult
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
@@ -173,6 +175,15 @@ class FileToolHandler(
         "read", "write", "edit", "glob", "grep"
     )
 
+    /** Lower case, because shared storage does not tell "A.txt" from "a.txt". */
+    fun writeTarget(args: JsonObject, workspace: AgentWorkspaceDescriptor): String? = runCatching {
+        workspaceManager.resolvePath(
+            inputPath = args["path"]?.jsonPrimitive?.content.orEmpty(),
+            workspace = workspace,
+            allowPublicStorage = true,
+        ).path.lowercase(java.util.Locale.ROOT)
+    }.getOrNull()
+
     override suspend fun execute(
         toolCall: cn.com.omnimind.baselib.llm.AssistantToolCall,
         args: JsonObject,
@@ -237,7 +248,7 @@ class FileToolHandler(
                     mimeTypeHint = mimeType,
                     uri = artifact.uri,
                     sizeBytes = file.length()
-                )) { "图片读取失败：${file.name}" }
+                )) { t("图片读取失败：${file.name}", "Failed to read the image: ${file.name}") }
             } else {
                 null
             }
@@ -254,15 +265,15 @@ class FileToolHandler(
                 if (AgentFileReadSupport.isBinary(file, mimeType)) {
                     metadata["kind"] = "binary"
                     metadata["contentAvailable"] = false
-                    metadata["message"] = "二进制文件未作为文本解码。原文件可通过附件预览或打开；如需内容，请使用相应解析工具提取文本。"
+                    metadata["message"] = t("二进制文件未作为文本解码。原文件可通过附件预览或打开；如需内容，请使用相应解析工具提取文本。", "The binary file was not decoded as text. Preview or open the original file through the attachment. To get its content, extract the text with a suitable parser.")
                 } else {
                     val maxChars = args["maxChars"]?.let {
-                        requireNotNull(it.jsonPrimitive.intOrNull) { "maxChars 必须为整数" }
-                    } ?: AgentFileReadSupport.PAGE_CHARS
+                        requireNotNull(it.jsonPrimitive.intOrNull) { t("maxChars 必须为整数", "maxChars must be an integer") }
+                    } ?: RuntimeTunables.FILE_READ_CHARS.get()
                     val page = AgentFileReadSupport.read(file, offset, lineStart, lineCount, maxChars)
                     metadata.putAll(page.toPayload())
                     if (page.nextOffset != null) {
-                        metadata["continuation"] = "使用 file_read(path, offset=nextOffset) 继续读取，不要同时传入 lineStart；原文件保持完整。"
+                        metadata["continuation"] = t("使用 file_read(path, offset=nextOffset) 继续读取，不要同时传入 lineStart；原文件保持完整。", "Call file_read(path, offset=nextOffset) to continue reading. Do not pass lineStart at the same time. The original file is unchanged.")
                     }
                 }
                 metadata
@@ -398,7 +409,7 @@ class FileToolHandler(
             )
             ToolExecutionResult.ContextResult(
                 toolName = toolName,
-                summaryText = helper.localized("已更新文件：${file.name}"),
+                summaryText = helper.localized(t("已更新文件：${file.name}", "Updated file: ${file.name}")),
                 previewJson = helper.encodeLocalizedPayload(payload),
                 rawResultJson = helper.encodeLocalizedPayload(payload),
                 success = true,
@@ -647,3 +658,5 @@ class FileToolHandler(
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

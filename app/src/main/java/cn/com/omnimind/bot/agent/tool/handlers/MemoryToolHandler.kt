@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.tool.handlers
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.bot.agent.*
 import cn.com.omnimind.bot.agent.AgentCallback
 import cn.com.omnimind.bot.agent.AgentExecutionEnvironment
@@ -45,7 +46,7 @@ class MemoryToolHandler(
                     require(query.isNotEmpty()) { "query 不能为空" }
                     val requestedLimit = args["limit"]?.jsonPrimitive?.intOrNull
                     require(requestedLimit == null || requestedLimit > 0) {
-                        "limit 必须大于 0"
+                        t("limit 必须大于 0", "limit must be greater than 0")
                     }
                     // The local runtime never imposes its own search-result
                     // ceiling. An explicit request is honored as written.
@@ -125,3 +126,5 @@ class MemoryToolHandler(
         catch (e: Exception) { ToolExecutionResult.Error(toolName, helper.localized(e.message ?: "memory tool failed")) }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

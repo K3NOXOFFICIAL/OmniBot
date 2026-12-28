@@ -2,6 +2,7 @@ package cn.com.omnimind.bot.agent
 
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -47,6 +48,8 @@ class BrowserUseSupportTest {
         // A non-empty filter with no match must fail before any cookie value
         // can be written to the reusable shell environment file.
         // `assertThrows` is not available in the project's current JUnit API.
+        val originalLocale = Locale.getDefault()
+        Locale.setDefault(Locale.US)
         try {
             BrowserUseSupport.selectCookieNames(
                 names = listOf("session_id", "auth_token"),
@@ -55,7 +58,9 @@ class BrowserUseSupportTest {
             )
             throw AssertionError("unmatched cookie filter should be rejected")
         } catch (error: IllegalArgumentException) {
-            assertEquals("没有匹配的 Cookie，已拒绝扩大导出范围", error.message)
+            assertEquals("No matching cookies. Refused to widen the export scope", error.message)
+        } finally {
+            Locale.setDefault(originalLocale)
         }
     }
 

@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.quicklog
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.baselib.util.OmniLog
 import cn.com.omnimind.bot.agent.AgentAlarmCreateRequest
@@ -101,20 +102,20 @@ class QuickLogService(private val context: Context) {
         fun repeatLabel(repeatRule: String?): String? {
             customRepeatParts(repeatRule)?.let { (interval, unit) ->
                 val unitLabel = when (unit) {
-                    REPEAT_UNIT_WEEK -> "周"
-                    REPEAT_UNIT_MONTH -> "个月"
-                    REPEAT_UNIT_YEAR -> "年"
-                    else -> "天"
+                    REPEAT_UNIT_WEEK -> t("周", "week(s)")
+                    REPEAT_UNIT_MONTH -> t("个月", "month(s)")
+                    REPEAT_UNIT_YEAR -> t("年", "year(s)")
+                    else -> t("天", "day(s)")
                 }
-                return "每 $interval $unitLabel"
+                return t("每 $interval $unitLabel", "Every ${interval} ${unitLabel}")
             }
             return when (repeatRule) {
-                REPEAT_DAILY -> "每 1 天"
-                REPEAT_WEEKDAYS -> "工作日"
-                REPEAT_WEEKLY -> "每 1 周"
-                REPEAT_MONTHLY -> "每 1 个月"
-                REPEAT_YEARLY -> "每 1 年"
-                REPEAT_CUSTOM -> "自定义"
+                REPEAT_DAILY -> t("每 1 天", "Every day")
+                REPEAT_WEEKDAYS -> t("工作日", "Weekdays")
+                REPEAT_WEEKLY -> t("每 1 周", "Every week")
+                REPEAT_MONTHLY -> t("每 1 个月", "Every month")
+                REPEAT_YEARLY -> t("每 1 年", "Every year")
+                REPEAT_CUSTOM -> t("自定义", "Custom")
                 else -> null
             }
         }
@@ -628,3 +629,5 @@ class QuickLogService(private val context: Context) {
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

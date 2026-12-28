@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.baselib.database.AgentConversationEntry
 import cn.com.omnimind.baselib.database.AgentConversationEntryHeader
@@ -34,6 +35,9 @@ class AgentConversationHistoryRepository(
         val hasMore: Boolean,
         val nextOffset: Int,
     )
+
+    /** [entries] in the order of their new rows; the summary replaces the first [summarizedCount], or none. */
+    internal class BranchPlan(val entries: List<AgentConversationEntry>, val summarizedCount: Int)
 
     companion object {
         // Android's CursorWindow is bounded. Reading a whole conversation in
@@ -134,7 +138,7 @@ class AgentConversationHistoryRepository(
         ): Long = withTimeoutOrNull(30_000) {
             entries.map { resolveCompactionToolCutoff(it, compactedMessages, afterEntryId) }
                 .filterNotNull().first()
-        } ?: error("工具历史尚未完成保存，未提交不完整的压缩检查点。")
+        } ?: error(t("工具历史尚未完成保存，未提交不完整的压缩检查点。", "The tool history is not fully saved yet. The incomplete compaction checkpoint was not committed."))
 
         /**
          * Applies pagination after the compatibility reader has merged the
@@ -176,6 +180,27 @@ class AgentConversationHistoryRepository(
                 .filter { it.entryType != ENTRY_TYPE_STREAM_EVENT }
                 .distinctBy { it.entryId }
                 .sortedWith(compareBy<AgentConversationEntry> { it.createdAt }.thenBy { it.id })
+        }
+
+        /**
+         * The history through [throughEntryId], or null when there is no such entry. The summary goes
+         * along only when it covers nothing after that entry, or the branch would know what it left out.
+         */
+        internal fun planBranch(
+            entries: List<AgentConversationEntry>,
+            throughEntryId: String,
+            summaryCutoffEntryDbId: Long?,
+        ): BranchPlan? {
+            val timeline = entriesForFork(entries)
+            val end = timeline.indexOfFirst { it.entryId == throughEntryId }
+            if (end < 0) return null
+            val copied = timeline.take(end + 1)
+            val keepsSummary = summaryCutoffEntryDbId != null && copied.any { it.id == summaryCutoffEntryDbId } &&
+                timeline.drop(end + 1).none { it.id <= summaryCutoffEntryDbId }
+            if (!keepsSummary) return BranchPlan(copied, 0)
+            // The cutoff compares row ids, so an entry that arrived late must not slip under it.
+            val (summarized, rest) = copied.partition { it.id <= summaryCutoffEntryDbId!! }
+            return BranchPlan(summarized + rest, summarized.size)
         }
 
     }
@@ -421,13 +446,14 @@ class AgentConversationHistoryRepository(
         messages: List<Map<String, Any?>>,
         allowHistoryRemoval: Boolean = false,
         removedMessageIds: List<String>? = null,
+        beforeCommit: suspend () -> Unit = {},
     ) = withContext(Dispatchers.IO) {
         val removals = explicitHistoryRemovalIds(messages, allowHistoryRemoval, removedMessageIds)
         val mode = resolveConversationMode(conversationId, conversationMode)
         // A UI snapshot may contain only one display page. Import legacy data
         // through its existing owner, then mutate only explicit item identities.
         importLegacyHistory(conversationId, mode)
-        replaceStoredThreadMessages(conversationId, mode, messages, removals)
+        replaceStoredThreadMessages(conversationId, mode, messages, removals, beforeCommit)
     }
 
     private suspend fun replaceStoredThreadMessages(
@@ -435,6 +461,7 @@ class AgentConversationHistoryRepository(
         conversationMode: String,
         messages: List<Map<String, Any?>>,
         removedMessageIds: List<String> = emptyList(),
+        beforeCommit: suspend () -> Unit = {},
     ) = DatabaseHelper.withTransaction {
         // Removing a retry round must not erase unloaded pages, concurrent new
         // items or complete offloaded records. Existing rows retain their IDs.
@@ -516,6 +543,7 @@ class AgentConversationHistoryRepository(
             resetContextSummary(conversationId)
         }
         refreshConversationMetadata(conversationId)
+        beforeCommit()
     }
 
     suspend fun listConversationMessages(
@@ -681,7 +709,7 @@ class AgentConversationHistoryRepository(
         updatedAt: Long = System.currentTimeMillis()
     ) = withContext(Dispatchers.IO) {
         check(DatabaseHelper.commitConversationContextCheckpoint(conversationId, summary.trim(), cutoffEntryDbId, expectedRevision, updatedAt)) {
-            "压缩期间历史检查点已改变，未提交过期摘要。"
+            t("压缩期间历史检查点已改变，未提交过期摘要。", "The history checkpoint changed during compaction. The outdated summary was not committed.")
         }
     }
 
@@ -715,19 +743,30 @@ class AgentConversationHistoryRepository(
         targetConversationMode: String = "agent"
     ): Int = withContext(Dispatchers.IO) {
         if (sourceConversationId == targetConversationId) return@withContext 0
-        val sourceEntries = entriesForFork(
-            conversationModeCandidates(sourceConversationMode)
-            .flatMap { storageMode ->
-                DatabaseHelper.getAgentConversationEntriesAsc(
-                    conversationId = sourceConversationId,
-                    conversationMode = storageMode
-                )
-            }
-        )
+        val sourceEntries = entriesForFork(storedEntries(sourceConversationId, sourceConversationMode))
         if (sourceEntries.isEmpty()) return@withContext 0
 
+        copyEntries(sourceEntries, targetConversationId, targetConversationMode)
+        refreshConversationMetadata(targetConversationId)
+        sourceEntries.size
+    }
+
+    private suspend fun storedEntries(conversationId: Long, conversationMode: String): List<AgentConversationEntry> =
+        conversationModeCandidates(conversationMode).flatMap { storageMode ->
+            DatabaseHelper.getAgentConversationEntriesAsc(
+                conversationId = conversationId,
+                conversationMode = storageMode
+            )
+        }
+
+    /** Returns the ids of the new rows. */
+    private suspend fun copyEntries(
+        entries: List<AgentConversationEntry>,
+        targetConversationId: Long,
+        targetConversationMode: String,
+    ): List<Long> {
         val targetMode = canonicalConversationMode(targetConversationMode)
-        sourceEntries.forEach { entry ->
+        return entries.map { entry ->
             DatabaseHelper.upsertAgentConversationEntry(
                 entry.copy(
                     id = 0,
@@ -736,8 +775,44 @@ class AgentConversationHistoryRepository(
                 )
             )
         }
-        refreshConversationMetadata(targetConversationId)
-        sourceEntries.size
+    }
+
+    /**
+     * Stores [branch] with the history of [sourceConversationId] through [throughEntryId], all or
+     * nothing. [beforeCommit] gets the new id. Returns null, without a change, for an unknown entry.
+     */
+    internal suspend fun branchConversation(
+        sourceConversationId: Long,
+        throughEntryId: String,
+        branch: Conversation,
+        beforeCommit: suspend (Long) -> Unit,
+    ): Conversation? = withContext(Dispatchers.IO) {
+        val mode = resolveConversationMode(sourceConversationId, branch.mode)
+        importLegacyHistory(sourceConversationId, mode)
+        DatabaseHelper.withTransaction {
+            val source = DatabaseHelper.getConversationById(sourceConversationId)
+            val cutoff = source?.contextSummaryCutoffEntryDbId?.takeUnless { source.contextSummary.isNullOrBlank() }
+            val plan = planBranch(storedEntries(sourceConversationId, mode), throughEntryId, cutoff)
+                ?: return@withTransaction null
+            val branchId = DatabaseHelper.insertConversation(branch)
+            val rowIds = copyEntries(plan.entries, branchId, branch.mode)
+            refreshConversationMetadata(branchId)
+            // The metadata follows the copied entries, but the branch itself is new.
+            DatabaseHelper.getConversationById(branchId)?.let {
+                DatabaseHelper.updateConversation(it.copy(updatedAt = branch.updatedAt))
+            }
+            if (plan.summarizedCount > 0) {
+                updateContextSummary(
+                    conversationId = branchId,
+                    summary = source?.contextSummary.orEmpty(),
+                    cutoffEntryDbId = rowIds[plan.summarizedCount - 1],
+                    expectedRevision = 0,
+                    updatedAt = branch.updatedAt,
+                )
+            }
+            beforeCommit(branchId)
+            DatabaseHelper.getConversationById(branchId)
+        }
     }
 
     private suspend fun upsertMessageEntry(
@@ -897,7 +972,7 @@ class AgentConversationHistoryRepository(
     ): Map<String, Any?>? {
         val payload = AgentConversationHistorySupport.readMap(entry.payloadJson)
         if (fullPayloadFile != null && AgentHistoryDisplayProjection.isOffloadedMessage(payload)) {
-            return AgentHistoryDisplayProjection.attachCompleteRecord(payload, fullHistoryArtifact(fullPayloadFile, "完整消息记录"))
+            return AgentHistoryDisplayProjection.attachCompleteRecord(payload, fullHistoryArtifact(fullPayloadFile, t("完整消息记录", "Full message record")))
         }
         val message = when (entry.entryType) {
             ENTRY_TYPE_TOOL_EVENT -> buildToolCardMessage(entry, fullPayloadFile, payload)
@@ -907,7 +982,7 @@ class AgentConversationHistoryRepository(
             else -> null
         }
         return if (message != null && fullPayloadFile != null && entry.entryType != ENTRY_TYPE_TOOL_EVENT) {
-            AgentHistoryDisplayProjection.attachCompleteRecord(message, fullHistoryArtifact(fullPayloadFile, "完整消息记录"))
+            AgentHistoryDisplayProjection.attachCompleteRecord(message, fullHistoryArtifact(fullPayloadFile, t("完整消息记录", "Full message record")))
         } else message
     }
 
@@ -933,7 +1008,7 @@ class AgentConversationHistoryRepository(
             payload = payload
         ).toMutableMap()
         if (fullPayloadFile != null) {
-            val artifact = fullHistoryArtifact(fullPayloadFile, "完整工具记录")
+            val artifact = fullHistoryArtifact(fullPayloadFile, t("完整工具记录", "Full tool record"))
             cardData["artifacts"] = (cardData["artifacts"] as? List<*>).orEmpty() + artifact
             cardData[AgentHistoryDisplayProjection.OFFLOADED_MARKER] = true
         }
@@ -964,8 +1039,8 @@ class AgentConversationHistoryRepository(
 
     private fun conversationLastMessageFromHeader(entry: AgentConversationEntryHeader): String {
         return when (entry.entryType) {
-            ENTRY_TYPE_TOOL_EVENT -> entry.summary.ifBlank { "执行了工具调用" }
-            ENTRY_TYPE_UI_CARD -> entry.summary.ifBlank { "卡片消息" }
+            ENTRY_TYPE_TOOL_EVENT -> entry.summary.ifBlank { t("执行了工具调用", "Ran a tool call") }
+            ENTRY_TYPE_UI_CARD -> entry.summary.ifBlank { t("卡片消息", "Card message") }
             else -> AgentTextSanitizer.sanitizeUtf16(entry.summary.trim())
         }
     }
@@ -1011,7 +1086,7 @@ class AgentConversationHistoryRepository(
         } finally {
             temporary.delete()
         }
-        workspace.buildArtifactForFile(file, "history", "完整工具记录").workspacePath
+        workspace.buildArtifactForFile(file, "history", t("完整工具记录", "Full tool record")).workspacePath
     })
 
     private suspend fun loadThreadEntriesAscSafePaged(
@@ -1122,3 +1197,5 @@ class AgentConversationHistoryRepository(
     }
 
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.web
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.IOException
@@ -70,7 +71,7 @@ internal class WebHttpTransport(
 
     fun ensureActive() {
         if (closed.get() || Thread.currentThread().isInterrupted) {
-            throw WebRequestException("WEB_CANCELLED", "网页请求已取消")
+            throw WebRequestException("WEB_CANCELLED", t("网页请求已取消", "The web request was canceled"))
         }
     }
 
@@ -106,7 +107,7 @@ internal class WebHttpTransport(
         require(maxBytes in 1..MAX_RESPONSE_BYTES)
         val normalizedMethod = method.trim().uppercase(Locale.ROOT)
         if (normalizedMethod != "GET" && normalizedMethod != "POST") {
-            throw WebRequestException("INVALID_ARGUMENT", "仅支持 GET 或 POST 请求方式")
+            throw WebRequestException("INVALID_ARGUMENT", t("仅支持 GET 或 POST 请求方式", "Only GET and POST requests are supported"))
         }
         val initial = validateDestination(rawUrl)
         var url = initial
@@ -120,11 +121,11 @@ internal class WebHttpTransport(
             ensureActive()
             currentCoroutineContext().ensureActive()
             if (!visited.add("$currentMethod:$url")) {
-                throw WebRequestException("WEB_REDIRECT_LOOP", "网页重定向形成循环")
+                throw WebRequestException("WEB_REDIRECT_LOOP", t("网页重定向形成循环", "The web page redirects in a loop"))
             }
             val remainingNs = deadline - System.nanoTime()
             if (remainingNs <= 0L) {
-                throw WebRequestException("WEB_TIMEOUT", "网页请求超时")
+                throw WebRequestException("WEB_TIMEOUT", t("网页请求超时", "The web request timed out"))
             }
 
             val sameOrigin = url.scheme == initial.scheme &&
@@ -165,12 +166,12 @@ internal class WebHttpTransport(
                     currentCoroutineContext().ensureActive()
                     if (response.code in REDIRECT_STATUS) {
                         if (redirectCount == MAX_REDIRECTS) {
-                            throw WebRequestException("WEB_REDIRECT_LIMIT", "网页重定向次数超过限制")
+                            throw WebRequestException("WEB_REDIRECT_LIMIT", t("网页重定向次数超过限制", "Too many web page redirects"))
                         }
                         val location = response.header("Location")
-                            ?: throw WebRequestException("WEB_REDIRECT_INVALID", "网页重定向缺少目标地址")
+                            ?: throw WebRequestException("WEB_REDIRECT_INVALID", t("网页重定向缺少目标地址", "The web page redirect has no target URL"))
                         val resolved = url.resolve(location)
-                            ?: throw WebRequestException("WEB_REDIRECT_INVALID", "网页重定向地址无效")
+                            ?: throw WebRequestException("WEB_REDIRECT_INVALID", t("网页重定向地址无效", "Invalid web page redirect URL"))
                         url = validateUrl(resolved.toString(), allowPrivateAddresses)
                         if (response.code in setOf(301, 302, 303) && currentMethod == "POST") {
                             currentMethod = "GET"
@@ -227,25 +228,25 @@ internal class WebHttpTransport(
             } catch (_: InterruptedIOException) {
                 currentCoroutineContext().ensureActive()
                 ensureActive()
-                throw WebRequestException("WEB_TIMEOUT", "网页连接或读取超时")
+                throw WebRequestException("WEB_TIMEOUT", t("网页连接或读取超时", "The web connection or read timed out"))
             } catch (_: ProtocolException) {
                 currentCoroutineContext().ensureActive()
                 ensureActive()
-                throw WebRequestException("WEB_PROTOCOL_ERROR", "服务器返回了无法处理的 HTTP 响应")
+                throw WebRequestException("WEB_PROTOCOL_ERROR", t("服务器返回了无法处理的 HTTP 响应", "The server returned an HTTP response that cannot be processed"))
             } catch (_: UnknownHostException) {
                 currentCoroutineContext().ensureActive()
                 ensureActive()
-                throw WebRequestException("WEB_HOST_UNAVAILABLE", "无法解析目标主机或目标地址不允许访问")
+                throw WebRequestException("WEB_HOST_UNAVAILABLE", t("无法解析目标主机或目标地址不允许访问", "Cannot resolve the target host, or access to the target address is not allowed"))
             } catch (_: IOException) {
                 currentCoroutineContext().ensureActive()
                 ensureActive()
-                throw WebRequestException("WEB_NETWORK_ERROR", "无法完成网页请求，请检查网络连接或目标地址")
+                throw WebRequestException("WEB_NETWORK_ERROR", t("无法完成网页请求，请检查网络连接或目标地址", "Cannot complete the web request. Check the network connection or the target URL"))
             } finally {
                 cancelReg?.dispose()
                 activeCalls -= call
             }
         }
-        throw WebRequestException("WEB_REDIRECT_LIMIT", "网页重定向次数超过限制")
+        throw WebRequestException("WEB_REDIRECT_LIMIT", t("网页重定向次数超过限制", "Too many web page redirects"))
     }
 
     override fun close() {
@@ -282,22 +283,22 @@ internal class WebHttpTransport(
 
         fun validateUrl(raw: String, allowPrivateAddresses: Boolean = false): HttpUrl {
             if (raw.isBlank() || raw.length > MAX_URL_CHARS || raw.any { it.isISOControl() }) {
-                throw WebRequestException("INVALID_URL", "网址为空、过长或包含无效字符")
+                throw WebRequestException("INVALID_URL", t("网址为空、过长或包含无效字符", "The URL is empty, too long or contains invalid characters"))
             }
             val parsed = raw.trim().toHttpUrlOrNull()
-                ?: throw WebRequestException("INVALID_URL", "只支持完整的 http:// 或 https:// 网址")
+                ?: throw WebRequestException("INVALID_URL", t("只支持完整的 http:// 或 https:// 网址", "Only complete http:// or https:// URLs are supported"))
             if (parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) {
-                throw WebRequestException("URL_CREDENTIALS_UNSUPPORTED", "此工具不接受包含用户名或密码的网址")
+                throw WebRequestException("URL_CREDENTIALS_UNSUPPORTED", t("此工具不接受包含用户名或密码的网址", "This tool does not accept URLs with a username or password"))
             }
             if (!allowPrivateAddresses) {
                 val host = parsed.host.lowercase(Locale.ROOT)
                 if (host == "localhost" || host.endsWith(".localhost") || host == "ip6-localhost") {
-                    throw WebRequestException("DISALLOWED_HOST", "不支持访问本机或内网地址")
+                    throw WebRequestException("DISALLOWED_HOST", t("不支持访问本机或内网地址", "Access to localhost or private network addresses is not supported"))
                 }
             }
             return parsed.newBuilder().fragment(null).build().also { normalized ->
                 if (normalized.toString().length > MAX_URL_CHARS) {
-                    throw WebRequestException("INVALID_URL", "编码后的网址超过长度限制")
+                    throw WebRequestException("INVALID_URL", t("编码后的网址超过长度限制", "The encoded URL is too long"))
                 }
             }
         }
@@ -331,7 +332,7 @@ internal class WebHttpTransport(
                 name.any { it.isISOControl() || it == ':' || it.isWhitespace() } ||
                 value.any { it == '\r' || it == '\n' || it == '\u0000' }
             ) {
-                throw WebRequestException("INVALID_ARGUMENT", "请求头名称或值包含无效字符")
+                throw WebRequestException("INVALID_ARGUMENT", t("请求头名称或值包含无效字符", "A request header name or value contains invalid characters"))
             }
         }
 
@@ -343,3 +344,5 @@ internal class WebHttpTransport(
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

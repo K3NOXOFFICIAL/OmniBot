@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.web
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import java.net.URLEncoder
 import java.util.Locale
 import kotlinx.serialization.json.Json
@@ -51,7 +52,7 @@ internal object ConfigurableWebBackends {
         if (key.isEmpty()) {
             throw WebSearchException(
                 "SEARCH_AUTH_REQUIRED",
-                "DeepSeek 搜索未配置 API Key，请在「网页搜索与读取」设置或 DeepSeek 模型提供商中配置",
+                t("DeepSeek 搜索未配置 API Key，请在「网页搜索与读取」设置或 DeepSeek 模型提供商中配置", "DeepSeek search has no API key. Set it in \"Web search and reading\" settings or in the DeepSeek model provider"),
             )
         }
         val endpoint = deepSeekEndpoint(baseUrl, "search")
@@ -81,16 +82,16 @@ internal object ConfigurableWebBackends {
         )
         requireSearchApiSuccess(response, "DeepSeek")
         if (response.truncated) {
-            throw WebRequestException("SEARCH_RESPONSE_TOO_LARGE", "搜索响应超过大小限制，请缩小查询范围")
+            throw WebRequestException("SEARCH_RESPONSE_TOO_LARGE", t("搜索响应超过大小限制，请缩小查询范围", "The search response is too large. Narrow the query"))
         }
         val decoded = WebResponseDecoder.decode(response)
         if (decoded.lossy) {
-            throw WebRequestException("SEARCH_ENCODING_ERROR", "搜索响应包含无法可靠解码的内容")
+            throw WebRequestException("SEARCH_ENCODING_ERROR", t("搜索响应包含无法可靠解码的内容", "The search response contains content that cannot be decoded reliably"))
         }
         val root = runCatching { json.parseToJsonElement(decoded.text) as? JsonObject }.getOrNull()
-            ?: throw WebSearchException("SEARCH_PARSE_FAILED", "DeepSeek 搜索返回了无效的 JSON 响应")
+            ?: throw WebSearchException("SEARCH_PARSE_FAILED", t("DeepSeek 搜索返回了无效的 JSON 响应", "DeepSeek search returned an invalid JSON response"))
         val array = root["results"] as? JsonArray
-            ?: throw WebSearchException("SEARCH_PARSE_FAILED", "DeepSeek 搜索响应缺少 results 字段")
+            ?: throw WebSearchException("SEARCH_PARSE_FAILED", t("DeepSeek 搜索响应缺少 results 字段", "The DeepSeek search response has no results field"))
 
         return parseJsonSearchResults(
             provider = "deepseek",
@@ -118,7 +119,7 @@ internal object ConfigurableWebBackends {
         val trimmedQuery = validateQuery(query)
         val rawUrlTemplate = config.url.trim()
         if (rawUrlTemplate.isEmpty()) {
-            throw WebSearchException("SEARCH_CONFIG_INCOMPLETE", "自定义搜索未配置接口地址")
+            throw WebSearchException("SEARCH_CONFIG_INCOMPLETE", t("自定义搜索未配置接口地址", "Custom search has no endpoint URL"))
         }
         val targetUrl = buildCustomSearchUrl(rawUrlTemplate, config.method, trimmedQuery, maxResults)
         val headers = parseCustomHeaders(config.headersText, apiKey)
@@ -136,19 +137,19 @@ internal object ConfigurableWebBackends {
             contentType = if (config.method == WebHttpMethod.POST) "application/json; charset=utf-8" else null,
             bindCancel = bindCancel,
         )
-        requireSearchApiSuccess(response, "自定义")
+        requireSearchApiSuccess(response, t("自定义", "Custom"))
         if (response.truncated) {
-            throw WebRequestException("SEARCH_RESPONSE_TOO_LARGE", "搜索响应超过大小限制，请缩小查询范围")
+            throw WebRequestException("SEARCH_RESPONSE_TOO_LARGE", t("搜索响应超过大小限制，请缩小查询范围", "The search response is too large. Narrow the query"))
         }
         val decoded = WebResponseDecoder.decode(response)
         if (decoded.lossy) {
-            throw WebRequestException("SEARCH_ENCODING_ERROR", "搜索响应包含无法可靠解码的内容")
+            throw WebRequestException("SEARCH_ENCODING_ERROR", t("搜索响应包含无法可靠解码的内容", "The search response contains content that cannot be decoded reliably"))
         }
         val parsedRoot = runCatching { json.parseToJsonElement(decoded.text) }.getOrNull()
-            ?: throw WebSearchException("SEARCH_PARSE_FAILED", "自定义搜索接口未返回有效的 JSON")
+            ?: throw WebSearchException("SEARCH_PARSE_FAILED", t("自定义搜索接口未返回有效的 JSON", "The custom search endpoint did not return valid JSON"))
         val resultsNode = resolveJsonPath(parsedRoot, config.resultsPath.trim().ifEmpty { "results" })
         val array = resultsNode as? JsonArray
-            ?: throw WebSearchException("SEARCH_PARSE_FAILED", "未在自定义搜索响应路径中找到结果数组")
+            ?: throw WebSearchException("SEARCH_PARSE_FAILED", t("未在自定义搜索响应路径中找到结果数组", "No result array found at the custom search response path"))
 
         return parseJsonSearchResults(
             provider = "custom",
@@ -174,7 +175,7 @@ internal object ConfigurableWebBackends {
         val validatedUrl = transport.validateDestination(targetUrl).toString()
         val key = apiKey.trim()
         if (key.isEmpty()) {
-            throw WebRequestException("WEB_AUTH_REQUIRED", "DeepSeek 网页读取未配置 API Key")
+            throw WebRequestException("WEB_AUTH_REQUIRED", t("DeepSeek 网页读取未配置 API Key", "DeepSeek web reading has no API key"))
         }
         val endpoint = deepSeekEndpoint(baseUrl, "fetch")
         val body = buildJsonObject {
@@ -196,10 +197,10 @@ internal object ConfigurableWebBackends {
         val decoded = WebResponseDecoder.decode(response)
         ensureActive()
         val root = runCatching { json.parseToJsonElement(decoded.text) as? JsonObject }.getOrNull()
-            ?: throw WebPageContentException("WEB_PARSE_FAILED", "DeepSeek 读取返回了无效的 JSON")
+            ?: throw WebPageContentException("WEB_PARSE_FAILED", t("DeepSeek 读取返回了无效的 JSON", "DeepSeek web reading returned invalid JSON"))
         val content = (root["content"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
         if (content.isEmpty()) {
-            throw WebPageContentException("EMPTY_PAGE_CONTENT", "DeepSeek 未提取到可用的网页正文")
+            throw WebPageContentException("EMPTY_PAGE_CONTENT", t("DeepSeek 未提取到可用的网页正文", "DeepSeek extracted no usable page text"))
         }
         val rawTitle = (root["title"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
         val document = buildMarkdownDocument(
@@ -230,7 +231,7 @@ internal object ConfigurableWebBackends {
         val validatedUrl = transport.validateDestination(targetUrl).toString()
         val rawUrlTemplate = config.url.trim()
         if (rawUrlTemplate.isEmpty()) {
-            throw WebRequestException("WEB_CONFIG_INCOMPLETE", "自定义网页读取未配置接口地址")
+            throw WebRequestException("WEB_CONFIG_INCOMPLETE", t("自定义网页读取未配置接口地址", "Custom web reading has no endpoint URL"))
         }
         val requestUrl = buildCustomFetchUrl(rawUrlTemplate, config.method, validatedUrl)
         val headers = parseCustomHeaders(config.headersText, apiKey)
@@ -261,7 +262,7 @@ internal object ConfigurableWebBackends {
         val document = if (parsedJson != null && contentField.isNotEmpty()) {
             val content = stringAtPath(parsedJson, contentField)?.trim().orEmpty()
             if (content.isEmpty()) {
-                throw WebPageContentException("EMPTY_PAGE_CONTENT", "自定义读取接口未返回有效正文")
+                throw WebPageContentException("EMPTY_PAGE_CONTENT", t("自定义读取接口未返回有效正文", "The custom web reading endpoint returned no valid text"))
             }
             val titleField = config.titleField.trim()
             val rawTitle = if (titleField.isNotEmpty()) {
@@ -286,7 +287,7 @@ internal object ConfigurableWebBackends {
                 ensureActive = ensureActive,
             )
             if (extracted.content.isBlank()) {
-                throw WebPageContentException("EMPTY_PAGE_CONTENT", "自定义读取接口返回的正文为空")
+                throw WebPageContentException("EMPTY_PAGE_CONTENT", t("自定义读取接口返回的正文为空", "The custom web reading endpoint returned empty text"))
             }
             if (decoded.lossy) {
                 extracted.copy(
@@ -336,12 +337,12 @@ internal object ConfigurableWebBackends {
             if (line.isEmpty()) return@forEach
             val separator = line.indexOf(':')
             if (separator <= 0) {
-                throw WebRequestException("INVALID_ARGUMENT", "自定义请求头格式应为 Header: Value")
+                throw WebRequestException("INVALID_ARGUMENT", t("自定义请求头格式应为 Header: Value", "Custom request headers must use the format Header: Value"))
             }
             val name = line.substring(0, separator).trim()
             val value = line.substring(separator + 1).trim()
             if (name.isEmpty()) {
-                throw WebRequestException("INVALID_ARGUMENT", "自定义请求头名称不能为空")
+                throw WebRequestException("INVALID_ARGUMENT", t("自定义请求头名称不能为空", "The custom request header name must not be empty"))
             }
             result[name] = value
         }
@@ -559,25 +560,25 @@ internal object ConfigurableWebBackends {
     private fun requireSearchApiSuccess(response: WebHttpResponse, providerLabel: String) {
         if (response.status in 200..299) return
         throw when (response.status) {
-            400 -> WebRequestException("SEARCH_INVALID_REQUEST", "${providerLabel}搜索请求参数无效（HTTP 400）", 400)
-            401 -> WebRequestException("SEARCH_AUTH_FAILED", "${providerLabel}搜索鉴权失败，请检查 API Key（HTTP 401）", 401)
-            402 -> WebRequestException("SEARCH_INSUFFICIENT_BALANCE", "${providerLabel}账号余额不足（HTTP 402）", 402)
-            403 -> WebRequestException("WEB_ACCESS_DENIED", "${providerLabel}搜索请求被拒绝（HTTP 403）", 403)
-            408, 504 -> WebRequestException("WEB_TIMEOUT", "${providerLabel}搜索服务响应超时（HTTP ${response.status}）", response.status)
-            429 -> WebRequestException("SEARCH_RATE_LIMITED", "${providerLabel}搜索请求触发限流，请稍后重试（HTTP 429）", 429)
-            else -> WebRequestException("WEB_HTTP_ERROR", "${providerLabel}搜索请求失败（HTTP ${response.status}）", response.status)
+            400 -> WebRequestException("SEARCH_INVALID_REQUEST", t("${providerLabel}搜索请求参数无效（HTTP 400）", "Invalid $providerLabel search request parameters (HTTP 400)"), 400)
+            401 -> WebRequestException("SEARCH_AUTH_FAILED", t("${providerLabel}搜索鉴权失败，请检查 API Key（HTTP 401）", "$providerLabel search authentication failed. Check the API key (HTTP 401)"), 401)
+            402 -> WebRequestException("SEARCH_INSUFFICIENT_BALANCE", t("${providerLabel}账号余额不足（HTTP 402）", "The $providerLabel account balance is too low (HTTP 402)"), 402)
+            403 -> WebRequestException("WEB_ACCESS_DENIED", t("${providerLabel}搜索请求被拒绝（HTTP 403）", "The $providerLabel search request was denied (HTTP 403)"), 403)
+            408, 504 -> WebRequestException("WEB_TIMEOUT", t("${providerLabel}搜索服务响应超时（HTTP ${response.status}）", "The $providerLabel search service timed out (HTTP ${response.status})"), response.status)
+            429 -> WebRequestException("SEARCH_RATE_LIMITED", t("${providerLabel}搜索请求触发限流，请稍后重试（HTTP 429）", "The $providerLabel search request was rate limited. Try again later (HTTP 429)"), 429)
+            else -> WebRequestException("WEB_HTTP_ERROR", t("${providerLabel}搜索请求失败（HTTP ${response.status}）", "The $providerLabel search request failed (HTTP ${response.status})"), response.status)
         }
     }
 
     private fun requireFetchApiSuccess(response: WebHttpResponse) {
         if (response.status in 200..299) return
         throw when (response.status) {
-            401, 403 -> WebRequestException("WEB_ACCESS_DENIED", "网页读取服务拒绝访问（HTTP ${response.status}）", response.status)
-            402 -> WebRequestException("WEB_INSUFFICIENT_BALANCE", "网页读取服务账号余额不足（HTTP 402）", 402)
-            404 -> WebRequestException("WEB_NOT_FOUND", "网页读取服务未能提取该网址的正文（HTTP 404）", 404)
-            408, 504 -> WebRequestException("WEB_TIMEOUT", "网页读取服务超时（HTTP ${response.status}）", response.status)
-            429 -> WebRequestException("WEB_RATE_LIMITED", "网页读取服务触发限流（HTTP 429）", 429)
-            else -> WebRequestException("WEB_HTTP_ERROR", "网页读取服务请求失败（HTTP ${response.status}）", response.status)
+            401, 403 -> WebRequestException("WEB_ACCESS_DENIED", t("网页读取服务拒绝访问（HTTP ${response.status}）", "The web reading service denied access (HTTP ${response.status})"), response.status)
+            402 -> WebRequestException("WEB_INSUFFICIENT_BALANCE", t("网页读取服务账号余额不足（HTTP 402）", "The web reading service account balance is too low (HTTP 402)"), 402)
+            404 -> WebRequestException("WEB_NOT_FOUND", t("网页读取服务未能提取该网址的正文（HTTP 404）", "The web reading service could not extract text from this URL (HTTP 404)"), 404)
+            408, 504 -> WebRequestException("WEB_TIMEOUT", t("网页读取服务超时（HTTP ${response.status}）", "The web reading service timed out (HTTP ${response.status})"), response.status)
+            429 -> WebRequestException("WEB_RATE_LIMITED", t("网页读取服务触发限流（HTTP 429）", "The web reading service was rate limited (HTTP 429)"), 429)
+            else -> WebRequestException("WEB_HTTP_ERROR", t("网页读取服务请求失败（HTTP ${response.status}）", "The web reading service request failed (HTTP ${response.status})"), response.status)
         }
     }
 
@@ -585,14 +586,16 @@ internal object ConfigurableWebBackends {
         if (query.isBlank() || query.length > PublicWebSearchClient.MAX_QUERY_CHARS || '\u0000' in query ||
             !Charsets.UTF_8.newEncoder().canEncode(query)
         ) {
-            throw WebSearchException("INVALID_ARGUMENT", "query 必须为 1 到 ${PublicWebSearchClient.MAX_QUERY_CHARS} 个字符的有效文本")
+            throw WebSearchException("INVALID_ARGUMENT", t("query 必须为 1 到 ${PublicWebSearchClient.MAX_QUERY_CHARS} 个字符的有效文本", "query must be valid text of 1 to ${PublicWebSearchClient.MAX_QUERY_CHARS} characters"))
         }
         return query.trim()
     }
 
     private fun validateLimit(maxResults: Int) {
         if (maxResults !in 1..PublicWebSearchClient.MAX_ALLOWED_RESULTS) {
-            throw WebSearchException("INVALID_ARGUMENT", "max_results 必须为 1 到 ${PublicWebSearchClient.MAX_ALLOWED_RESULTS}")
+            throw WebSearchException("INVALID_ARGUMENT", t("max_results 必须为 1 到 ${PublicWebSearchClient.MAX_ALLOWED_RESULTS}", "max_results must be 1 to ${PublicWebSearchClient.MAX_ALLOWED_RESULTS}"))
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

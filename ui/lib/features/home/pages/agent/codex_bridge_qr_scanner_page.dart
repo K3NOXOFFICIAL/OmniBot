@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:ui/l10n/l10n.dart';
 import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/utils/ui.dart';
 
@@ -222,7 +223,7 @@ class _CodexBridgeQrScannerPageState extends State<CodexBridgeQrScannerPage> {
     showToast(
       _isEnglish
           ? 'This is not an Omnibot Codex Bridge QR code.'
-          : '这不是 Omnibot Codex Bridge 二维码。',
+          : context.trLegacy('这不是 Omnibot Codex Bridge 二维码。'),
       type: ToastType.warning,
     );
   }
@@ -236,7 +237,7 @@ class _CodexBridgeQrScannerPageState extends State<CodexBridgeQrScannerPage> {
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
-          LegacyTextLocalizer.localize('扫描 Codex Bridge'),
+          LegacyTextLocalizer.localize(context.trLegacy('扫描 Codex Bridge')),
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         actions: [
@@ -265,7 +266,7 @@ class _CodexBridgeQrScannerPageState extends State<CodexBridgeQrScannerPage> {
                   child: Text(
                     _isEnglish
                         ? 'Camera unavailable: ${error.errorCode.name}'
-                        : '摄像头不可用：${error.errorCode.name}',
+                        : context.trLegacy('摄像头不可用：${error.errorCode.name}'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white, fontSize: 14),
                   ),
@@ -307,7 +308,7 @@ class _CodexBridgeQrScannerPageState extends State<CodexBridgeQrScannerPage> {
                     child: Text(
                       _isEnglish
                           ? 'Scan the QR code printed by the PC Bridge terminal.'
-                          : '扫描 PC Bridge 终端打印的二维码。',
+                          : context.trLegacy('扫描 PC Bridge 终端打印的二维码。'),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 13,

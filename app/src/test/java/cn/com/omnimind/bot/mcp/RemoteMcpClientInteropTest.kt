@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.mcp
 
+import kotlinx.coroutines.async
 import kotlinx.coroutines.*
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
@@ -299,6 +300,39 @@ class RemoteMcpClientInteropTest {
             assertEquals("2025-06-18", requests[3].getHeader("MCP-Protocol-Version"))
             RemoteMcpClient.invalidateSession(attemptConfig.id)
         }
+    }
+
+    @Test
+    fun `parallel calls recover together from one expired session`() = runBlocking {
+        val initialized = java.util.concurrent.atomic.AtomicInteger()
+        val bothExpired = java.util.concurrent.CountDownLatch(2)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                fun json(body: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(body)
+                val message = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+                val id = message["id"].toString()
+                val session = request.getHeader("Mcp-Session-Id")
+                return when (message["method"]!!.jsonPrimitive.content) {
+                    "initialize" -> json(
+                        """{"jsonrpc":"2.0","id":$id,"result":{"protocolVersion":"2025-06-18","capabilities":{},"serverInfo":{"name":"s","version":"1"}}}"""
+                    ).setHeader("Mcp-Session-Id", "session-${initialized.incrementAndGet()}")
+                    "notifications/initialized" -> MockResponse().setResponseCode(202)
+                    "tools/list" -> json("""{"jsonrpc":"2.0","id":$id,"result":{"tools":[]}}""")
+                    "tools/call" -> if (session == "session-1") {
+                        bothExpired.countDown()
+                        bothExpired.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                        MockResponse().setResponseCode(404)
+                    } else json("""{"jsonrpc":"2.0","id":$id,"result":{"content":[{"type":"text","text":"$session"}]}}""")
+                    else -> json("""{"jsonrpc":"2.0","id":$id,"error":{"code":-32601,"message":"Method not found"}}""")
+                }
+            }
+        }
+        RemoteMcpClient.listTools(config)
+        val results = List(2) {
+            async(kotlinx.coroutines.Dispatchers.IO) { RemoteMcpClient.callTool(config, "echo", emptyMap()).summaryText }
+        }.map { it.await() }
+        assertEquals(listOf("session-2", "session-2"), results)
+        assertEquals(2, initialized.get())
     }
 
     @Test

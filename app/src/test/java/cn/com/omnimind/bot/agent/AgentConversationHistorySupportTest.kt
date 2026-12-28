@@ -814,6 +814,47 @@ class AgentConversationHistorySupportTest {
     }
 
     @Test
+    fun `stored fallback summaries show in the current language`() {
+        val originalLocale = java.util.Locale.getDefault()
+        fun toolSummary(stored: String) = AgentConversationHistorySupport.buildDisplaySafeToolCardData(
+            entry = AgentConversationEntry(
+                id = 1, conversationId = 1, conversationMode = "normal", entryId = "t",
+                entryType = AgentConversationHistoryRepository.ENTRY_TYPE_TOOL_EVENT,
+                status = AgentConversationHistoryRepository.STATUS_SUCCESS,
+                summary = stored, payloadJson = "", createdAt = 1, updatedAt = 1
+            ),
+            payload = emptyMap()
+        )["summary"]
+        fun cardSummary(stored: String): Any? {
+            val payload = mapOf<String, Any?>(
+                "id" to "c", "type" to 2, "user" to 3,
+                "content" to mapOf("cardData" to mapOf("type" to "history_omitted_card", "summary" to stored))
+            )
+            val entry = AgentConversationEntry(
+                id = 2, conversationId = 1, conversationMode = "normal", entryId = "c",
+                entryType = AgentConversationHistoryRepository.ENTRY_TYPE_UI_CARD,
+                status = AgentConversationHistoryRepository.STATUS_SUCCESS,
+                summary = stored, payloadJson = gson.toJson(payload), createdAt = 1, updatedAt = 1
+            )
+            val message = AgentConversationHistorySupport.buildDisplaySafeUiCardMessage(entry, payload)
+            return ((message["content"] as Map<*, *>)["cardData"] as Map<*, *>)["summary"]
+        }
+        try {
+            java.util.Locale.setDefault(java.util.Locale.US)
+            assertEquals("Tool call history", toolSummary("工具调用历史"))
+            assertEquals("History process card collapsed", cardSummary("历史过程卡片已折叠"))
+            assertEquals("脚本执行完成", toolSummary("脚本执行完成"))
+
+            java.util.Locale.setDefault(java.util.Locale.SIMPLIFIED_CHINESE)
+            assertEquals("工具调用历史", toolSummary("Tool call history"))
+            assertEquals("过程卡片", cardSummary("Process card"))
+            assertEquals("Fetched the page", toolSummary("Fetched the page"))
+        } finally {
+            java.util.Locale.setDefault(originalLocale)
+        }
+    }
+
+    @Test
     fun `buildDisplaySafeUiCardMessage keeps complete historical deep thinking cards`() {
         val longThinking = "思考过程 ".repeat(6000)
         val payload = mapOf<String, Any?>(

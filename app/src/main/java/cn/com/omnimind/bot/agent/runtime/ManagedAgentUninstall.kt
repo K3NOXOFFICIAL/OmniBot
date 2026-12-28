@@ -96,6 +96,11 @@ internal class ManagedAgentUninstaller(
             ?: throw ManagedAgentUninstallException(
                 "agent_uninstall_invalid_request", "This Agent does not support managed uninstallation.",
             )
+        val setups = profiles().filter { it.baseHarnessId == profile.id }
+        if (setups.isNotEmpty()) throw ManagedAgentUninstallException(
+            "agent_uninstall_in_use",
+            "${profile.name} is still used by: ${setups.joinToString { it.name }}. Delete these setups first.",
+        )
         requireDistribution(distributionId)
         return gate.run(profile.id) {
             // A queued operation must not target an environment selected after admission.

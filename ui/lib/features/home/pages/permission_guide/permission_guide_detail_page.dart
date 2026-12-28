@@ -7,6 +7,7 @@ import 'package:ui/theme/theme_context.dart';
 import 'package:ui/utils/ui.dart';
 import 'package:ui/widgets/common_app_bar.dart';
 import 'package:ui/widgets/omni_adaptive_layout.dart';
+import 'package:ui/l10n/l10n.dart';
 
 class PermissionGuideDetailPage extends StatefulWidget {
   final String type;
@@ -44,12 +45,12 @@ class _PermissionGuideDetailPageState extends State<PermissionGuideDetailPage> {
     if (_topic == null) {
       return Scaffold(
         backgroundColor: context.omniPalette.pageBackground,
-        appBar: const CommonAppBar(title: '权限指南', primary: true),
-        body: const SafeArea(
+        appBar: CommonAppBar(title: context.trLegacy('权限指南'), primary: true),
+        body: SafeArea(
           top: false,
           child: Center(
             child: Text(
-              '未找到对应的权限指南',
+              context.trLegacy('未找到对应的权限指南'),
               style: TextStyle(
                 color: AppColors.text,
                 fontSize: 16,
@@ -137,8 +138,8 @@ class _PermissionGuideDetailPageState extends State<PermissionGuideDetailPage> {
                   ),
                 ),
                 onPressed: _openSystemSettings,
-                child: const Text(
-                  '我已了解，去设置',
+                child: Text(
+                  context.trLegacy('我已了解，去设置'),
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 15,
@@ -209,7 +210,7 @@ class _PermissionGuideDetailPageState extends State<PermissionGuideDetailPage> {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    '机型参考：${brandInfo.name} · ${brandInfo.osLabel}',
+                    context.trLegacy('机型参考：${brandInfo.name} · ${brandInfo.osLabel}'),
                     style: const TextStyle(
                       color: AppColors.text,
                       fontSize: 12,
@@ -288,8 +289,8 @@ class _PermissionGuideDetailPageState extends State<PermissionGuideDetailPage> {
                     height: 160,
                     color: const Color(0xFFF4F7FC),
                     alignment: Alignment.center,
-                    child: const Text(
-                      '示意图暂不可用',
+                    child: Text(
+                      context.trLegacy('示意图暂不可用'),
                       style: TextStyle(color: AppColors.text70, fontSize: 12),
                     ),
                   );
@@ -326,7 +327,7 @@ class _PermissionGuideDetailPageState extends State<PermissionGuideDetailPage> {
       if (!mounted) {
         return;
       }
-      showToast('打开系统设置失败', type: ToastType.error);
+      showToast(context.trLegacy('打开系统设置失败'), type: ToastType.error);
     }
   }
 }

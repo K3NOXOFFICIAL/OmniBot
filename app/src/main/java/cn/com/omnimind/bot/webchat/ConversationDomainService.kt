@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.webchat
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.bot.agent.ChatConversationPreferences
 import cn.com.omnimind.bot.agent.ConversationUiActions
@@ -18,6 +19,12 @@ import cn.com.omnimind.bot.agent.runtime.AcpAgentProfileStore
 import cn.com.omnimind.bot.agent.runtime.NaConversationAccess
 import cn.com.omnimind.bot.agent.runtime.NA_AGENT_ID
 import cn.com.omnimind.bot.agent.runtime.REMOTE_CODEX_AGENT_ID
+import cn.com.omnimind.bot.agent.runtime.AgentSessionBindingRepository
+import cn.com.omnimind.bot.agent.runtime.UserContextLimits
+import cn.com.omnimind.bot.agent.runtime.requireLocalHistory
+import com.google.gson.JsonParser
+import cn.com.omnimind.baselib.llm.SceneModelBindingStore
+import cn.com.omnimind.baselib.util.OmniLog
 
 private const val WEB_CONVERSATION_TITLE_LIMIT = 20
 
@@ -63,6 +70,11 @@ private fun isDefaultWebConversationTitle(title: String): Boolean {
     return title.trim().lowercase() in setOf("", "新对话", "new chat", "new conversation")
 }
 
+internal fun branchConversationTitle(sourceTitle: String): String {
+    val title = if (isDefaultWebConversationTitle(sourceTitle)) t("新对话", "New chat") else sourceTitle.trim()
+    return t("$title（分支）", "$title (branch)")
+}
+
 class ConversationDomainService(
     private val context: Context
 ) {
@@ -88,6 +100,26 @@ class ConversationDomainService(
             "acp",
             "coding"
         )
+    }
+
+    /** Null when no model is bound or the binding cannot be read: a chat must open without it. */
+    private fun dispatchModelId(): String? =
+        runCatching { SceneModelBindingStore.getBinding("scene.dispatch.model")?.modelId }
+            .onFailure { OmniLog.w("ConversationDomainService", "Dispatch model is not readable: ${it.message}") }
+            .getOrNull()
+
+    /** The model picked in the conversation, or the dispatch model when it has no own pick. */
+    private suspend fun effectiveModelId(conversationId: Long): String? {
+        val override = runCatching {
+            JsonParser.parseString(
+                context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                    .getString("flutter.conversation_model_overrides_v1", null),
+            ).asJsonObject.getAsJsonObject(conversationId.toString()).get("modelId").asString
+        }.getOrNull()
+        val sessionModel = AgentSessionBindingRepository(context)
+            .sessionSettings(conversationId)?.configuration?.get("acp.config:model")
+            ?.let { encoded -> runCatching { JsonParser.parseString(encoded).asString }.getOrNull() }
+        return listOf(override, sessionModel).firstOrNull { !it.isNullOrBlank() } ?: dispatchModelId()
     }
 
     fun retiredAgentIds(): List<String> = acpAgentProfileStore.retiredAgentIds.toList()
@@ -245,7 +277,7 @@ class ConversationDomainService(
             requestedAgentId = agentId
         )
         val naOwner = if (resolvedAgentId == NA_AGENT_ID) {
-            val owner = requireNotNull(naAccess.captureOwner()) { "请先登录账号再创建云端会话。" }
+            val owner = requireNotNull(naAccess.captureOwner()) { t("请先登录账号再创建云端会话。", "Sign in before you create a cloud conversation.") }
             require(expectedNaOwner == null || expectedNaOwner == owner) {
                 "agent_owner_conflict: Cloud account changed before creating the conversation."
             }
@@ -254,6 +286,7 @@ class ConversationDomainService(
             require(expectedNaOwner == null) { "A cloud account owner is only valid for Na conversations." }
             null
         }
+        val userLimit = UserContextLimits.defaultFor(context, dispatchModelId())
         val conversation = Conversation(
             id = 0,
             title = title.ifBlank { "新对话" },
@@ -266,10 +299,12 @@ class ConversationDomainService(
             scheduledTaskId = scheduledTaskId?.trim()?.takeIf { it.isNotEmpty() },
             summary = summary,
             status = 0,
+            promptTokenThreshold = userLimit ?: AgentConversationContextCompactor.DEFAULT_PROMPT_TOKEN_THRESHOLD,
             createdAt = now,
             updatedAt = now
         )
         val insertedId = DatabaseHelper.insertConversation(conversation)
+        userLimit?.let { UserContextLimits.chosen(context, insertedId, it) }
         val inserted = requireNotNull(DatabaseHelper.getConversationById(insertedId)) {
             "Conversation was inserted but cannot be loaded back"
         }
@@ -277,7 +312,7 @@ class ConversationDomainService(
             acpAgentProfileStore.bindConversation(inserted.id, it)
         }
         naOwner?.let { acpAgentProfileStore.bindNaConversationOwner(inserted.id, it) }
-        check(naAccess.canRead(inserted.id, naOwner)) { "账号已切换，请重新创建会话。" }
+        check(naAccess.canRead(inserted.id, naOwner)) { t("账号已切换，请重新创建会话。", "The account changed. Create the conversation again.") }
         val payload = conversationToPayload(inserted, agentId = resolvedAgentId)
         publishConversationEvent("conversation_created", inserted, resolvedAgentId)
         return payload
@@ -289,7 +324,7 @@ class ConversationDomainService(
     ): Map<String, Any?> {
         val conversationId = conversationMap.readLong("id")
             ?: throw IllegalArgumentException("conversation.id is invalid")
-        check(naAccess.canRead(conversationId)) { "请登录此云端会话所属的账号。" }
+        check(naAccess.canRead(conversationId)) { t("请登录此云端会话所属的账号。", "Sign in to the account that owns this cloud conversation.") }
         val existing = DatabaseHelper.getConversationById(conversationId)
             ?: throw IllegalArgumentException("Conversation not found")
         val incomingContextSummary = conversationMap["contextSummary"]?.toString()?.trim()
@@ -366,7 +401,7 @@ class ConversationDomainService(
         conversationId: Long,
         newTitle: String
     ): Map<String, Any?> {
-        check(naAccess.canRead(conversationId)) { "请登录此云端会话所属的账号。" }
+        check(naAccess.canRead(conversationId)) { t("请登录此云端会话所属的账号。", "Sign in to the account that owns this cloud conversation.") }
         val existing = DatabaseHelper.getConversationById(conversationId)
             ?: throw IllegalArgumentException("Conversation not found")
         DatabaseHelper.setConversationTitle(conversationId, newTitle.ifBlank { existing.title }, "manual")
@@ -379,7 +414,7 @@ class ConversationDomainService(
         conversationId: Long,
         firstUserMessage: String?
     ): Map<String, Any?> {
-        check(naAccess.canRead(conversationId)) { "请登录此云端会话所属的账号。" }
+        check(naAccess.canRead(conversationId)) { t("请登录此云端会话所属的账号。", "Sign in to the account that owns this cloud conversation.") }
         val existing = DatabaseHelper.getConversationById(conversationId)
             ?: throw IllegalArgumentException("Conversation not found")
         val nextTitle = deriveWebConversationTitle(firstUserMessage)
@@ -399,12 +434,31 @@ class ConversationDomainService(
         return conversationToPayload(updated)
     }
 
+    /** Limit that the next new conversation starts with. */
+    fun defaultPromptTokenThreshold(): Int = UserContextLimits.defaultFor(context, dispatchModelId())
+        ?: AgentConversationContextCompactor.DEFAULT_PROMPT_TOKEN_THRESHOLD
+
+    fun updateDefaultPromptTokenThreshold(promptTokenThreshold: Int) {
+        val model = checkNotNull(dispatchModelId()) { "Choose a model before you set its context limit." }
+        UserContextLimits.remember(context, model, promptTokenThreshold)
+    }
+
+    suspend fun promptTokenThreshold(conversationId: Long): Int? {
+        check(naAccess.canRead(conversationId)) { t("请登录此云端会话所属的账号。", "Sign in to the account that owns this cloud conversation.") }
+        return DatabaseHelper.getConversationById(conversationId)?.promptTokenThreshold
+    }
+
     suspend fun updateConversationPromptTokenThreshold(
         conversationId: Long,
         promptTokenThreshold: Int
     ): Map<String, Any?> {
-        check(naAccess.canRead(conversationId)) { "请登录此云端会话所属的账号。" }
+        check(naAccess.canRead(conversationId)) { t("请登录此云端会话所属的账号。", "Sign in to the account that owns this cloud conversation.") }
+        check(acpAgentProfileStore.agentIdForConversation(conversationId) != REMOTE_CODEX_AGENT_ID) {
+            "Remote Codex uses the context limit of the PC. Change it there."
+        }
         DatabaseHelper.updateConversationPromptThreshold(conversationId, promptTokenThreshold)
+        UserContextLimits.chosen(context, conversationId, promptTokenThreshold)
+        UserContextLimits.remember(context, effectiveModelId(conversationId), promptTokenThreshold)
         val updated = DatabaseHelper.getConversationById(conversationId)
             ?: throw IllegalArgumentException("Conversation not found")
         publishConversationEvent("conversation_updated", updated)
@@ -415,7 +469,7 @@ class ConversationDomainService(
         conversationId: Long,
         archived: Boolean
     ): Map<String, Any?> {
-        check(naAccess.canRead(conversationId)) { "请登录此云端会话所属的账号。" }
+        check(naAccess.canRead(conversationId)) { t("请登录此云端会话所属的账号。", "Sign in to the account that owns this cloud conversation.") }
         val existing = DatabaseHelper.getConversationById(conversationId)
             ?: throw IllegalArgumentException("Conversation not found")
         val updated = existing.copy(
@@ -428,7 +482,7 @@ class ConversationDomainService(
     }
 
     suspend fun completeConversation(conversationId: Long): Map<String, Any?> {
-        check(naAccess.canRead(conversationId)) { "请登录此云端会话所属的账号。" }
+        check(naAccess.canRead(conversationId)) { t("请登录此云端会话所属的账号。", "Sign in to the account that owns this cloud conversation.") }
         val existing = DatabaseHelper.getConversationById(conversationId)
             ?: throw IllegalArgumentException("Conversation not found")
         val updated = existing.copy(
@@ -441,7 +495,7 @@ class ConversationDomainService(
     }
 
     suspend fun deleteConversation(conversationId: Long) {
-        check(naAccess.canRead(conversationId)) { "请登录此云端会话所属的账号。" }
+        check(naAccess.canRead(conversationId)) { t("请登录此云端会话所属的账号。", "Sign in to the account that owns this cloud conversation.") }
         val existing = DatabaseHelper.getConversationById(conversationId)
             ?: return
         historyRepository.deleteConversation(conversationId)
@@ -506,17 +560,77 @@ class ConversationDomainService(
         messages: List<Map<String, Any?>>,
         allowHistoryRemoval: Boolean = false,
         removedMessageIds: List<String>? = null,
+        forgetAgentContext: Boolean = false,
     ) {
-        check(naAccess.canRead(conversationId)) { "请登录此云端会话所属的账号。" }
+        check(naAccess.canRead(conversationId)) { t("请登录此云端会话所属的账号。", "Sign in to the account that owns this cloud conversation.") }
         val normalizedMode = normalizeConversationMode(conversationMode)
-        historyRepository.replaceThreadMessagesFromUiSnapshot(
+        suspend fun replace(beforeCommit: suspend () -> Unit) = historyRepository.replaceThreadMessagesFromUiSnapshot(
             conversationId = conversationId,
             conversationMode = normalizedMode,
             messages = messages,
             allowHistoryRemoval = allowHistoryRemoval,
             removedMessageIds = removedMessageIds,
+            beforeCommit = beforeCommit,
         )
+        if (forgetAgentContext) {
+            require(allowHistoryRemoval && !removedMessageIds.isNullOrEmpty()) { "The Agent can only forget removed messages." }
+            val conversation = requireNotNull(getConversationPayload(conversationId)) { "Conversation not found" }
+            requireLocalHistory(conversation["mode"]?.toString(), conversation["agentId"]?.toString())
+            AgentRuntimeManager.getInstance(context).forgetMessages(conversationId, ::replace)
+        } else {
+            replace {}
+        }
         publishMessagesReplaced(conversationId, normalizedMode)
+    }
+
+    /** A new conversation with the history through [throughMessageId]. Its first prompt starts a session with it. */
+    suspend fun branchConversation(
+        conversationId: Long,
+        conversationMode: String,
+        throughMessageId: String,
+    ): Map<String, Any?> {
+        check(naAccess.canRead(conversationId)) { t("请登录此云端会话所属的账号。", "Sign in to the account that owns this cloud conversation.") }
+        val payload = requireNotNull(getConversationPayload(conversationId)) { "Conversation not found" }
+        val mode = payload["mode"]?.toString() ?: normalizeConversationMode(conversationMode)
+        val agentId = payload["agentId"]?.toString()
+        requireLocalHistory(mode, agentId)
+        agentId?.let { validateRequestedAgentId(mode, it) }
+        val branch = AgentRuntimeManager.getInstance(context).whileIdle(conversationId) {
+            val source = requireNotNull(DatabaseHelper.getConversationById(conversationId)) { "Conversation not found" }
+            val settings = AgentSessionBindingRepository(context).sessionSettings(conversationId)
+            val now = System.currentTimeMillis()
+            var branchId: Long? = null
+            try {
+                historyRepository.branchConversation(
+                    sourceConversationId = conversationId,
+                    throughEntryId = throughMessageId,
+                    branch = Conversation(
+                        title = branchConversationTitle(source.title),
+                        // Automatic titles replace neither a title of the user nor this one.
+                        titleSource = "manual",
+                        titleGenerationAttempted = true,
+                        mode = mode,
+                        promptTokenThreshold = source.promptTokenThreshold,
+                        createdAt = now,
+                        updatedAt = now,
+                    ),
+                ) { id ->
+                    branchId = id
+                    agentId?.let { acpAgentProfileStore.bindConversation(id, it) }
+                    acpAgentProfileStore.saveNextSessionSettings(id, settings)
+                }
+            } catch (error: Throwable) {
+                // The id is free again, and the next conversation that gets it has another owner.
+                branchId?.let(acpAgentProfileStore::unbindConversation)
+                throw error
+            }
+        }
+        requireNotNull(branch) { t("找不到要创建分支的消息。", "The message to branch from was not found.") }
+        if (UserContextLimits.isChosen(context, conversationId, branch.promptTokenThreshold)) {
+            UserContextLimits.chosen(context, branch.id, branch.promptTokenThreshold)
+        }
+        publishConversationEvent("conversation_created", branch, agentId)
+        return conversationToPayload(branch, agentId = agentId)
     }
 
     suspend fun appendUserMessage(
@@ -527,7 +641,7 @@ class ConversationDomainService(
         attachments: List<Map<String, Any?>> = emptyList(),
         createdAt: Long = System.currentTimeMillis()
     ) {
-        check(naAccess.canRead(conversationId)) { "请登录此云端会话所属的账号。" }
+        check(naAccess.canRead(conversationId)) { t("请登录此云端会话所属的账号。", "Sign in to the account that owns this cloud conversation.") }
         val normalizedMode = normalizeConversationMode(conversationMode)
         historyRepository.upsertUserMessage(
             conversationId = conversationId,
@@ -559,7 +673,7 @@ class ConversationDomainService(
         cardData: Map<String, Any?>,
         createdAt: Long
     ) {
-        check(naAccess.canRead(conversationId)) { "请登录此云端会话所属的账号。" }
+        check(naAccess.canRead(conversationId)) { t("请登录此云端会话所属的账号。", "Sign in to the account that owns this cloud conversation.") }
         val normalizedMode = normalizeConversationMode(conversationMode)
         historyRepository.upsertUiCard(
             conversationId = conversationId,
@@ -577,7 +691,7 @@ class ConversationDomainService(
         modelOverride: AgentModelOverride?,
         reasoningEffort: String? = null
     ): Map<String, Any?> {
-        check(naAccess.canRead(conversationId)) { "请登录此云端会话所属的账号。" }
+        check(naAccess.canRead(conversationId)) { t("请登录此云端会话所属的账号。", "Sign in to the account that owns this cloud conversation.") }
         val normalizedMode = normalizeConversationMode(conversationMode)
         val compactor = AgentConversationContextCompactor(
             historyRepository = historyRepository,
@@ -605,7 +719,7 @@ class ConversationDomainService(
         conversationId: Long,
         conversationMode: String
     ) {
-        check(naAccess.canRead(conversationId)) { "请登录此云端会话所属的账号。" }
+        check(naAccess.canRead(conversationId)) { t("请登录此云端会话所属的账号。", "Sign in to the account that owns this cloud conversation.") }
         val normalizedMode = normalizeConversationMode(conversationMode)
         historyRepository.clearConversationMessages(
             conversationId = conversationId,
@@ -635,7 +749,8 @@ class ConversationDomainService(
             "id" to conversation.id,
             "title" to conversation.title,
             "mode" to normalizedMode,
-            "agentCwd" to agentCwd?.trim()?.takeIf { it.isNotEmpty() },
+            "agentCwd" to (agentCwd ?: acpAgentProfileStore.nextSessionSettings(conversation.id)?.cwd)
+                ?.trim()?.takeIf { it.isNotEmpty() },
             "agentId" to resolvedAgentId?.trim()?.takeIf { it.isNotEmpty() },
             "isArchived" to conversation.isArchived,
             "isPinned" to conversation.isPinned,
@@ -768,3 +883,5 @@ class ConversationDomainService(
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

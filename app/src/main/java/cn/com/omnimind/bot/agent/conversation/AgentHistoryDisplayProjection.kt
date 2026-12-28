@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.database.AgentConversationEntry
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonElement
@@ -28,7 +29,7 @@ internal object AgentHistoryDisplayProjection {
     private const val VALUE_CHARS = 8192
     private const val PAYLOAD_BYTES = 64 * 1024
     private const val IDENTITY_BYTES = 32 * 1024
-    private const val OFFLOAD_NOTICE = "完整内容请查看「完整工具记录」附件。"
+    private val OFFLOAD_NOTICE: String get() = t("完整内容请查看「完整工具记录」附件。", "See the \"Full tool record\" attachment for the full content.")
     private val gson = GsonBuilder().disableHtmlEscaping().create()
 
     suspend fun offload(
@@ -61,7 +62,7 @@ internal object AgentHistoryDisplayProjection {
                     "user" to if (entry.entryType == AgentConversationHistoryRepository.ENTRY_TYPE_USER_MESSAGE) 1 else 2,
                     "content" to mapOf(
                         "id" to entry.entryId,
-                        "text" to "该记录过大，请通过附件查看完整内容。",
+                        "text" to t("该记录过大，请通过附件查看完整内容。", "This record is too large. See the attachment for the full content."),
                         OFFLOADED_MARKER to true,
                     ),
                     "createAt" to java.time.Instant.ofEpochMilli(entry.createdAt).toString(),
@@ -197,3 +198,5 @@ internal object AgentHistoryDisplayProjection {
         "interruptedBy", "interruptionReason", "timedOut", "workspaceId", "artifacts", "actions", "streamMeta",
     )
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

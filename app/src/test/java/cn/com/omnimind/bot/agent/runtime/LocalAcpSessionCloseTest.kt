@@ -27,7 +27,7 @@ class LocalAcpSessionCloseTest {
         val runtime = LocalAcpRuntime(context, scope, mock(AgentSessionBindingRepository::class.java),
             AcpAgentProfileStore(context), ownerAgentId = AcpAgentProfileStore.XIAOWAN_AGENT_ID,
             currentDistribution = { TerminalDistribution.alpine },
-            prepareLaunchEnvironment = { _, _ -> PreparedAcpLaunch(emptyMap()) },
+            prepareLaunchEnvironment = { _, _, _ -> PreparedAcpLaunch(emptyMap()) },
             buildHandoffContext = { _, _ -> null },
             scheduleToolBridge = mock(AgentScheduleToolBridge::class.java),
             onMessage = { error("Listing must not emit lifecycle events") }, turnOwnership = ownership)

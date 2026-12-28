@@ -1,5 +1,8 @@
 package cn.com.omnimind.bot.agent
 
+import java.util.Locale
+import org.junit.After
+import org.junit.Before
 import com.google.gson.Gson
 import java.io.ByteArrayOutputStream
 import java.io.ObjectOutputStream
@@ -8,6 +11,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ChatConversationPreferencesTest {
+    private val originalLocale = Locale.getDefault()
+
+    @Before
+    fun useChinese() = Locale.setDefault(Locale.SIMPLIFIED_CHINESE)
+
+    @After
+    fun restoreLocale() = Locale.setDefault(originalLocale)
+
     private val data = mutableMapOf<String, Any?>()
     private val store = ChatConversationPreferences(data::get) { changes ->
         changes.forEach { (key, value) -> if (value == null) data.remove(key) else data[key] = value }

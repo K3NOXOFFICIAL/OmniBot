@@ -1,0 +1,19 @@
+<resources>
+    <string name="assistant_listening">正在聆听…</string>
+    <string name="assistant_transcribing">正在识别…</string>
+    <string name="assistant_working">正在处理…</string>
+    <string name="assistant_locked">解锁设备后即可使用助理</string>
+    <string name="assistant_unlock">解锁</string>
+    <string name="assistant_microphone">需要麦克风权限</string>
+    <string name="assistant_allow">允许</string>
+    <string name="assistant_not_selected">请先在系统设置中将本应用设为默认数字助理</string>
+    <string name="assistant_open_settings">打开设置</string>
+    <string name="assistant_speech_setup">请先在语音设置中配置语音输入</string>
+    <string name="assistant_no_speech">没有听清，请重试</string>
+    <string name="assistant_error">出错了，请重试</string>
+    <string name="assistant_retry">重试</string>
+    <string name="assistant_open_chat">打开对话</string>
+    <string name="assistant_done">说完了</string>
+    <string name="assistant_tap_to_speak">点按说话</string>
+    <string name="assistant_approval">正在等待你在对话中批准</string>
+</resources>

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/models/conversation_model.dart';
 
 import '../../../../../models/chat_message_model.dart';
@@ -96,7 +97,7 @@ mixin ChatDispatchSupport<T extends StatefulWidget> on State<T> {
         .toList();
     if (names.isEmpty) return text;
 
-    final attachmentHint = '已附加附件：${names.join('、')}';
+    final attachmentHint = LegacyTextLocalizer.localize('已附加附件：${names.join('、')}');
     if (text.trim().isEmpty) return attachmentHint;
     return '$text\n$attachmentHint';
   }
@@ -129,7 +130,7 @@ mixin ChatDispatchSupport<T extends StatefulWidget> on State<T> {
         .where((line) => line.isNotEmpty)
         .toList();
     if (lines.isEmpty) return '';
-    return '已添加到 workspace，可通过以下路径读取：\n${lines.join('\n')}';
+    return LegacyTextLocalizer.localize('已添加到 workspace，可通过以下路径读取：\n${lines.join('\n')}');
   }
 
   String _resolveAttachmentPromptPath(Map<String, dynamic> attachment) {

@@ -338,19 +338,19 @@ class _WebToolsSettingPageState extends State<WebToolsSettingPage>
                         onPressed: _saving ? null : _save,
                         style: FilledButton.styleFrom(
                           backgroundColor: palette.accentPrimary,
-                          foregroundColor: Colors.white,
+                          foregroundColor: context.onAccent,
                           minimumSize: const Size.fromHeight(46),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
                         child: _saving
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 18,
                                 height: 18,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: context.onAccent,
                                 ),
                               )
                             : Text(_text('保存', 'Save')),

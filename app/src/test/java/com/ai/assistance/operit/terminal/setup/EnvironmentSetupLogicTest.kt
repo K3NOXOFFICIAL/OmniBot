@@ -371,12 +371,12 @@ class EnvironmentSetupLogicTest {
         )
 
         assertTrue(script.contains("run_validate()"))
-        assertTrue(script.contains("校验基础目录操作"))
+        assertTrue(script.contains("Checking basic directory operations"))
         assertTrue(script.contains("node -e 'process.cwd();"))
         assertTrue(script.contains("python3 -c 'import os; os.getcwd()'"))
         assertTrue(script.contains("pip3 --version"))
         assertTrue(script.contains("/bin/sh -e -c"))
-        assertTrue(script.indexOf("run_setup && run_validate") < script.indexOf("选中的环境已准备完成"))
+        assertTrue(script.indexOf("run_setup && run_validate") < script.indexOf("The selected environment is ready"))
     }
 
     @Test

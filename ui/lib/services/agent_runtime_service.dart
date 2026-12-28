@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/services/acp_capabilities.dart';
 
 enum CodexLoginType {
@@ -165,6 +166,10 @@ const _agentUserErrors = <String, ({String zh, String en})>{
     zh: '卸载未完成，请重试。',
     en: 'Uninstall did not finish. Try again.',
   ),
+  'uninstallInUse': (
+    zh: '仍有副本在使用该助手，请先删除这些副本再卸载。',
+    en: 'Other setups still use this assistant. Delete those setups first, then uninstall.',
+  ),
   'uninstallExternalInstallation': (
     zh: '检测到其他安装或无法安全移除的文件，请在终端中检查该助手的安装位置。',
     en: 'Another installation or files that could not be safely removed remain. Check the assistant\'s installation in the terminal.',
@@ -192,6 +197,10 @@ const _agentUserErrors = <String, ({String zh, String en})>{
   'notInstalled': (
     zh: '助手尚未安装完成，请在助手设置中重新安装。',
     en: 'The assistant is not fully installed. Reinstall it in assistant settings.',
+  ),
+  'startFailed': (
+    zh: '助手未能启动。',
+    en: 'The assistant could not start.',
   ),
   'quota': (
     zh: '模型服务商额度不足，请检查账户余额或配额后再试。',
@@ -271,9 +280,11 @@ const _agentUserErrors = <String, ({String zh, String en})>{
 /// The owning runtime still determines failure/retry; this only formats it.
 String formatAgentRuntimeErrorForUser(
   Object? error, {
-  bool english = false,
+  bool? english,
   String? fallback,
 }) {
+  // The app language decides unless the caller names one.
+  final useEnglish = english ?? LegacyTextLocalizer.isEnglish;
   String? failureKind;
   final rawMessage = error is PlatformException
       ? error.message
@@ -284,7 +295,7 @@ String formatAgentRuntimeErrorForUser(
   final raw = rawMessage?.toLowerCase() ?? '';
   String text(String key) {
     final message = _agentUserErrors[key]!;
-    return english ? message.en : message.zh;
+    return useEnglish ? message.en : message.zh;
   }
 
   if (failureKind == 'agent_identity_required' ||
@@ -323,6 +334,7 @@ String formatAgentRuntimeErrorForUser(
   // their structured kind before inspecting diagnostics such as "timeout".
   final packageError = switch (failureKind) {
     'agent_uninstall_failed' => 'uninstallFailed',
+    'agent_uninstall_in_use' => 'uninstallInUse',
     'agent_uninstall_external_installation' => 'uninstallExternalInstallation',
     'agent_uninstall_invalid_request' => 'uninstallInvalidRequest',
     'agent_uninstall_distribution_changed' => 'uninstallDistributionChanged',
@@ -341,7 +353,7 @@ String formatAgentRuntimeErrorForUser(
   // Preserve only these exact app-owned messages, never arbitrary payloads.
   for (final message in _agentUserErrors.values) {
     if (rawMessage == message.zh || rawMessage == message.en) {
-      return english ? message.en : message.zh;
+      return useEnglish ? message.en : message.zh;
     }
   }
   // ACP error messages can arrive without PlatformException.details. Match
@@ -363,6 +375,7 @@ String formatAgentRuntimeErrorForUser(
         raw.contains('quota_exceeded') ||
         raw.contains('quota exhausted') ||
         raw.contains('quota_exhausted') ||
+        raw.contains('quota is used up') ||
         raw.contains('额度不足') ||
         raw.contains('余额不足'))
       return text('quota');
@@ -435,6 +448,18 @@ String formatAgentRuntimeErrorForUser(
       raw.contains('executable not found') ||
       raw.contains('command not found')) {
     return text('notInstalled');
+  }
+  // Only the startup failure text that the host redacted may be shown. An
+  // exception message can also hold the raw cause chain, so it is not read.
+  final hostMessage = error is PlatformException
+      ? (error.details is Map ? (error.details as Map)['message'] : null)
+      : rawMessage;
+  final startFailure = RegExp(
+    r'^Failed to initialize ACP agent [^:]*: (.+)',
+    dotAll: true,
+  ).firstMatch(hostMessage?.toString() ?? '')?.group(1)?.trim();
+  if (startFailure != null && startFailure.isNotEmpty) {
+    return '${fallback ?? text('startFailed')}\n$startFailure';
   }
   // Unknown server errors are untrusted; never render the raw payload.
   return fallback ?? text('unknown');
@@ -848,6 +873,19 @@ class AcpAgentProfile {
   };
 }
 
+final Map<String, String> _setupHarnessIds = {};
+
+/// Harness behind [agentId]: a duplicated setup resolves to the official Agent
+/// it shares, every other id to itself. Setups are known once a catalog loaded.
+String agentHarnessId(String agentId) =>
+    _setupHarnessIds[agentId.trim()] ?? agentId;
+
+final Set<String> _ownLoginAgentIds = {};
+
+/// Whether [agentId] uses its own sign-in, known once a catalog loaded.
+bool agentUsesOwnLogin(String agentId) =>
+    _ownLoginAgentIds.contains(agentId.trim());
+
 class AcpAgentCatalog {
   const AcpAgentCatalog({
     required this.agents,
@@ -875,6 +913,13 @@ class AcpAgentCatalog {
       for (final rawAgent in rawAgents.whereType<Map>()) {
         final agent = AcpAgentProfile.fromMap(rawAgent);
         if (agent.id.isEmpty || retiredAgentIds.contains(agent.id)) continue;
+        final baseHarnessId = agent.baseHarnessId;
+        if (baseHarnessId != null) _setupHarnessIds[agent.id] = baseHarnessId;
+        if (agent.ownLogin) {
+          _ownLoginAgentIds.add(agent.id);
+        } else {
+          _ownLoginAgentIds.remove(agent.id);
+        }
         if (seenIdentities.add(_agentCatalogIdentity(agent))) {
           agents.add(agent);
         }
@@ -1146,10 +1191,10 @@ class NaPersonalResponse {
   factory NaPersonalResponse.fromMap(Map<String, dynamic> value) {
     final owner = value['owner'];
     if (owner is! String || owner.isEmpty) {
-      throw StateError('Na 返回了无效的连接归属。');
+      throw StateError(LegacyTextLocalizer.localize('Na 返回了无效的连接归属。'));
     }
     final raw = value['data'];
-    if (raw is! Map) throw StateError('Na 返回了无效的资源。');
+    if (raw is! Map) throw StateError(LegacyTextLocalizer.localize('Na 返回了无效的资源。'));
     return NaPersonalResponse(
       owner: owner,
       data: Map<String, dynamic>.from(raw),
@@ -1239,7 +1284,7 @@ class AgentRuntimeService {
     });
     final response = NaPersonalResponse.fromMap(result);
     if (owner != null && response.owner != owner) {
-      throw StateError('Na 连接已更改，请重新载入连接。');
+      throw StateError(LegacyTextLocalizer.localize('Na 连接已更改，请重新载入连接。'));
     }
     return response;
   }
@@ -1276,7 +1321,7 @@ class AgentRuntimeService {
       }),
     );
     if (owner != null && response.owner != owner) {
-      throw StateError('Na 连接已更改，请重新载入通知设置。');
+      throw StateError(LegacyTextLocalizer.localize('Na 连接已更改，请重新载入通知设置。'));
     }
     return response;
   }
@@ -1320,6 +1365,30 @@ class AgentRuntimeService {
       response['catalog'] is Map
           ? response['catalog'] as Map<dynamic, dynamic>
           : response,
+    );
+  }
+
+  static Future<AcpAgentCatalog> duplicateAgent(
+    String agentId, {
+    String? name,
+  }) async {
+    final response = await _invokeMap('agent/duplicate', {
+      'agentId': agentId.trim(),
+      'name': ?name,
+    });
+    return AcpAgentCatalog.fromMap(response['catalog'] as Map?);
+  }
+
+  /// Enabling also opens the terminal with the CLI's own sign-in.
+  static Future<AcpAgentCatalog> setAgentOwnLogin(
+    String agentId, {
+    required bool enabled,
+  }) async {
+    return AcpAgentCatalog.fromMap(
+      await _invokeMap('agent/ownLogin', {
+        'agentId': agentId.trim(),
+        'enabled': enabled,
+      }),
     );
   }
 
@@ -1496,6 +1565,17 @@ class AgentRuntimeService {
       if (expectedRevision != null) 'expectedRevision': expectedRevision,
     });
   }
+
+  /// Changes one key of the Agent settings file; a null [value] removes it.
+  static Future<Map<String, dynamic>> writeAgentSetting(
+    String agentId,
+    List<String> path,
+    Object? value,
+  ) => _invokeMap('agent/config/write', {
+    'agentId': agentId.trim(),
+    'settingPath': path,
+    'settingValue': value,
+  });
 
   static Future<Map<String, dynamic>> startAgentAuthLogin(
     String agentId, {

@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.Manifest
 import android.content.ContentUris
 import android.content.ContentValues
@@ -37,7 +38,7 @@ data class CalendarEventListRequest(
 
 /** An omitted limit means that the Android calendar provider decides the result size. */
 internal fun resolveCalendarListLimit(raw: Int?): Int? {
-    require(raw == null || raw > 0) { "limit 必须大于 0" }
+    require(raw == null || raw > 0) { t("limit 必须大于 0", "limit must be greater than 0") }
     return raw
 }
 
@@ -179,9 +180,9 @@ class AgentCalendarToolService(
 
         cancellation?.throwIfCanceled()
         val insertedUri = context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)
-            ?: throw IllegalStateException("创建日程失败")
+            ?: throw IllegalStateException(t("创建日程失败", "Failed to create the event"))
         val eventId = insertedUri.lastPathSegment?.toLongOrNull()
-            ?: throw IllegalStateException("创建日程失败：无法获取 eventId")
+            ?: throw IllegalStateException(t("创建日程失败：无法获取 eventId", "Failed to create the event: no eventId was returned"))
 
         if (request.reminderMinutes.isNotEmpty()) {
             replaceReminders(eventId, request.reminderMinutes)
@@ -197,7 +198,7 @@ class AgentCalendarToolService(
             "timezone" to normalizedStart.zone.id,
             "allDay" to request.allDay,
             "reminderMinutes" to request.reminderMinutes,
-            "summary" to "已创建日程“${request.title.trim()}”"
+            "summary" to t("已创建日程“${request.title.trim()}”", "Created event \"${request.title.trim()}\"")
         )
     }
 
@@ -217,7 +218,7 @@ class AgentCalendarToolService(
             ?: now.plusDays(180)
 
         require(rangeEnd.toInstant().toEpochMilli() > rangeStart.toInstant().toEpochMilli()) {
-            "查询结束时间必须晚于开始时间"
+            t("查询结束时间必须晚于开始时间", "The query end time must be later than the start time")
         }
 
         val builder = CalendarContract.Instances.CONTENT_URI.buildUpon()
@@ -240,7 +241,7 @@ class AgentCalendarToolService(
 
         request.calendarId?.trim()?.takeIf { it.isNotEmpty() }?.let {
             val calendarId = it.toLongOrNull()
-                ?: throw IllegalArgumentException("calendarId 必须为数字")
+                ?: throw IllegalArgumentException(t("calendarId 必须为数字", "calendarId must be a number"))
             selectionParts += "${CalendarContract.Instances.CALENDAR_ID} = ?"
             selectionArgs += calendarId.toString()
         }
@@ -309,9 +310,9 @@ class AgentCalendarToolService(
 
     fun updateEvent(request: CalendarEventUpdateRequest): Map<String, Any?> {
         val eventId = request.eventId.trim().toLongOrNull()
-            ?: throw IllegalArgumentException("eventId 必须为数字")
+            ?: throw IllegalArgumentException(t("eventId 必须为数字", "eventId must be a number"))
         val current = loadEventSnapshot(eventId)
-            ?: throw IllegalArgumentException("未找到对应日程")
+            ?: throw IllegalArgumentException(t("未找到对应日程", "The event was not found"))
 
         val zone = resolveZone(request.timezone ?: current.timezone)
         val allDay = request.allDay ?: current.allDay
@@ -351,7 +352,7 @@ class AgentCalendarToolService(
             null
         )
         if (updated <= 0) {
-            throw IllegalStateException("更新日程失败")
+            throw IllegalStateException(t("更新日程失败", "Failed to update the event"))
         }
 
         if (request.reminderMinutes != null) {
@@ -367,15 +368,15 @@ class AgentCalendarToolService(
             "timezone" to normalizedStart.zone.id,
             "allDay" to allDay,
             "reminderMinutes" to (request.reminderMinutes ?: loadReminderMinutes(eventId)),
-            "summary" to "已更新日程“${request.title?.trim()?.ifBlank { current.title } ?: current.title}”"
+            "summary" to t("已更新日程“${request.title?.trim()?.ifBlank { current.title } ?: current.title}”", "Updated event \"${request.title?.trim()?.ifBlank { current.title } ?: current.title}\"")
         )
     }
 
     fun deleteEvent(eventIdRaw: String): Map<String, Any?> {
         val eventId = eventIdRaw.trim().toLongOrNull()
-            ?: throw IllegalArgumentException("eventId 必须为数字")
+            ?: throw IllegalArgumentException(t("eventId 必须为数字", "eventId must be a number"))
         val snapshot = loadEventSnapshot(eventId)
-            ?: throw IllegalArgumentException("未找到对应日程")
+            ?: throw IllegalArgumentException(t("未找到对应日程", "The event was not found"))
 
         cancellation?.throwIfCanceled()
         val deleted = context.contentResolver.delete(
@@ -384,13 +385,13 @@ class AgentCalendarToolService(
             null
         )
         if (deleted <= 0) {
-            throw IllegalStateException("删除日程失败")
+            throw IllegalStateException(t("删除日程失败", "Failed to delete the event"))
         }
 
         return mapOf(
             "success" to true,
             "eventId" to eventId.toString(),
-            "summary" to "已删除日程“${snapshot.title}”"
+            "summary" to t("已删除日程“${snapshot.title}”", "Deleted event \"${snapshot.title}\"")
         )
     }
 
@@ -436,18 +437,18 @@ class AgentCalendarToolService(
     private fun resolveWritableCalendarId(rawCalendarId: String?): Long {
         val fromArg = rawCalendarId?.trim()?.takeIf { it.isNotEmpty() }
         if (fromArg != null) {
-            val id = fromArg.toLongOrNull() ?: throw IllegalArgumentException("calendarId 必须为数字")
+            val id = fromArg.toLongOrNull() ?: throw IllegalArgumentException(t("calendarId 必须为数字", "calendarId must be a number"))
             if (!isWritableCalendar(id)) {
-                throw IllegalArgumentException("指定 calendarId 不可写")
+                throw IllegalArgumentException(t("指定 calendarId 不可写", "The calendar with this calendarId is not writable"))
             }
             return id
         }
 
         val calendars = listCalendars(writableOnly = true, visibleOnly = true)
         val preferred = calendars.firstOrNull { it["isPrimary"] == true } ?: calendars.firstOrNull()
-            ?: throw IllegalStateException("未找到可写日历")
+            ?: throw IllegalStateException(t("未找到可写日历", "No writable calendar found"))
         return preferred["calendarId"]?.toString()?.toLongOrNull()
-            ?: throw IllegalStateException("未找到可写日历")
+            ?: throw IllegalStateException(t("未找到可写日历", "No writable calendar found"))
     }
 
     private fun isWritableCalendar(calendarId: Long): Boolean {
@@ -541,7 +542,7 @@ class AgentCalendarToolService(
         }
 
         require(normalizedEnd.toInstant().toEpochMilli() > normalizedStart.toInstant().toEpochMilli()) {
-            "结束时间必须晚于开始时间"
+            t("结束时间必须晚于开始时间", "The end time must be later than the start time")
         }
 
         return normalizedStart to normalizedEnd
@@ -549,14 +550,14 @@ class AgentCalendarToolService(
 
     private fun parseDateTime(value: String, zone: ZoneId): ZonedDateTime {
         val normalized = value.trim()
-        require(normalized.isNotEmpty()) { "时间不能为空" }
+        require(normalized.isNotEmpty()) { t("时间不能为空", "The time must not be empty") }
 
         runCatching { return ZonedDateTime.parse(normalized) }
         runCatching { return OffsetDateTime.parse(normalized).toZonedDateTime().withZoneSameInstant(zone) }
         runCatching { return Instant.parse(normalized).atZone(zone) }
         runCatching { return LocalDateTime.parse(normalized).atZone(zone) }
 
-        throw IllegalArgumentException("无法解析时间：$normalized")
+        throw IllegalArgumentException(t("无法解析时间：$normalized", "Cannot parse the time: $normalized"))
     }
 
     private fun resolveZone(rawZone: String?): ZoneId {
@@ -567,3 +568,5 @@ class AgentCalendarToolService(
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

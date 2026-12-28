@@ -1439,4 +1439,56 @@ void main() {
 
     expect(ToolCardDetailGestureGate.hasActivePointers, isFalse);
   });
+
+
+  testWidgets('command panel is a closed card and descriptions use the row', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: SizedBox(
+              width: 312,
+              child: ChatCommandActivityStrip(
+                commands: [
+                  for (final name in ['model', 'init', 'mcp'])
+                    {
+                      'cardId': name,
+                      'toolTitle': '/$name',
+                      'toolType': 'command',
+                      'status': 'success',
+                      'summary': 'A description that is longer than one row $name',
+                    },
+                ],
+                onSelectCommand: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final bar = find.byKey(const ValueKey('chat-command-activity-bar'));
+    final card = tester.getRect(bar);
+    // Free of the composer below it, with the same rounding on every corner.
+    expect(tester.getRect(find.byType(Scaffold)).bottom - card.bottom, 6);
+    final decoration =
+        tester
+                .widget<DecoratedBox>(
+                  find
+                      .descendant(of: bar, matching: find.byType(DecoratedBox))
+                      .first,
+                )
+                .decoration
+            as BoxDecoration;
+    expect(decoration.borderRadius, BorderRadius.circular(18));
+
+    final title = tester.getRect(find.text('mcp'));
+    final description = tester.getRect(find.textContaining('row mcp'));
+    expect(description.left - title.right, closeTo(12, 1));
+    expect(card.right - description.right, lessThan(16));
+  });
 }

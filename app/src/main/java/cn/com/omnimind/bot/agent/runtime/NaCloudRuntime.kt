@@ -1,5 +1,7 @@
 package cn.com.omnimind.bot.agent.runtime
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
+import cn.com.omnimind.bot.agent.AgentPersonalizationBlock
 import android.content.Context
 import cn.com.omnimind.bot.BuildConfig
 import cn.com.omnimind.baselib.account.OmniAccount
@@ -48,6 +50,7 @@ internal class NaCloudRuntime(
     private val profiles: AcpAgentProfileStore,
     private val emit: (Map<String, Any?>) -> Unit,
 ) {
+    private val personalization = AgentPersonalizationDelivery(profiles)
     private val appContext = context.applicationContext
     private val historyAccess = NaConversationAccess(profiles,
         { bindings.getBindingByConversationId(it)?.threadId },
@@ -130,9 +133,9 @@ internal class NaCloudRuntime(
     )
 
     @Synchronized fun configure(args: Map<String, Any?>): Map<String, Any?> {
-        check(prompts.values.none { !it.isCompleted }) { "请等待当前 Na 任务结束后修改连接。" }
+        check(prompts.values.none { !it.isCompleted }) { t("请等待当前 Na 任务结束后修改连接。", "Wait until the current Na task ends before you change the connection.") }
         val mode = args["connectionMode"]?.toString() ?: if (development) "development" else "managed"
-        require(mode == "managed" || (mode == "development" && NaCloudEnvironment.developmentAvailable)) { "不支持此连接方式。" }
+        require(mode == "managed" || (mode == "development" && NaCloudEnvironment.developmentAvailable)) { t("不支持此连接方式。", "This connection type is not supported.") }
         if (mode == "managed") {
             NaNotificationDelivery.disable(appContext)
             preferences.edit().putBoolean("development", false).apply()
@@ -146,7 +149,7 @@ internal class NaCloudRuntime(
         val address = args["baseUrl"]?.toString()?.trim()?.trimEnd('/') ?: baseUrl
         val url = address.toHttpUrl()
         require(url.username.isEmpty() && url.password.isEmpty() && url.query == null && url.fragment == null) {
-            "请输入有效的 HTTP / HTTPS 服务地址。"
+            t("请输入有效的 HTTP / HTTPS 服务地址。", "Enter a valid HTTP / HTTPS service address.")
         }
         NaNotificationDelivery.disable(appContext)
         preferences.edit().putString("baseUrl", address).apply()
@@ -269,7 +272,7 @@ internal class NaCloudRuntime(
             "session/prompt" -> prompt(args)
             "session/cancel" -> cancel(args)
             "session/close" -> mapOf("ok" to true) // Closing a view never deletes server history.
-            else -> error("Na 云端不支持此操作：$method")
+            else -> error(t("Na 云端不支持此操作：$method", "Na cloud does not support this action: $method"))
         }
     }
 
@@ -310,7 +313,7 @@ internal class NaCloudRuntime(
             val expected = store.read()
             check(expected.enabled && expected.owner == connection.prefix &&
                 args["lease"] == expected.lease && args["expectedOwner"] == expected.owner) {
-                "Na 提醒连接已改变。"
+                t("Na 提醒连接已改变。", "The Na reminder connection changed.")
             }
             return NaNotificationDelivery.syncMutex.withLock {
                 fun guard() { current(); store.requireCurrent(expected) }
@@ -329,7 +332,7 @@ internal class NaCloudRuntime(
                         guard()
                         val response = request("GET", "/api/conversations/$remoteId")
                         val conversation = response.map("conversation")
-                        check(conversation["id"] == remoteId) { "Na 提醒会话不匹配。" }
+                        check(conversation["id"] == remoteId) { t("Na 提醒会话不匹配。", "The Na reminder conversation does not match.") }
                         guard()
                         bind(connection.prefix + remoteId, null, conversation["title"]?.toString())
                     }
@@ -338,25 +341,25 @@ internal class NaCloudRuntime(
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                 catch (error: Exception) {
                     runCatching { NaNotificationDelivery.update(appContext, expected) {
-                        it.copy(error = "暂时无法连接 Na，将在网络恢复后重连。")
+                        it.copy(error = t("暂时无法连接 Na，将在网络恢复后重连。", "Cannot connect to Na right now. The app reconnects when the network is back."))
                     } }
                     throw error
                 }
             }
         }
-        require(operation in setOf("read", "write")) { "Na 通知操作无效。" }
+        require(operation in setOf("read", "write")) { t("Na 通知操作无效。", "Invalid Na notification action.") }
         requireNaPersonalOwner(owner, args["owner"], operation == "read")
         if (operation == "write") {
-            val enabled = args["enabled"] as? Boolean ?: error("请选择是否接收 Na 主动消息。")
+            val enabled = args["enabled"] as? Boolean ?: error(t("请选择是否接收 Na 主动消息。", "Choose whether to receive proactive messages from Na."))
             if (enabled) {
                 val change = notificationSettingsRevision.incrementAndGet()
                 fun requireLatestSetting() {
                     current()
-                    check(notificationSettingsRevision.get() == change) { "Na 通知设置已改变。" }
+                    check(notificationSettingsRevision.get() == change) { t("Na 通知设置已改变。", "The Na notification settings changed.") }
                 }
                 val status = request("GET", "/api/status")
                 check((status["capabilities"] as? List<*>)?.contains("notification_feed") == true) {
-                    "此 Na 服务尚未提供后台消息接收，请升级服务。"
+                    t("此 Na 服务尚未提供后台消息接收，请升级服务。", "This Na service does not support background messages yet. Upgrade the service.")
                 }
                 current()
                 NaNotificationDelivery.enable(appContext, connection, token, naNotificationCursor(status["eventCursor"]), ::requireLatestSetting)
@@ -364,7 +367,7 @@ internal class NaCloudRuntime(
                 catch (_: Exception) {
                     val state = NaNotificationStore(appContext).read()
                     NaNotificationDelivery.update(appContext, state) {
-                        it.copy(error = "后台连接尚未启动，请在应用前台重新开启；系统会定期补取提醒。")
+                        it.copy(error = t("后台连接尚未启动，请在应用前台重新开启；系统会定期补取提醒。", "The background connection has not started. Turn it on again while the app is in the foreground. The system fetches reminders periodically."))
                     }
                 }
             } else NaNotificationDelivery.disable(appContext)
@@ -379,7 +382,7 @@ internal class NaCloudRuntime(
         requireCurrentConnection(connection, revision)
         val operation = args["operation"] as? String ?: error("Na resource operation is required")
         val rawPayload = args["payload"]
-        require(rawPayload == null || rawPayload is Map<*, *>) { "Na 请求参数必须是对象。" }
+        require(rawPayload == null || rawPayload is Map<*, *>) { t("Na 请求参数必须是对象。", "The Na request parameters must be an object.") }
         @Suppress("UNCHECKED_CAST")
         val payload = (rawPayload as? Map<String, Any?>).orEmpty()
         val route = naPersonalRoute(operation, args["id"], payload)
@@ -518,7 +521,7 @@ internal class NaCloudRuntime(
     private suspend fun prompt(args: Map<String, Any?>): Map<String, Any?> {
         val input = AcpPromptInputCompatibilityAdapter.normalize(args)
         val attachments = (input["attachments"] as? List<*>)?.map { raw ->
-            require(raw is Map<*, *>) { "附件信息无效，请重新选择。" }
+            require(raw is Map<*, *>) { t("附件信息无效，请重新选择。", "Invalid attachment information. Select the file again.") }
             raw.entries.associate { it.key.toString() to it.value }
         }.orEmpty()
         val id = resolveSession(args) ?: error("Na session is required")
@@ -541,17 +544,20 @@ internal class NaCloudRuntime(
                     if (cancelPending.contains(id)) throw NaAttachmentCancelled()
                 }
                 var admittedRunId: String? = null
+                val userText = input["text"]?.toString().orEmpty()
+                val personalizationPrompt = personalization.next(NA_AGENT_ID, id, userText)
                 try {
                     val uploadOwner = mapOf("conversationId" to id.removePrefix(prefix), "clientMessageId" to cloudReservation)
                     val attachmentIds = mutableListOf<String>()
                     if (attachments.isNotEmpty()) {
                         val capabilities = request("GET", "/api/status")["capabilities"] as? List<*>
-                        check(capabilities?.contains("attachments") == true) { "云端附件服务尚未更新，请稍后再试。" }
+                        check(capabilities?.contains("attachments") == true) { t("云端附件服务尚未更新，请稍后再试。", "The cloud attachment service is not updated yet. Try again later.") }
                     }
                     // The server's capability is required before recovering the same admission.
                     val idempotent = supportsIdempotentAdmission()
                     val accepted = naSubmitWithAttachments(
-                        input["text"]?.toString().orEmpty(), attachments, "$id/$cloudReservation", appContext.cacheDir,
+                        listOfNotNull(userText, personalizationPrompt.block).filter(String::isNotEmpty).joinToString("\n\n"),
+                        attachments, "$id/$cloudReservation", appContext.cacheDir,
                         ::openAttachment,
                         { path, file, active ->
                             val attachment = attachments[attachmentIds.size]
@@ -656,6 +662,7 @@ internal class NaCloudRuntime(
                                         "params" to mapOf("sessionId" to id, "turnId" to reservation, "update" to update)))
                                 }
                             })
+                        personalizationPrompt.finished(if (run["status"] == "completed") "end_turn" else null)
                         mapOf("sessionId" to id, "threadId" to id,
                             "conversationId" to local, "turnId" to reservation,
                             "stopReason" to when(run["status"]) { "completed" -> "end_turn"; "cancelled" -> "cancelled"; else -> "error" },
@@ -678,23 +685,23 @@ internal class NaCloudRuntime(
         val dataUrl = attachment["dataUrl"]?.toString().orEmpty()
         if (dataUrl.isNotEmpty()) {
             val separator = dataUrl.indexOf(',')
-            require(separator in 1..256 && dataUrl.substring(0, separator).endsWith(";base64")) { "附件编码无效。" }
-            require(dataUrl.length - separator - 1 <= ((NA_ATTACHMENT_MAX_BYTES + 2) / 3 * 4)) { "附件不能超过 10 MiB，请重新选择。" }
+            require(separator in 1..256 && dataUrl.substring(0, separator).endsWith(";base64")) { t("附件编码无效。", "Invalid attachment encoding.") }
+            require(dataUrl.length - separator - 1 <= ((NA_ATTACHMENT_MAX_BYTES + 2) / 3 * 4)) { t("附件不能超过 10 MiB，请重新选择。", "The attachment must not exceed 10 MiB. Select another file.") }
             return ByteArrayInputStream(Base64.getDecoder().decode(dataUrl.substring(separator + 1)))
         }
         val path = attachment["path"]?.toString().orEmpty()
-        require(path.isNotBlank()) { "附件不可读，请重新选择。" }
+        require(path.isNotBlank()) { t("附件不可读，请重新选择。", "The attachment is not readable. Select it again.") }
         val uri = android.net.Uri.parse(path)
         return when (uri.scheme?.lowercase()) {
             "content" -> appContext.contentResolver.openInputStream(uri)
-                ?: error("附件读取权限已失效，请重新选择。")
+                ?: error(t("附件读取权限已失效，请重新选择。", "The permission to read the attachment expired. Select it again."))
             "file", null -> {
                 val file = File(if (uri.scheme == null) path else uri.path.orEmpty())
-                require(file.isAbsolute && file.isFile) { "附件不可读，请重新选择。" }
-                require(file.length() <= NA_ATTACHMENT_MAX_BYTES) { "附件不能超过 10 MiB，请重新选择。" }
+                require(file.isAbsolute && file.isFile) { t("附件不可读，请重新选择。", "The attachment is not readable. Select it again.") }
+                require(file.length() <= NA_ATTACHMENT_MAX_BYTES) { t("附件不能超过 10 MiB，请重新选择。", "The attachment must not exceed 10 MiB. Select another file.") }
                 file.inputStream()
             }
-            else -> error("请从手机选择文件后上传附件。")
+            else -> error(t("请从手机选择文件后上传附件。", "Select a file from the phone, then upload the attachment."))
         }
     }
 
@@ -850,7 +857,9 @@ internal fun naThreadSnapshot(sessionId: String, response: Map<String, Any?>, cl
     val turns = (response["runs"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.map { run ->
         val turnId = naSnapshotTurnId(run, clientOriginId)
         val items = mutableListOf<Map<String, Any?>>(mapOf("id" to "$turnId-user", "type" to "userMessage",
-            "content" to listOf(mapOf("type" to "text", "text" to (run["userText"] ?: run["input"]))), "createdAt" to run["createdAt"],
+            "content" to listOf(mapOf("type" to "text", "text" to (run["userText"] ?: run["input"]).let {
+                if (it is String) AgentPersonalizationBlock.strip(it) else it
+            })), "createdAt" to run["createdAt"],
             "attachments" to naHistoryAttachments(sessionId, run["attachments"]),
             "hostMessageId" to run["clientUserMessageId"].takeIf {
                 naRunIsLocal(run, clientOriginId)
@@ -879,7 +888,7 @@ internal fun naThreadSnapshot(sessionId: String, response: Map<String, Any?>, cl
 
 internal fun requireNaWorkspaceOwner(expected: String, supplied: Any?, required: Boolean) {
     require((supplied == null && !required) || supplied == expected) {
-        "云端账号或连接已变化，请重新打开文件窗口。"
+        t("云端账号或连接已变化，请重新打开文件窗口。", "The cloud account or connection changed. Open the file window again.")
     }
 }
 
@@ -893,3 +902,5 @@ internal fun naHistoryAttachments(sessionId: String, value: Any?): List<Map<Stri
             "path" to "/workspace/$path", "source" to "na-cloud", "sessionId" to sessionId,
             "isImage" to false, "deleted" to (row["deleted"] == true), "sendToModel" to false)
     }.orEmpty()
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

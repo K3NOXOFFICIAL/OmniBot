@@ -1,6 +1,7 @@
 package cn.com.omnimind.bot.mcp
 
 import cn.com.omnimind.baselib.util.OmniLog
+import cn.com.omnimind.bot.agent.RuntimeTunables
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +16,6 @@ import java.util.concurrent.ConcurrentHashMap
 
 object RemoteMcpDiscoveryRegistry {
     private const val TAG = "[RemoteMcpDiscoveryRegistry]"
-    private const val CACHE_TTL_MS = 5 * 60 * 1000L
 
     private data class CacheEntry(
         val discoveredAt: Long,
@@ -77,7 +77,7 @@ object RemoteMcpDiscoveryRegistry {
         return lock.withLock {
             val now = System.currentTimeMillis()
             val cached = cache[config.id]
-            if (!forceRefresh && cached != null && now - cached.discoveredAt < CACHE_TTL_MS) {
+            if (!forceRefresh && cached != null && now - cached.discoveredAt < RuntimeTunables.MCP_DISCOVERY_CACHE_S.secondsAsMillis()) {
                 return@withLock cached.server
             }
             try {

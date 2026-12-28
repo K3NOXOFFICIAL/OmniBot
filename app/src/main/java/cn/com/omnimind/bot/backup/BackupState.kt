@@ -1,8 +1,10 @@
 package cn.com.omnimind.bot.backup
 
+import cn.com.omnimind.bot.agent.AgentPersonalization
 import cn.com.omnimind.baselib.llm.ChatGptOAuthProvider
 import cn.com.omnimind.baselib.llm.ModelProviderProfile
 import cn.com.omnimind.baselib.llm.OmniOfficialProvider
+import cn.com.omnimind.baselib.llm.ProviderRequestOptions
 import cn.com.omnimind.baselib.llm.SceneModelBindingEntry
 import cn.com.omnimind.baselib.llm.SceneModelBindingStore
 import cn.com.omnimind.baselib.llm.SceneVoiceConfig
@@ -55,6 +57,7 @@ data class BackupState(
     val openClawToken: String = "",
     val soul: String = "",
     val chatPrompt: String = "",
+    val personalization: String = "",
     val voice: SceneVoiceConfig = SceneVoiceConfig(),
     val webTools: WebToolsSettings = WebToolsSettings(),
     val webCredentials: WebToolsCredentials = WebToolsCredentials(),
@@ -76,11 +79,15 @@ data class BackupState(
                 obj(
                     "id" to it.id, "name" to it.name, "baseUrl" to publicUrl(it.baseUrl).orEmpty(),
                     "sourceType" to it.sourceType, "protocolType" to it.protocolType, "wireApi" to it.wireApi,
+                    "timeoutSeconds" to it.requestOptions.timeoutSeconds, "maxRetries" to it.requestOptions.maxRetries,
                 )
             })
         }) {
             JsonObject(ownProviders.associate {
-                it.id to obj("url" to it.baseUrl, "key" to it.apiKey, "headers" to it.customHeaders)
+                it.id to obj(
+                    "url" to it.baseUrl, "key" to it.apiKey, "headers" to it.customHeaders,
+                    "extraBody" to it.requestOptions.extraBody,
+                )
             })
         }
         add(BackupCategory.MCP, {
@@ -109,12 +116,18 @@ data class BackupState(
             open[OPENCLAW_URL]?.let { open[OPENCLAW_URL] = JsonPrimitive(publicUrl(it.content).orEmpty()) }
             obj(
                 "prefs" to open, "soul" to soul, "chatPrompt" to chatPrompt,
+                "personalization" to personalization,
                 "voice" to obj(
                     "autoPlay" to voice.autoPlay, "voiceId" to voice.voiceId, "stylePreset" to voice.stylePreset,
                     "customStyle" to voice.customStyle, "ttsMode" to voice.ttsMode,
                     "recognitionProvider" to voice.speechRecognitionProviderId,
                     "synthesisProvider" to voice.speechSynthesisProviderId,
                     "synthesisVoice" to voice.speechSynthesisVoiceId,
+                    "recognitionModel" to voice.speechRecognitionModelId,
+                    "recognitionLanguage" to voice.speechRecognitionLanguage,
+                    "synthesisModel" to voice.speechSynthesisModelId,
+                    "synthesisInstructions" to voice.speechSynthesisInstructions,
+                    "synthesisSpeed" to voice.speechSynthesisSpeed?.toString(),
                 ),
                 "web" to obj(
                     "searchBackend" to webTools.searchBackend.wireName, "fetchBackend" to webTools.fetchBackend.wireName,
@@ -216,7 +229,8 @@ private class Merger(private val current: BackupState, private val sections: Jso
         if (public == null && !(secretUrl ?: fileUrl).isNullOrBlank()) return null
         val hasSecret = secretUrl != null && (
             secretUrl != public || !secret.text("key").isNullOrBlank() ||
-                !secret.text("headersText").isNullOrBlank() || secret.child("headers").isNotEmpty()
+                !secret.text("headersText").isNullOrBlank() || secret.child("headers").isNotEmpty() ||
+                !secret.text("extraBody").isNullOrBlank()
             )
         if (hasSecret) return Endpoint(secretUrl!!, secret, false)
         if (storedUrl != null && BackupState.publicUrl(storedUrl).orEmpty() == public.orEmpty()) {
@@ -248,12 +262,34 @@ private class Merger(private val current: BackupState, private val sections: Jso
                 customHeaders = if (target.keepStored) old!!.customHeaders else target.secret.headers(),
                 protocolType = raw.text("protocolType") ?: imported.protocolType,
                 wireApi = raw.text("wireApi") ?: imported.wireApi,
+                requestOptions = mergeRequestOptions(old?.requestOptions ?: ProviderRequestOptions(), raw, target, name),
             )
             if (target.url.isNotEmpty() && result.getValue(id).run { apiKey.isBlank() && customHeaders.isEmpty() }) {
                 warn(BackupWarning.Kind.CREDENTIAL_REQUIRED, category, name)
             }
         }
         return state.copy(providers = result.values.toList())
+    }
+
+    /** The extra body can hold credentials, so it follows the same rule as the key. */
+    private fun mergeRequestOptions(
+        old: ProviderRequestOptions, raw: JsonObject, target: Endpoint, name: String,
+    ): ProviderRequestOptions {
+        // The store rejects the whole import for one invalid option.
+        fun valid(options: ProviderRequestOptions) = runCatching { options.validated() }.getOrElse {
+            warn(BackupWarning.Kind.INVALID_ENTRY, BackupCategory.PROVIDERS, name)
+            ProviderRequestOptions()
+        }
+        // Backups from older versions do not have these fields.
+        fun number(key: String, stored: Int?) = if (key in raw) (raw[key] as? JsonPrimitive)?.intOrNull else stored
+        return ProviderRequestOptions(
+            extraBody = if (target.keepStored) old.extraBody
+            else valid(ProviderRequestOptions(extraBody = target.secret?.text("extraBody"))).extraBody,
+            timeoutSeconds = valid(
+                ProviderRequestOptions(timeoutSeconds = number("timeoutSeconds", old.timeoutSeconds)),
+            ).timeoutSeconds,
+            maxRetries = valid(ProviderRequestOptions(maxRetries = number("maxRetries", old.maxRetries))).maxRetries,
+        )
     }
 
     private fun mergeMcp(state: BackupState): BackupState {
@@ -345,6 +381,8 @@ private class Merger(private val current: BackupState, private val sections: Jso
         val merged = state.copy(
             prefs = prefs, openClawToken = token,
             soul = raw.text("soul") ?: state.soul, chatPrompt = raw.text("chatPrompt") ?: state.chatPrompt,
+            personalization = raw.text("personalization")?.let { AgentPersonalization.decode(it).encode() }
+                ?: state.personalization,
             voice = (raw["voice"] as? JsonObject)?.let { mergeVoice(state, it, secret) } ?: state.voice,
         )
         return (raw["web"] as? JsonObject)?.let { mergeWeb(merged, it, secret) } ?: merged
@@ -366,6 +404,11 @@ private class Merger(private val current: BackupState, private val sections: Jso
             speechRecognitionProviderId = provider("recognitionProvider", old.speechRecognitionProviderId),
             speechSynthesisProviderId = provider("synthesisProvider", old.speechSynthesisProviderId),
             speechSynthesisVoiceId = raw.text("synthesisVoice") ?: old.speechSynthesisVoiceId,
+            speechRecognitionModelId = raw.text("recognitionModel") ?: old.speechRecognitionModelId,
+            speechRecognitionLanguage = raw.text("recognitionLanguage") ?: old.speechRecognitionLanguage,
+            speechSynthesisModelId = raw.text("synthesisModel") ?: old.speechSynthesisModelId,
+            speechSynthesisInstructions = raw.text("synthesisInstructions") ?: old.speechSynthesisInstructions,
+            speechSynthesisSpeed = raw.text("synthesisSpeed")?.toDoubleOrNull() ?: old.speechSynthesisSpeed,
         )
         if (merged.ttsMode != SceneVoiceConfigStore.TTS_MODE_CUSTOM_CURL || merged.customCurlCommand.isNotBlank()) return merged
         warn(BackupWarning.Kind.FELL_BACK_TO_BUILTIN, BackupCategory.SETTINGS, "voice")
@@ -450,6 +493,7 @@ private class Merger(private val current: BackupState, private val sections: Jso
         single(BackupCategory.SETTINGS, "openclaw_token", current.openClawToken, next.openClawToken)
         single(BackupCategory.SETTINGS, "soul", current.soul, next.soul)
         single(BackupCategory.SETTINGS, "chatPrompt", current.chatPrompt, next.chatPrompt)
+        single(BackupCategory.SETTINGS, "personalization", current.personalization, next.personalization)
         single(BackupCategory.SETTINGS, "voice", current.voice, next.voice)
         single(BackupCategory.SETTINGS, "webTools", current.webTools to current.webCredentials, next.webTools to next.webCredentials)
         changed(BackupCategory.VARIABLES, current.variables, next.variables) { key, _ -> key }

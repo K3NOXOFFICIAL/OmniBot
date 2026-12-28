@@ -17,8 +17,20 @@ import cn.com.omnimind.baselib.llm.SceneModelBindingStore
 internal object AgentDispatchConfiguration {
     private const val DISPATCH_SCENE_ID = "scene.dispatch.model"
 
-    fun providerProfile(): ModelProviderProfile? = runCatching {
-        val binding = SceneModelBindingStore.getBinding(DISPATCH_SCENE_ID)
+    /** [chosen] while its Provider is still configured, else the Dispatch binding. */
+    fun selection(chosen: AgentModelSelection? = null): AgentModelSelection? = runCatching {
+        chosen?.takeIf { selection ->
+            resolveAgentProviderProfile(
+                boundProviderProfileId = selection.providerProfileId,
+                configuredProfile = ModelProviderConfigStore.getProfile(selection.providerProfileId),
+                officialProfile = PlatformAiProvisioner.officialProfileOrNull(),
+            )?.isConfigured() == true
+        } ?: SceneModelBindingStore.getBinding(DISPATCH_SCENE_ID)
+            ?.let { AgentModelSelection(it.providerProfileId.trim(), it.modelId.trim()) }
+    }.getOrNull()
+
+    fun providerProfile(chosen: AgentModelSelection? = null): ModelProviderProfile? = runCatching {
+        val binding = selection(chosen)
         val configuredProfile = binding
             ?.providerProfileId
             ?.let(ModelProviderConfigStore::getProfile)
@@ -30,12 +42,15 @@ internal object AgentDispatchConfiguration {
         )
     }.getOrNull()
 
-    fun providerCredentials(): AgentProviderCredentials? = providerProfile()?.let { profile ->
+    fun providerCredentials(chosen: AgentModelSelection? = null): AgentProviderCredentials? =
+        providerProfile(chosen)?.let(::credentialsOf)
+
+    private fun credentialsOf(profile: ModelProviderProfile): AgentProviderCredentials? {
         val apiKey = resolveAgentProviderApiKey(
             profile = profile,
             officialBearerToken = OmniAccount.currentAiRequestAccess().bearerToken,
-        ) ?: return@let null
-        AgentProviderCredentials(
+        ) ?: return null
+        return AgentProviderCredentials(
             baseUrl = profile.baseUrl,
             apiKey = apiKey,
             wireApi = profile.wireApi,
@@ -45,8 +60,8 @@ internal object AgentDispatchConfiguration {
         ).normalized()
     }
 
-    fun modelId(): String? = runCatching {
-        val binding = SceneModelBindingStore.getBinding(DISPATCH_SCENE_ID)
+    fun modelId(chosen: AgentModelSelection? = null): String? = runCatching {
+        val binding = selection(chosen)
         binding?.let {
             resolveAgentProviderProfile(
                 boundProviderProfileId = it.providerProfileId,

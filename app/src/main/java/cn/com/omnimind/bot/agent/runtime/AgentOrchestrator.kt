@@ -14,8 +14,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -310,7 +308,7 @@ class AgentOrchestrator(
                     // the final model response and the ACP PromptResponse.
                     val steering = input.promptInbox?.drainOrSeal().orEmpty()
                     val fallbackMessage = lastAssistantContent.ifBlank {
-                        "我已完成思考，但暂时无法生成回复，请重试。"
+                        t("我已完成思考，但暂时无法生成回复，请重试。", "I finished thinking but cannot generate a reply right now. Please try again.")
                     }
                     callback.onChatMessage(
                         fallbackMessage,
@@ -432,7 +430,7 @@ class AgentOrchestrator(
                     validatedCalls.add(toolCall)
                 }
 
-                // Phase B — overlap only catalog-approved independent reads.
+                // Phase B — overlap only calls that the execution policy admits.
                 // Exclusive calls are barriers in the model's declared order.
                 // This stays inside the same prompt and cancellation scope;
                 // completed results enter memory in their original order.
@@ -442,17 +440,21 @@ class AgentOrchestrator(
                         "round=$round model_tool_calls=${validatedCalls.size}"
                     )
 
-                    val batches = AgentToolExecutionPolicy.batches(validatedCalls) {
-                        descriptorMap.getValue(it.id).supportsParallel
+                    val batches = AgentToolExecutionPolicy.batches(validatedCalls) { call ->
+                        AgentToolExecutionPolicy.laneOf(descriptorMap.getValue(call.id)) {
+                            toolRouter.writeTarget(
+                                call.function.name, parsedArgsMap.getValue(call.id), input.executionEnv
+                            )
+                        }
                     }
                     batchLoop@ for (batch in batches) {
                         val completedResults = ConcurrentHashMap<String, ToolExecutionResult>()
                         val startedCallIds = ConcurrentHashMap.newKeySet<String>()
                         val results = try { coroutineScope {
-                            val permits = Semaphore(AgentToolExecutionPolicy.MAX_PARALLEL_READS)
-                            batch.map { call ->
+                            val limits = ToolBatchLimits()
+                            batch.map { (call, lane) ->
                                 async {
-                                    permits.withPermit {
+                                    limits.run(lane) {
                                         startedCallIds += call.id
                                         val result = executeSingleTool(
                                             env = input.executionEnv,
@@ -489,7 +491,8 @@ class AgentOrchestrator(
                             }
                             throw failure
                         }
-                        for ((index, call) in batch.withIndex()) {
+                        for ((index, entry) in batch.withIndex()) {
+                            val (call, _) = entry
                             val desc = descriptorMap.getValue(call.id)
                             val result = results[index]
                             appendToolResultMessage(

@@ -1,5 +1,6 @@
 package cn.com.omnimind.assists.task.recording
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.androidgui.AndroidGuiEnvironment
 import cn.com.omnimind.assists.ManualOverlayGestureReplayResult
@@ -154,9 +155,9 @@ internal object ManualRecordingDiagnostics {
 
     fun warningMessage(completeness: String): String? = when (completeness) {
         COMPLETE_OVERLAY_TOUCH, COMPLETE_RAW_TOUCH, COMPLETE_MANUAL_CONTROL -> null
-        INCOMPLETE_OVERLAY_TOUCH -> "有动作执行失败，本次轨迹未全部提交"
-        RAW_TOUCH_INTERRUPTED -> "raw touch 录制中断"
-        else -> "raw touch 不可用"
+        INCOMPLETE_OVERLAY_TOUCH -> t("有动作执行失败，本次轨迹未全部提交", "Some actions failed. This trace was not fully submitted")
+        RAW_TOUCH_INTERRUPTED -> t("raw touch 录制中断", "raw touch recording was interrupted")
+        else -> t("raw touch 不可用", "raw touch is unavailable")
     }
 
     fun guaranteesNoMissingClicks(diagnostics: Map<String, Any?>): Boolean {
@@ -271,8 +272,8 @@ class ManualTraceRecorder(
             command(
                 tool = OobActionSchema.TOOL_INPUT_TEXT,
                 args = manualInputTextActionArgs(text, target),
-                title = "输入文本",
-                summary = "输入文本：${text.take(MAX_TEXT_SUMMARY_CHARS)}",
+                title = t("输入文本", "Enter text"),
+                summary = t("输入文本：${text.take(MAX_TEXT_SUMMARY_CHARS)}", "Enter text: ${text.take(MAX_TEXT_SUMMARY_CHARS)}"),
                 source = MANUAL_CONTROL_SOURCE,
                 screenCoordinates = true,
             ).copy(persistOnFailure = true)
@@ -289,8 +290,8 @@ class ManualTraceRecorder(
             command(
                 tool = OobActionSchema.TOOL_PRESS_KEY,
                 args = manualPressKeyActionArgs(canonicalKey, inputTarget),
-                title = "按键 $canonicalKey",
-                summary = "按键：$canonicalKey",
+                title = t("按键 $canonicalKey", "Press ${canonicalKey}"),
+                summary = t("按键：$canonicalKey", "Press: ${canonicalKey}"),
                 source = MANUAL_CONTROL_SOURCE,
                 screenCoordinates = inputTarget != null,
             )
@@ -303,8 +304,8 @@ class ManualTraceRecorder(
             command(
                 tool = OobActionSchema.TOOL_WAIT,
                 args = mapOf(OobActionSchema.ARG_DURATION_MS to durationMs),
-                title = "等待 ${formatDuration(durationMs)}",
-                summary = "等待 ${formatDuration(durationMs)}",
+                title = t("等待 ${formatDuration(durationMs)}", "Wait ${formatDuration(durationMs)}"),
+                summary = t("等待 ${formatDuration(durationMs)}", "Wait ${formatDuration(durationMs)}"),
                 source = MANUAL_CONTROL_SOURCE,
             )
         ).recorded
@@ -362,7 +363,7 @@ class ManualTraceRecorder(
                 tool = OobActionSchema.TOOL_PRESS_KEY,
                 args = manualPressKeyActionArgs("back"),
                 title = "返回",
-                summary = "侧滑返回",
+                summary = t("侧滑返回", "Swipe from the edge to go back"),
                 source = OVERLAY_TOUCH_SOURCE,
                 startedAtMs = startedAtMs,
                 displayWidth = displayWidth,
@@ -373,12 +374,12 @@ class ManualTraceRecorder(
             OobActionSchema.TOOL_CLICK -> command(
                 tool = actionName,
                 args = mapOf(
-                    OobActionSchema.ARG_TARGET_DESCRIPTION to "屏幕坐标",
+                    OobActionSchema.ARG_TARGET_DESCRIPTION to t("屏幕坐标", "Screen coordinates"),
                     OobActionSchema.ARG_X to startX,
                     OobActionSchema.ARG_Y to startY,
                 ),
-                title = "点击 (${startX.toInt()}, ${startY.toInt()})",
-                summary = "点击屏幕 (${startX.toInt()}, ${startY.toInt()})",
+                title = t("点击 (${startX.toInt()}, ${startY.toInt()})", "Tap (${startX.toInt()}, ${startY.toInt()})"),
+                summary = t("点击屏幕 (${startX.toInt()}, ${startY.toInt()})", "Tap the screen at (${startX.toInt()}, ${startY.toInt()})"),
                 source = OVERLAY_TOUCH_SOURCE,
                 startedAtMs = startedAtMs,
                 screenCoordinates = true,
@@ -389,13 +390,13 @@ class ManualTraceRecorder(
             OobActionSchema.TOOL_LONG_PRESS -> command(
                 tool = actionName,
                 args = mapOf(
-                    OobActionSchema.ARG_TARGET_DESCRIPTION to "屏幕坐标",
+                    OobActionSchema.ARG_TARGET_DESCRIPTION to t("屏幕坐标", "Screen coordinates"),
                     OobActionSchema.ARG_X to startX,
                     OobActionSchema.ARG_Y to startY,
                     OobActionSchema.ARG_DURATION_MS to durationMs.coerceAtLeast(1L),
                 ),
-                title = "长按 (${startX.toInt()}, ${startY.toInt()})",
-                summary = "长按屏幕 (${startX.toInt()}, ${startY.toInt()})",
+                title = t("长按 (${startX.toInt()}, ${startY.toInt()})", "Long press (${startX.toInt()}, ${startY.toInt()})"),
+                summary = t("长按屏幕 (${startX.toInt()}, ${startY.toInt()})", "Long press the screen at (${startX.toInt()}, ${startY.toInt()})"),
                 source = OVERLAY_TOUCH_SOURCE,
                 startedAtMs = startedAtMs,
                 screenCoordinates = true,
@@ -406,7 +407,7 @@ class ManualTraceRecorder(
             else -> command(
                 tool = OobActionSchema.TOOL_SWIPE,
                 args = linkedMapOf(
-                    OobActionSchema.ARG_TARGET_DESCRIPTION to "屏幕区域",
+                    OobActionSchema.ARG_TARGET_DESCRIPTION to t("屏幕区域", "Screen area"),
                     OobActionSchema.ARG_X1 to startX,
                     OobActionSchema.ARG_Y1 to startY,
                     OobActionSchema.ARG_X2 to endX,
@@ -420,8 +421,8 @@ class ManualTraceRecorder(
                         }
                     },
                 ),
-                title = "${directionLabel(direction)}滑动",
-                summary = "从 (${startX.toInt()}, ${startY.toInt()}) 滑动到 " +
+                title = t("${directionLabel(direction)}滑动", "Swipe ${directionLabel(direction)}"),
+                summary = t("从 (${startX.toInt()}, ${startY.toInt()}) 滑动到 ", "Swipe from (${startX.toInt()}, ${startY.toInt()}) to ") +
                     "(${endX.toInt()}, ${endY.toInt()})",
                 source = OVERLAY_TOUCH_SOURCE,
                 startedAtMs = startedAtMs,
@@ -539,17 +540,17 @@ class ManualTraceRecorder(
     }
 
     private fun directionLabel(direction: String?): String = when (direction) {
-        "up" -> "向上"
-        "down" -> "向下"
-        "left" -> "向左"
-        "right" -> "向右"
+        "up" -> t("向上", "up")
+        "down" -> t("向下", "down")
+        "left" -> t("向左", "left")
+        "right" -> t("向右", "right")
         else -> ""
     }
 
     private fun formatDuration(durationMs: Long): String = if (durationMs % 1_000L == 0L) {
         "${durationMs / 1_000L} 秒"
     } else {
-        "${durationMs} 毫秒"
+        t("${durationMs} 毫秒", "${durationMs} ms")
     }
 
     private companion object {
@@ -570,3 +571,5 @@ class ManualTraceRecorder(
         )
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

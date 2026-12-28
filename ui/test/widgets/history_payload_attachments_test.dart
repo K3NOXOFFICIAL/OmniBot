@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/features/home/pages/command_overlay/widgets/cards/artifact_card.dart';
 import 'package:ui/features/home/pages/command_overlay/widgets/message_bubble.dart';
 import 'package:ui/features/home/pages/omnibot_workspace/omnibot_artifact_preview_page.dart';
@@ -14,6 +15,8 @@ import 'package:ui/services/storage_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // These expectations are the Chinese texts.
+  setUp(() => LegacyTextLocalizer.setResolvedLocale(const Locale('zh')));
   const assistCore = MethodChannel('cn.com.omnimind.bot/AssistCoreEvent');
   const voiceEvents = MethodChannel('cn.com.omnimind.bot/VoicePlaybackEvents');
   late Directory directory;

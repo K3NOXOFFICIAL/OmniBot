@@ -753,6 +753,34 @@ class XiaowanAcpPresentationBridgeTest {
     }
 
     @Test
+    fun `empty output fallback follows the bridge context language, not the JVM default locale`() = runBlocking {
+        val previous = java.util.Locale.getDefault()
+        try {
+            for ((locale, jvmDefault, expected) in listOf(
+                Triple(PromptLocale.EN_US, java.util.Locale.SIMPLIFIED_CHINESE, "Cannot generate a reply right now. Please try again."),
+                Triple(PromptLocale.ZH_CN, java.util.Locale.US, "暂时无法生成回复，请重试。"),
+            )) {
+                java.util.Locale.setDefault(jvmDefault)
+                val updates = mutableListOf<SessionUpdate>()
+                val bridge = XiaowanAcpEventBridge(acpEventBridgeTestContext(locale)) { updates += it }
+
+                bridge.onComplete(
+                    AgentResult.Success(
+                        response = AgentFinalResponse(content = ""),
+                        outputKind = "none",
+                        hasUserVisibleOutput = false,
+                    )
+                )
+
+                val message = updates.filterIsInstance<SessionUpdate.AgentMessageChunk>().single()
+                assertEquals(expected, (message.content as ContentBlock.Text).text)
+            }
+        } finally {
+            java.util.Locale.setDefault(previous)
+        }
+    }
+
+    @Test
     fun `final performance metadata survives deduplication of an identical text snapshot`() =
         runBlocking {
             val updates = mutableListOf<SessionUpdate>()

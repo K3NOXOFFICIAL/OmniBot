@@ -15,11 +15,13 @@ import 'package:ui/theme/app_icon_variant.dart';
 import 'package:ui/theme/app_theme.dart';
 import 'package:ui/theme/app_theme_controller.dart';
 import 'package:ui/theme/app_theme_mode.dart';
+import 'package:ui/theme/theme_style_controller.dart';
 import 'package:ui/widgets/app_background_widgets.dart';
 import 'package:ui/widgets/settings_ui.dart';
 import 'package:ui/widgets/omni_slider.dart';
 import 'package:ui/widgets/flclash/liquid_glass.dart';
 import 'package:ui/theme/liquid_glass_controller.dart';
+import 'package:ui/theme/reduce_effects_controller.dart';
 
 class _SvgTestAssetBundle extends CachingAssetBundle {
   static final Uint8List _svgBytes = Uint8List.fromList(
@@ -199,6 +201,24 @@ void main() {
     );
     await scrollToCenter(tester, target);
   }
+
+  testWidgets('reduce effects row defaults off and persists when toggled', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildTestApp(const BackgroundSettingPage()));
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(
+      const ValueKey('appearance-reduce-effects-switch'),
+    );
+    await scrollToCenter(tester, toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<OmniSettingsSwitch>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<OmniSettingsSwitch>(toggle).value, isTrue);
+    expect(StorageService.getBool(ReduceEffectsController.enabledKey), isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'liquid glass starts at ultra and persists quality and enable choices',
@@ -494,6 +514,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(AppBackgroundService.current.blurSigma, closeTo(18, 0.0001));
     expect(tester.widget<OmniSlider>(blur).value, closeTo(18, 0.0001));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('offers theme presets that are saved at once', (tester) async {
+    await tester.pumpWidget(buildTestApp(const BackgroundSettingPage()));
+    await tester.pumpAndSettle();
+
+    final pink = find.byKey(const ValueKey('theme-preset-pink'));
+    await scrollToCenter(tester, pink);
+    await tester.tap(pink);
+    await tester.pumpAndSettle();
+    expect(StorageService.getString(ThemeStyleController.presetKey), 'pink');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

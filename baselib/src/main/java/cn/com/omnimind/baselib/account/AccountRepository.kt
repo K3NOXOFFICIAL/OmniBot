@@ -1,5 +1,6 @@
 package cn.com.omnimind.baselib.account
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -359,9 +360,9 @@ class AccountRepository(
         if (access.allowed) return
         val message = access.message.ifBlank {
             if (access.policyKnown) {
-                "请升级应用后再使用账号与官方云服务"
+                t("请升级应用后再使用账号与官方云服务", "Upgrade the app to use your account and the official cloud service")
             } else {
-                "无法验证云服务最低版本，请联网检查更新"
+                t("无法验证云服务最低版本，请联网检查更新", "Cannot verify the minimum version of the cloud service. Go online and check for updates")
             }
         }
         if (access.policyKnown && access.minimumVersion.isNotBlank()) {
@@ -409,3 +410,5 @@ private class VolatileAiAccessModeStore : AiAccessModeStore {
         mode = null
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

@@ -1344,6 +1344,7 @@ extension _HomeDrawerConversationList on HomeDrawerState {
       isBusy: _busyConversationKeys.contains(conversation.threadKey),
       followHabitualHand: false,
       resetAfterFullSwipe: true,
+      hintsAtActions: _homeSwipeHintKey == conversation.threadKey,
       onDismissed: toggleArchive,
       onFullSwipe: toggleArchive,
       actions: [
@@ -1407,7 +1408,7 @@ extension _HomeDrawerConversationList on HomeDrawerState {
       return null;
     }
     final agentId = AgentBrandIcon.normalizeAgentId(
-      conversation.agentId ?? 'xiaowan-acp',
+      agentHarnessId(conversation.agentId ?? 'xiaowan-acp'),
     );
     if (agentId == 'xiaowan-acp') {
       return LegacyTextLocalizer.localize('小万');
@@ -1431,17 +1432,17 @@ extension _HomeDrawerConversationList on HomeDrawerState {
     required bool isCompleted,
   }) {
     final statusLabel = isExecuting
-        ? '$agentLabel，执行中'
+        ? context.trLegacy('$agentLabel，执行中')
         : isCompleted
-        ? '$agentLabel，已完成'
+        ? context.trLegacy('$agentLabel，已完成')
         : agentLabel;
     return Semantics(
       label: statusLabel,
       child: Tooltip(
         message: isExecuting
-            ? '$agentLabel · 执行中'
+            ? context.trLegacy('$agentLabel · 执行中')
             : isCompleted
-            ? '$agentLabel · 已完成'
+            ? context.trLegacy('$agentLabel · 已完成')
             : agentLabel,
         child: SizedBox(
           key: isExecuting

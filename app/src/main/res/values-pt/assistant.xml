@@ -1,0 +1,19 @@
+<resources>
+    <string name="assistant_listening">Ouvindo…</string>
+    <string name="assistant_transcribing">Transcrevendo…</string>
+    <string name="assistant_working">Processando…</string>
+    <string name="assistant_locked">Desbloqueie o dispositivo para usar o assistente</string>
+    <string name="assistant_unlock">Desbloquear</string>
+    <string name="assistant_microphone">É necessário acesso ao microfone</string>
+    <string name="assistant_allow">Permitir</string>
+    <string name="assistant_not_selected">Primeiro selecione este app como assistente digital padrão</string>
+    <string name="assistant_open_settings">Abrir configurações</string>
+    <string name="assistant_speech_setup">Primeiro configure a entrada de voz nas configurações de voz</string>
+    <string name="assistant_no_speech">Nada foi ouvido. Tente novamente.</string>
+    <string name="assistant_error">Algo deu errado. Tente novamente.</string>
+    <string name="assistant_retry">Tentar novamente</string>
+    <string name="assistant_open_chat">Abrir conversa</string>
+    <string name="assistant_done">Concluir</string>
+    <string name="assistant_tap_to_speak">Toque para falar</string>
+    <string name="assistant_approval">Aguardando sua aprovação na conversa</string>
+</resources>

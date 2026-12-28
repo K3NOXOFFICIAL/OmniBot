@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.plugin.sandbox
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.llm.AssistantToolCall
 import cn.com.omnimind.baselib.llm.ChatCompletionRequest
 import cn.com.omnimind.baselib.llm.contentText
@@ -299,7 +300,7 @@ internal class SandboxProjectToolHandler(
             val encoded = payload.toJsonElement().toString()
             ToolExecutionResult.ContextResult(
                 toolName = toolCall.function.name,
-                summaryText = "${bound.tool.displayName}完成",
+                summaryText = t("${bound.tool.displayName}完成", "${bound.tool.displayName} completed"),
                 previewJson = encoded,
                 rawResultJson = encoded,
             )
@@ -827,3 +828,5 @@ internal fun SandboxProjectTool.definition(pluginId: String): OmniPluginToolDefi
         description = description,
         parameters = parameters,
     )
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

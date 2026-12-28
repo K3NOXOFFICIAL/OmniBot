@@ -259,7 +259,7 @@ class _BackupPageState extends State<BackupPage> {
       onPressed: _busy ? null : onPressed,
       style: FilledButton.styleFrom(
         backgroundColor: context.omniPalette.accentPrimary,
-        foregroundColor: Colors.white,
+        foregroundColor: context.onAccent,
         minimumSize: const Size.fromHeight(46),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),

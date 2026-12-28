@@ -217,7 +217,7 @@ class SceneVoicePlaybackManager(
                         appContext, foregroundOwner, ::onForegroundStopped,
                     )
                 } catch (error: Exception) {
-                    emitState(messageId, "error", error = error.message ?: "无法开始后台朗读")
+                    emitState(messageId, "error", error = error.message ?: localizedSpeechMessage("无法开始后台朗读", "Unable to start background reading aloud"))
                     return false
                 }
             }
@@ -348,11 +348,11 @@ class SceneVoicePlaybackManager(
         if (config.ttsMode == SceneVoiceConfigStore.TTS_MODE_CUSTOM_CURL) {
             val curl = config.customCurlCommand.trim()
             if (curl.isEmpty()) {
-                throw IllegalStateException("未配置自定义 TTS curl 命令")
+                throw IllegalStateException(localizedSpeechMessage("未配置自定义 TTS curl 命令", "Custom TTS curl command is not configured"))
             }
             if (!curl.contains(SceneVoiceConfigStore.TEXT_PLACEHOLDER)) {
                 throw IllegalStateException(
-                    "curl 命令缺少 ${SceneVoiceConfigStore.TEXT_PLACEHOLDER} 占位符"
+                    localizedSpeechMessage("curl 命令缺少 ${SceneVoiceConfigStore.TEXT_PLACEHOLDER} 占位符", "The curl command is missing the ${SceneVoiceConfigStore.TEXT_PLACEHOLDER} placeholder")
                 )
             }
             val cacheKey = SceneVoiceTtsProtocol.buildCacheKey(
@@ -378,7 +378,7 @@ class SceneVoicePlaybackManager(
         if (OmniOfficialProvider.isOfficialProfile(rawBinding?.providerProfileId)) {
             val access = OmniAccount.currentAiRequestAccess()
             access.unavailableReason?.let { throw IllegalStateException(it) }
-            check(access.usesPlatform) { "官方 AI 账号未登录或服务暂不可用" }
+            check(access.usesPlatform) { localizedSpeechMessage("官方 AI 账号未登录或服务暂不可用", "The official AI account is not signed in, or the service is unavailable") }
             // Resolve the catalog in processItem on the IO scope. This keeps the
             // synchronous Flutter method call fast while avoiding stale cached
             // TTS model and voice selections.
@@ -415,14 +415,14 @@ class SceneVoicePlaybackManager(
 
     private fun resolveVoiceBinding(): SceneVoiceResolvedBinding {
         val binding = SceneModelBindingStore.getBinding(SceneVoiceConfigStore.SCENE_ID)
-            ?: throw IllegalStateException("Voice 场景未绑定模型")
+            ?: throw IllegalStateException(localizedSpeechMessage("Voice 场景未绑定模型", "The Voice scene is not bound to a model"))
         val profile = ModelProviderConfigStore.getProfile(binding.providerProfileId)
-            ?: throw IllegalStateException("Voice Provider 不存在")
+            ?: throw IllegalStateException(localizedSpeechMessage("Voice Provider 不存在", "The Voice provider does not exist"))
         if (!profile.isConfigured()) {
-            throw IllegalStateException("Voice Provider 未配置")
+            throw IllegalStateException(localizedSpeechMessage("Voice Provider 未配置", "The Voice provider is not configured"))
         }
         if (profile.protocolType.trim().ifEmpty { "openai_compatible" } != "openai_compatible") {
-            throw IllegalStateException("Voice 场景仅支持 OpenAI-Compatible Provider")
+            throw IllegalStateException(localizedSpeechMessage("Voice 场景仅支持 OpenAI-Compatible Provider", "The Voice scene only supports OpenAI-Compatible providers"))
         }
         return SceneVoiceResolvedBinding(
             providerProfileId = profile.id,
@@ -530,7 +530,7 @@ class SceneVoicePlaybackManager(
         emitState(item.messageId, "synthesizing")
         if (item.isCustomCurl) {
             val custom = synthesizeCustomCurl(item)
-                ?: throw IllegalStateException("自定义 TTS 合成失败")
+                ?: throw IllegalStateException(localizedSpeechMessage("自定义 TTS 合成失败", "Custom TTS synthesis failed"))
             synchronized(lock) {
                 cache[item.cacheKey] = custom
                 replayableKeysByMessageId
@@ -567,7 +567,7 @@ class SceneVoicePlaybackManager(
         }
         val cached = synthesizeNonStreaming(item)
         if (cached == null) {
-            throw IllegalStateException("语音合成失败")
+            throw IllegalStateException(localizedSpeechMessage("语音合成失败", "Speech synthesis failed"))
         }
         synchronized(lock) {
             cache[item.cacheKey] = cached
@@ -583,13 +583,13 @@ class SceneVoicePlaybackManager(
     ): VoicePlaybackQueueItem {
         val status = PlatformAiProvisioner.ensureReadyStatus()
         val modelId = status.defaultTtsModelId
-            ?: throw IllegalStateException("官方语音合成能力暂不可用")
+            ?: throw IllegalStateException(localizedSpeechMessage("官方语音合成能力暂不可用", "Official speech synthesis is temporarily unavailable"))
         val voiceAlias = item.config.voiceId.trim()
             .takeIf(status.ttsVoiceAliases::contains)
             ?: status.defaultTtsVoiceAlias
                 ?.trim()
                 ?.takeIf(status.ttsVoiceAliases::contains)
-            ?: throw IllegalStateException("官方语音服务当前没有可用的声音")
+            ?: throw IllegalStateException(localizedSpeechMessage("官方语音服务当前没有可用的声音", "The official speech service has no voice available right now"))
         val platformConfig = item.config.copy(voiceId = voiceAlias)
         val binding = SceneVoiceResolvedBinding(
             providerProfileId = OmniOfficialProvider.PROFILE_ID,
@@ -622,7 +622,7 @@ class SceneVoicePlaybackManager(
         var track: AudioTrack? = null
         audio.collect { bytes ->
             if (bytes.isEmpty() || bytes.size % BYTES_PER_SAMPLE != 0 || bytes.size > Int.MAX_VALUE - total) {
-                throw SpeechProviderException("audio_format", "语音音频格式或长度无效")
+                throw SpeechProviderException("audio_format", localizedSpeechMessage("语音音频格式或长度无效", "Speech audio format or length is invalid"))
             }
             val player = track ?: synchronized(lock) {
                 val minimum = AudioTrack.getMinBufferSize(
@@ -644,14 +644,14 @@ class SceneVoicePlaybackManager(
                 } else {
                     0
                 }
-                if (written < 0) throw SpeechProviderException("playback", "语音播放失败")
+                if (written < 0) throw SpeechProviderException("playback", localizedSpeechMessage("语音播放失败", "Speech playback failed"))
                 if (written == 0) delay(20) else offset += written
             }
             total += bytes.size
             if (total > MAX_PROVIDER_CACHE_BYTES) output = null
             output?.write(bytes)
         }
-        if (total == 0) throw SpeechProviderException("invalid_response", "语音服务未返回音频")
+        if (total == 0) throw SpeechProviderException("invalid_response", localizedSpeechMessage("语音服务未返回音频", "The speech service returned no audio"))
         waitForPcmPlayback(total)
         currentCoroutineContext().ensureActive()
         synchronized(lock) {
@@ -786,7 +786,7 @@ class SceneVoicePlaybackManager(
 
     private suspend fun synthesizePlatformSpeech(item: VoicePlaybackQueueItem): VoiceCacheEntry {
         val binding = item.binding
-            ?: throw IllegalStateException("官方语音模型尚未就绪")
+            ?: throw IllegalStateException(localizedSpeechMessage("官方语音模型尚未就绪", "The official speech model is not ready yet"))
         val requestBody = PlatformSpeechProtocol.buildRequestBody(
             text = item.text,
             modelId = binding.modelId,
@@ -812,7 +812,7 @@ class SceneVoicePlaybackManager(
                 throw CancellationException("voice playback stopped")
             }
             val format = PlatformSpeechProtocol.detectAudioFormat(bytes, contentType)
-                ?: throw IllegalStateException("官方语音服务返回了无效的音频数据")
+                ?: throw IllegalStateException(localizedSpeechMessage("官方语音服务返回了无效的音频数据", "The official speech service returned invalid audio data"))
             val file = cacheFileFor(item.cacheKey, format)
             file.parentFile?.mkdirs()
             file.writeBytes(bytes)
@@ -904,10 +904,10 @@ class SceneVoicePlaybackManager(
             return null
         }
         if (bytes.isEmpty()) {
-            throw IllegalStateException("自定义 TTS 未返回音频数据")
+            throw IllegalStateException(localizedSpeechMessage("自定义 TTS 未返回音频数据", "Custom TTS returned no audio data"))
         }
         if (!looksLikeWav(bytes)) {
-            throw IllegalStateException("自定义 TTS 返回的不是受支持的 wav 音频")
+            throw IllegalStateException(localizedSpeechMessage("自定义 TTS 返回的不是受支持的 wav 音频", "Custom TTS returned audio that is not a supported WAV file"))
         }
         val file = audioFileFor(item.cacheKey)
         file.parentFile?.mkdirs()

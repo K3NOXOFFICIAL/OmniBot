@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.tool.handlers
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.account.OmniAccount
 import cn.com.omnimind.baselib.http.OkHttpManager
 import cn.com.omnimind.baselib.llm.ModelProviderConfigStore
@@ -196,10 +197,10 @@ class ImageGenerationToolHandler(
         val access = OmniAccount.currentAiRequestAccess()
         if (OmniOfficialProvider.isOfficialProfile(profileId)) {
             access.unavailableReason?.let { throw IllegalStateException(it) }
-            check(access.usesPlatform) { "官方 AI 账号未登录或服务暂不可用" }
+            check(access.usesPlatform) { t("官方 AI 账号未登录或服务暂不可用", "The official AI account is not signed in or the service is unavailable") }
             val status = PlatformAiProvisioner.ensureReadyStatus()
             val model = status.defaultImageModelId
-                ?: throw IllegalStateException("官方图片生成能力暂不可用")
+                ?: throw IllegalStateException(t("官方图片生成能力暂不可用", "Official image generation is temporarily unavailable"))
             return ImageGenerationRoute(
                 platform = true,
                 endpoint = "",
@@ -575,3 +576,5 @@ class ImageGenerationToolHandler(
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

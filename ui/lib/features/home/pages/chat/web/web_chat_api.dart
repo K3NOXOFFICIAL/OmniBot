@@ -1,3 +1,4 @@
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -62,7 +63,7 @@ class WebChatApi {
       }
       throw WebChatFailure(
         response.statusCode,
-        reason ?? '请求失败 (${response.statusCode})',
+        reason ?? LegacyTextLocalizer.localize('请求失败 (${response.statusCode})'),
       );
     }
     return text.isEmpty ? null : jsonDecode(text);

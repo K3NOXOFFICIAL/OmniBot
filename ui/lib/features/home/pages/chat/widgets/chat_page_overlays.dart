@@ -5,11 +5,13 @@ class _UserMessageQuickMenuContent extends StatelessWidget {
     required this.width,
     required this.showEditAction,
     required this.showRetryAction,
+    required this.showDeleteAction,
   });
 
   final double width;
   final bool showEditAction;
   final bool showRetryAction;
+  final bool showDeleteAction;
 
   void _select(BuildContext context, _UserMessageQuickAction action) {
     Navigator.of(context).pop(action);
@@ -20,8 +22,14 @@ class _UserMessageQuickMenuContent extends StatelessWidget {
     required IconData icon,
     required String label,
     required VoidCallback onTap,
+    bool destructive = false,
   }) {
-    return OmniMenuItem(onTap: onTap, label: label, leading: Icon(icon));
+    return OmniMenuItem(
+      onTap: onTap,
+      label: label,
+      leading: Icon(icon),
+      destructive: destructive,
+    );
   }
 
   @override
@@ -50,6 +58,14 @@ class _UserMessageQuickMenuContent extends StatelessWidget {
               icon: LucideIcons.rotateCw,
               label: LegacyTextLocalizer.isEnglish ? 'Retry' : '重试这条消息',
               onTap: () => _select(context, _UserMessageQuickAction.retry),
+            ),
+          if (showDeleteAction)
+            _buildAction(
+              context,
+              icon: LucideIcons.trash2,
+              label: context.l10n.chatMessageDelete,
+              onTap: () => _select(context, _UserMessageQuickAction.delete),
+              destructive: true,
             ),
         ],
       ),

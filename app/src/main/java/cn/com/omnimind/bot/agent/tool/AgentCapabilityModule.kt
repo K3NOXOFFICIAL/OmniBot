@@ -31,6 +31,7 @@ data class AgentCapabilityToolDefinition(
     val parameters: JsonObject,
     val toolType: String,
     val serverName: String? = null,
+    val readOnly: Boolean = false,
 )
 
 interface AgentCapabilityModule {

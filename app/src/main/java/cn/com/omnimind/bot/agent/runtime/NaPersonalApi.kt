@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.runtime
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import com.google.gson.GsonBuilder
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
@@ -43,34 +44,34 @@ private fun naPersonalQueryRoute(operation: String, id: Any?, payload: Map<Strin
         "composio.events.describe" -> setOf("slug")
         else -> setOf("offset", "limit")
     }
-    require(payload.keys.all { it in allowed }) { "Na 目录读取包含不支持的字段。" }
+    require(payload.keys.all { it in allowed }) { t("Na 目录读取包含不支持的字段。", "The Na directory request contains unsupported fields.") }
     val url = ("https://na.invalid" + base).toHttpUrl().newBuilder()
     if (operation == "connectors.resultPage") {
-        require(id is String && id.matches(Regex("[0-9a-f-]{36}"))) { "Na 结果标识无效。" }
+        require(id is String && id.matches(Regex("[0-9a-f-]{36}"))) { t("Na 结果标识无效。", "Invalid Na result ID.") }
         url.addPathSegment(id)
     } else {
-        require(id == null) { "此 Na 读取操作不接受资源标识。" }
+        require(id == null) { t("此 Na 读取操作不接受资源标识。", "This Na read action does not accept a resource ID.") }
     }
     for ((key, value) in payload) {
         if (value == null) continue
         if (key == "limit" || key == "offset") {
             val maximum = if (key == "limit") { if (operation == "connectors.resultPage") 8000 else 100 } else Int.MAX_VALUE
-            require(value is Number && value.toDouble().isFinite() && value.toDouble() == value.toLong().toDouble() && value.toLong() in (if (key == "offset") 0L else 1L)..maximum.toLong()) { "Na 分页范围无效。" }
+            require(value is Number && value.toDouble().isFinite() && value.toDouble() == value.toLong().toDouble() && value.toLong() in (if (key == "offset") 0L else 1L)..maximum.toLong()) { t("Na 分页范围无效。", "Invalid Na page range.") }
             url.addQueryParameter(key, value.toLong().toString())
         } else if (key == "refresh") {
-            require(value is Boolean) { "Na 刷新参数无效。" }
+            require(value is Boolean) { t("Na 刷新参数无效。", "Invalid Na refresh parameter.") }
             url.addQueryParameter(key, value.toString())
         } else {
-            require(value is String && value.length <= (if (key == "cursor") 4096 else 500) && value.none { it == '\u0000' || it == '\r' || it == '\n' }) { "Na 目录查询无效。" }
-            if (key == "toolkit") require(value.matches(Regex("[a-z0-9_][a-z0-9_-]{0,63}"))) { "Na 应用标识无效。" }
+            require(value is String && value.length <= (if (key == "cursor") 4096 else 500) && value.none { it == '\u0000' || it == '\r' || it == '\n' }) { t("Na 目录查询无效。", "Invalid Na directory query.") }
+            if (key == "toolkit") require(value.matches(Regex("[a-z0-9_][a-z0-9_-]{0,63}"))) { t("Na 应用标识无效。", "Invalid Na app ID.") }
             if (operation == "composio.catalogToolkit" || operation == "composio.events.describe") {
-                require(value.matches(Regex("[A-Za-z0-9_][A-Za-z0-9_-]{0,199}"))) { "Na 目录标识无效。" }
+                require(value.matches(Regex("[A-Za-z0-9_][A-Za-z0-9_-]{0,199}"))) { t("Na 目录标识无效。", "Invalid Na directory ID.") }
                 url.addPathSegment(value)
             } else url.addQueryParameter(key, value)
         }
     }
-    if (operation in setOf("composio.catalogToolkit", "composio.authConfigs")) require(payload["toolkit"] is String) { "请选择具体应用。" }
-    if (operation == "composio.events.describe") require(payload["slug"] is String) { "请选择具体事件。" }
+    if (operation in setOf("composio.catalogToolkit", "composio.authConfigs")) require(payload["toolkit"] is String) { t("请选择具体应用。", "Select a specific app.") }
+    if (operation == "composio.events.describe") require(payload["slug"] is String) { t("请选择具体事件。", "Select a specific event.") }
     val built = url.build()
     return NaPersonalRoute(operation, "GET", built.encodedPath + (built.encodedQuery?.let { "?$it" } ?: ""))
 }
@@ -124,17 +125,17 @@ internal fun naPersonalRoute(operation: String, id: Any?, payload: Map<String, A
         "actions.approve" to ("POST" to "/api/actions/{id}/approve"),
         "actions.reject" to ("POST" to "/api/actions/{id}/reject"),
     )
-    val (method, template) = routes[operation] ?: throw IllegalArgumentException("Na 不支持此个人助理操作。")
+    val (method, template) = routes[operation] ?: throw IllegalArgumentException(t("Na 不支持此个人助理操作。", "Na does not support this personal assistant action."))
     val path = if (template.contains("{id}")) {
-        require(id is String && id.matches(Regex("[A-Za-z0-9_-]{1,200}"))) { "Na 资源标识无效。" }
+        require(id is String && id.matches(Regex("[A-Za-z0-9_-]{1,200}"))) { t("Na 资源标识无效。", "Invalid Na resource ID.") }
         template.replace("{id}", id)
     } else {
-        require(id == null) { "此 Na 操作不接受资源标识。" }
+        require(id == null) { t("此 Na 操作不接受资源标识。", "This Na action does not accept a resource ID.") }
         template
     }
-    require(method != "GET" || payload.isEmpty()) { "Na 读取操作不接受参数正文。" }
+    require(method != "GET" || payload.isEmpty()) { t("Na 读取操作不接受参数正文。", "Na read actions do not accept a request body.") }
     if (operation in setOf("actions.approve", "actions.reject", "routines.run", "notifications.readAll", "onboarding.start")) {
-        require(payload.isEmpty()) { "此 Na 操作不接受附加参数。" }
+        require(payload.isEmpty()) { t("此 Na 操作不接受附加参数。", "This Na action does not accept extra parameters.") }
     }
     return NaPersonalRoute(operation, method, path, if (method == "GET") null else payload)
 }
@@ -146,7 +147,7 @@ internal fun naPersonalOwner(prefix: String, accountGeneration: Long, configurat
 
 internal fun requireNaPersonalOwner(expected: String, supplied: Any?, initialStatus: Boolean) {
     require((initialStatus && supplied == null) || supplied == expected) {
-        "Na 账号或连接已变化，请重新打开个人助理。"
+        t("Na 账号或连接已变化，请重新打开个人助理。", "The Na account or connection changed. Open the personal assistant again.")
     }
 }
 
@@ -161,7 +162,7 @@ internal suspend fun naPersonalHttpRequest(
     val gson = GsonBuilder().serializeNulls().create()
     val builder = Request.Builder().url(connection.apiBaseUrl + route.path).header("Accept", "application/json")
     val encoded = route.payload?.let { gson.toJson(it).toByteArray(Charsets.UTF_8) }
-    require(encoded == null || encoded.size <= (if (route.operation == "composio.settings.update") 2 else 1) * 1024 * 1024) { "Na 请求正文超过允许大小。" }
+    require(encoded == null || encoded.size <= (if (route.operation == "composio.settings.update") 2 else 1) * 1024 * 1024) { t("Na 请求正文超过允许大小。", "The Na request body is too large.") }
     val body = encoded?.let { bytes ->
         val delegate = bytes.toRequestBody("application/json".toMediaType())
         // OkHttp can follow a 503 + Retry-After: 0 despite disabled connection
@@ -182,7 +183,7 @@ internal suspend fun naPersonalHttpRequest(
             while (true) {
                 val length = stream.read(chunk)
                 if (length < 0) break
-                check(bytes.size() + length <= 2 * 1024 * 1024) { "Na 响应超过 2 MiB，请减少查询范围后重试。" }
+                check(bytes.size() + length <= 2 * 1024 * 1024) { t("Na 响应超过 2 MiB，请减少查询范围后重试。", "The Na response exceeds 2 MiB. Narrow the query and try again.") }
                 bytes.write(chunk, 0, length)
             }
         }
@@ -190,21 +191,21 @@ internal suspend fun naPersonalHttpRequest(
         val value = runCatching {
             gson.fromJson<Map<String, Any?>>(bytes.toByteArray().toString(Charsets.UTF_8), object : TypeToken<Map<String, Any?>>() {}.type)
         }.getOrNull()
-        if (response.code == 401) error("Na 访问授权已失效，请重新连接。")
+        if (response.code == 401) error(t("Na 访问授权已失效，请重新连接。", "The Na authorization expired. Connect again."))
         check(response.isSuccessful) {
             val public = naPersonalPublicError(response.code, value?.get("error"), connection.managed)
             route.payload.orEmpty().filterKeys { it in setOf("apiKey", "signingSecret", "secret") }
                 .values.filterIsInstance<String>().filter { it.isNotEmpty() }
                 .fold(public) { safe, submitted -> safe.replace(submitted, "[凭据已隐藏]") }
         }
-        check(value != null) { "Na 返回了无效的资源数据。" }
+        check(value != null) { t("Na 返回了无效的资源数据。", "Na returned invalid resource data.") }
         if (route.operation.endsWith(".authorize") && !(value["noAuth"] == true && value["connected"] == true)) {
             validateNaPersonalAuthorizationUrl(route.operation, value["url"])
         }
         when {
             route.operation.startsWith("composio.settings.") -> naPublicComposioSettings(value)
             route.operation.startsWith("composio.events.settings.") || route.operation in setOf("composio.events.webhook", "composio.events.webhookRemove") -> {
-                val settings = value["settings"] as? Map<*, *> ?: error("Na 返回了无效的事件设置。")
+                val settings = value["settings"] as? Map<*, *> ?: error(t("Na 返回了无效的事件设置。", "Na returned invalid event settings."))
                 val fields = setOf("enabled", "revision", "publicUrl", "signingSecretConfigured", "configured", "subscriptionId", "providerRegistered", "deliveryVerifiedAt", "requiresPublicEndpoint")
                 mapOf("settings" to settings.entries.filter { it.key in fields }.associate { it.key.toString() to it.value })
             }
@@ -214,18 +215,18 @@ internal suspend fun naPersonalHttpRequest(
 }
 
 internal fun validateNaPersonalAuthorizationUrl(operation: String, raw: Any?) {
-    require(raw is String) { "Na 未返回有效的授权地址。" }
+    require(raw is String) { t("Na 未返回有效的授权地址。", "Na did not return a valid authorization URL.") }
     val url = raw.toHttpUrl()
     val allowed = when (operation) {
         "composio.authorize" -> setOf("connect.composio.dev", "app.composio.dev")
         else -> emptySet()
     }
     require(url.scheme == "https" && url.host in allowed && url.port == 443 && url.username.isEmpty() && url.password.isEmpty()) {
-        "Na 返回的授权地址不受信任。"
+        t("Na 返回的授权地址不受信任。", "The authorization URL returned by Na is not trusted.")
     }
     if (operation == "composio.authorize") require(
         url.encodedPath.matches(Regex("/link/[A-Za-z0-9_-]+/?")) && url.query == null && url.fragment == null,
-    ) { "Na 返回的连接授权地址无效。" }
+    ) { t("Na 返回的连接授权地址无效。", "The connection authorization URL returned by Na is invalid.") }
 }
 
 /** Standalone Na deliberately returns public validation messages. Keep those
@@ -244,7 +245,9 @@ internal fun naPersonalPublicError(status: Int, raw: Any?, managed: Boolean): St
 /** Write-only project credentials never cross back into Flutter, including if
  * an older/custom service accidentally includes one in its settings payload. */
 internal fun naPublicComposioSettings(value: Map<String, Any?>): Map<String, Any?> {
-    val raw = value["settings"] as? Map<*, *> ?: error("Na 返回了无效的连接服务设置。")
+    val raw = value["settings"] as? Map<*, *> ?: error(t("Na 返回了无效的连接服务设置。", "Na returned invalid connection service settings."))
     val publicFields = setOf("enabled", "apiKeyConfigured", "configured", "toolkits", "authConfigs", "revision")
     return mapOf("settings" to raw.entries.filter { it.key in publicFields }.associate { it.key.toString() to it.value })
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

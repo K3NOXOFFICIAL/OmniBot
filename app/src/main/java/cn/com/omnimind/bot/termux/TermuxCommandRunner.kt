@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.termux
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.bot.App
 import cn.com.omnimind.bot.agent.AgentWorkspaceManager
@@ -56,7 +57,7 @@ object TermuxCommandBuilder {
 
     fun buildWrappedCommand(spec: TermuxCommandSpec): String {
         val normalizedCommand = spec.command.trim()
-        require(normalizedCommand.isNotEmpty()) { "command 不能为空" }
+        require(normalizedCommand.isNotEmpty()) { t("command 不能为空", "command cannot be empty") }
         val workingDirectory = spec.workingDirectory?.trim().orEmpty()
         return if (workingDirectory.isBlank()) {
             normalizedCommand
@@ -181,3 +182,5 @@ object TermuxCommandRunner {
         )
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

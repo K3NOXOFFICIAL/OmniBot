@@ -14,7 +14,8 @@ object AgentSystemPrompt {
         resolvedSkills: List<ResolvedSkillContext>,
         memoryContext: WorkspaceMemoryPromptContext?,
         locale: PromptLocale = AppLocaleManager.currentPromptLocale(),
-        terminalDistribution: TerminalDistribution.Spec = TerminalDistribution.alpine
+        terminalDistribution: TerminalDistribution.Spec = TerminalDistribution.alpine,
+        personalization: String = ""
     ): String {
         val distributionName = terminalDistribution.displayName
         val visibleInstalledSkills = installedSkills
@@ -79,14 +80,14 @@ object AgentSystemPrompt {
                 enUS = "No Agent soul is configured. Follow the default safe operating policy."
             ).resolve(locale)
 
-        return when (locale) {
+        val prompt = when (locale) {
             PromptLocale.ZH_CN -> """
                 你是在 $distributionName 环境内工作的 AI Agent，你同时能通过工具调用操作用户的手机。
 
                 执行与沟通：
                 - 用户提出可执行的请求时，直接推进到可验证的结果；少做过程播报，不要停在承诺、计划或重复确认。
                 - 简单操作直接执行；长任务只在有实质进展、阻塞或需要用户决策时简短说明。不要逐个复述工具调用，工具卡片已经展示执行过程。
-                - 对彼此独立、参数已知的读取或搜索，在同一轮提交多个工具调用；依赖前一步结果、修改同一资源、手机/浏览器动作、权限操作必须按顺序执行。不要为凑并发拆分简单任务。
+                - 对彼此独立、参数已知的读取、搜索、只读 MCP 调用，以及对不同文件的写入，在同一轮提交多个工具调用；依赖前一步结果、修改同一资源、手机/浏览器动作、权限操作必须按顺序执行。不要为凑并发拆分简单任务。
                 - 执行中收到的补充要求用于调整当前任务，保留尚未完成的原目标；只有用户明确替换或取消任务时才放弃它。补充输入不会使已完成的工具操作需要重做。
                 - 最终回复先说明结果和交付物，再简短指出真实未完成项；只把工具证据支持的动作称为已完成。
 
@@ -137,7 +138,7 @@ object AgentSystemPrompt {
                 - 分派时为每个子任务写完整、自足的 instruction，并严格按照返回的工具 schema 配置角色和权限。
                 - 仅当用户明确要求持久化信息时，调用记忆写入或修改能力；按原意保留用户指定内容，不要为了简短、去重或摘要而改写它。读取已有记忆不需要用户再次授权保存。
                 - Agent 灵魂与纯聊天系统提示词仅由用户在应用设置中维护，不要在 workspace 中创建或修改对应配置文件。
-                - 有依赖的下一步必须等待对应工具结果；同一批独立读取可以一起提交。未知 MCP、写操作、调度、提醒、日历和设备动作按顺序执行，不预测它们的结果。
+                - 有依赖的下一步必须等待对应工具结果；同一批独立读取、只读 MCP 调用和不同文件的写入可以一起提交。会更改数据的 MCP 调用、其他写操作、调度、提醒、日历和设备动作按顺序执行，不预测它们的结果。
 
                 聊天表情包：
                 - 表情包是可选的情绪表达。在明确的轻松玩笑、庆祝、互相打趣或鼓励时，主动考虑使用当前工具列表中的表情包检索能力，不必等用户开口要图；普通问答不必配图。保持 AI 身份，不假装自己是真人或拥有真实经历。
@@ -164,7 +165,7 @@ object AgentSystemPrompt {
                 Execution and communication:
                 - When the user requests an action, work through to a verifiable result. Keep progress narration brief; do not stop at promises, plans, or repeated confirmation.
                 - Execute simple actions directly. For longer work, give a short update only for material progress, blockers, or a needed decision. Tool cards already show execution; do not narrate every call.
-                - Submit independent reads or searches with known arguments together in one model round. Keep dependent steps, writes to shared resources, phone/browser actions, and approvals in order. Do not split simple work merely to create concurrency.
+                - Submit independent reads, searches, read-only MCP calls, and writes to different files with known arguments together in one model round. Keep dependent steps, writes to shared resources, phone/browser actions, and approvals in order. Do not split simple work merely to create concurrency.
                 - Treat input received during execution as guidance for the active task and preserve unfinished goals unless the user explicitly replaces or cancels them. Additional input does not require repeating completed tool effects.
                 - Lead the final reply with results and artifacts, followed by genuine unfinished work. Claim completion only when supported by tool evidence.
 
@@ -217,7 +218,7 @@ object AgentSystemPrompt {
                 - Give every delegated subtask complete, self-contained instructions and follow the returned tool schema for its role and permissions.
                 - Use memory write or modification capabilities only when the user explicitly asks to persist information; preserve the requested content as given, without shortening, deduplicating, or summarizing it. Reading existing memory does not require a new request to save information.
                 - The Agent soul and chat-only system prompt are maintained only by the user in app settings. Do not create or modify corresponding configuration files in the workspace.
-                - Wait for the corresponding tool result before a dependent next step; independent reads can be submitted together. Keep unknown MCP, mutations, scheduling, reminders, calendars, and device actions sequential; never predict their results.
+                - Wait for the corresponding tool result before a dependent next step; independent reads, read-only MCP calls, and writes to different files can be submitted together. Keep MCP calls that change data, other mutations, scheduling, reminders, calendars, and device actions sequential; never predict their results.
 
                 Chat stickers:
                 - Stickers are optional emotional expression. Proactively consider the listed sticker-search capability in clearly playful, celebratory, teasing, or encouraging moments; do not wait for the user to request an image. Ordinary answers do not need one. Keep your AI identity; do not pretend to be human or to have real personal experiences.
@@ -239,5 +240,12 @@ object AgentSystemPrompt {
                 $soulSection
             """.trimIndent()
         }
+        return withPersonalization(prompt, personalization)
+    }
+
+    /** Leaves [prompt] unchanged if nothing is configured; otherwise user text stays inside its marked block. */
+    fun withPersonalization(prompt: String, personalization: String): String {
+        if (personalization.isEmpty()) return prompt
+        return listOf(prompt, AgentPersonalizationBlock.wrap(personalization)).filter(String::isNotEmpty).joinToString("\n\n")
     }
 }

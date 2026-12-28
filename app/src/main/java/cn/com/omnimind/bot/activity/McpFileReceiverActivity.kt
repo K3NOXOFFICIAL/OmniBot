@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.activity
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -8,6 +9,7 @@ import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
+import cn.com.omnimind.baselib.i18n.LocalizedText
 import cn.com.omnimind.baselib.util.OmniLog
 import cn.com.omnimind.bot.mcp.McpFileInbox
 import cn.com.omnimind.bot.share.SharedOpenPreferenceStore
@@ -44,7 +46,11 @@ class McpFileReceiverActivity : ComponentActivity() {
         val mimeTypeHint = intent.type
         if (uris.isEmpty() && sharedText.isNullOrBlank()) {
             OmniLog.w(TAG, "No share content found in intent: ${intent.action}")
-            Toast.makeText(this, "未找到可分享的内容", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                LocalizedText("未找到可分享的内容", "No shareable content found").resolve(this),
+                Toast.LENGTH_SHORT
+            ).show()
             finish()
             return
         }
@@ -119,13 +125,13 @@ class McpFileReceiverActivity : ComponentActivity() {
                     )
                     Toast.makeText(
                         this@McpFileReceiverActivity,
-                        "已填入新对话，请确认后发送",
+                        t("已填入新对话，请确认后发送", "Added to a new conversation. Review it, then send"),
                         Toast.LENGTH_SHORT,
                     ).show()
                 } else {
                     Toast.makeText(
                         this@McpFileReceiverActivity,
-                        "分享内容处理失败",
+                        t("分享内容处理失败", "Could not process the shared content"),
                         Toast.LENGTH_SHORT,
                     ).show()
                 }
@@ -157,13 +163,13 @@ class McpFileReceiverActivity : ComponentActivity() {
                     )
                     Toast.makeText(
                         this@McpFileReceiverActivity,
-                        "已添加到 Workspace，请确认后发送",
+                        t("已添加到 Workspace，请确认后发送", "Added to the Workspace. Review it, then send"),
                         Toast.LENGTH_SHORT,
                     ).show()
                 } else {
                     Toast.makeText(
                         this@McpFileReceiverActivity,
-                        "分享内容处理失败",
+                        t("分享内容处理失败", "Could not process the shared content"),
                         Toast.LENGTH_SHORT,
                     ).show()
                 }
@@ -199,10 +205,10 @@ class McpFileReceiverActivity : ComponentActivity() {
                     )
                     val message = when {
                         workspaceUris.isNotEmpty() && receivedFileCount > 0 ->
-                            "已添加到 Workspace，并接收 ${receivedFileCount} 个文件"
-                        workspaceUris.isNotEmpty() -> "已添加到 Workspace，请确认后发送"
-                        receivedFileCount > 0 -> "已填入新对话，并接收 ${receivedFileCount} 个文件"
-                        else -> "已填入新对话，请确认后发送"
+                            t("已添加到 Workspace，并接收 ${receivedFileCount} 个文件", "Added to the Workspace. Files received: ${receivedFileCount}")
+                        workspaceUris.isNotEmpty() -> t("已添加到 Workspace，请确认后发送", "Added to the Workspace. Review it, then send")
+                        receivedFileCount > 0 -> t("已填入新对话，并接收 ${receivedFileCount} 个文件", "Added to a new conversation. Files received: ${receivedFileCount}")
+                        else -> t("已填入新对话，请确认后发送", "Added to a new conversation. Review it, then send")
                     }
                     Toast.makeText(
                         this@McpFileReceiverActivity,
@@ -212,13 +218,13 @@ class McpFileReceiverActivity : ComponentActivity() {
                 } else if (receivedFileCount > 0) {
                     Toast.makeText(
                         this@McpFileReceiverActivity,
-                        if (receivedFileCount == 1) "文件接收成功" else "已接收 ${receivedFileCount} 个文件",
+                        if (receivedFileCount == 1) t("文件接收成功", "File received") else t("已接收 ${receivedFileCount} 个文件", "${receivedFileCount} files received"),
                         Toast.LENGTH_SHORT,
                     ).show()
                 } else {
                     Toast.makeText(
                         this@McpFileReceiverActivity,
-                        "分享内容处理失败",
+                        t("分享内容处理失败", "Could not process the shared content"),
                         Toast.LENGTH_SHORT,
                     ).show()
                 }
@@ -233,13 +239,17 @@ class McpFileReceiverActivity : ComponentActivity() {
             withContext(Dispatchers.Main) {
                 if (receivedFileCount > 0) {
                     val message = if (receivedFileCount == 1) {
-                        "文件接收成功"
+                        t("文件接收成功", "File received")
                     } else {
-                        "已接收 ${receivedFileCount} 个文件"
+                        t("已接收 ${receivedFileCount} 个文件", "${receivedFileCount} files received")
                     }
                     Toast.makeText(this@McpFileReceiverActivity, message, Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(this@McpFileReceiverActivity, "文件接收失败", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        this@McpFileReceiverActivity,
+                        LocalizedText("文件接收失败", "File receive failed").resolve(this@McpFileReceiverActivity),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
                 finish()
             }
@@ -316,3 +326,5 @@ class McpFileReceiverActivity : ComponentActivity() {
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

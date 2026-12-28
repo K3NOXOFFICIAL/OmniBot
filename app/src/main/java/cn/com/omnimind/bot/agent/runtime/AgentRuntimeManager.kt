@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.runtime
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.permission.LocalNetworkPermission
 import android.os.Build
 import cn.com.omnimind.bot.App
@@ -9,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import cn.com.omnimind.bot.agent.AgentRuntimeUpgradeRequiredException
+import cn.com.omnimind.bot.agent.RuntimeTunables
 import com.ai.assistance.operit.terminal.TerminalManager
 import cn.com.omnimind.baselib.database.DatabaseHelper
 import cn.com.omnimind.baselib.llm.ModelProviderProfile
@@ -32,8 +34,10 @@ import cn.com.omnimind.bot.agent.AgentWorkspaceManager
 import cn.com.omnimind.bot.agent.AgentScheduleToolBridge
 import cn.com.omnimind.bot.agent.WorkspaceScheduledTaskScheduler
 import cn.com.omnimind.bot.mcp.McpServerManager
+import cn.com.omnimind.bot.terminal.EmbeddedTerminalLaunchHelper
 import cn.com.omnimind.bot.terminal.EmbeddedTerminalSetupManager
 import cn.com.omnimind.bot.task.runtime.TaskRuntime
+import cn.com.omnimind.bot.task.watchdog.TaskWatchdogRuntime
 import cn.com.omnimind.bot.util.TaskRuntimeSettings
 import com.rk.terminal.runtime.TerminalDistribution
 import com.rk.terminal.runtime.EmbeddedRuntimeInstaller
@@ -43,6 +47,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -188,6 +193,7 @@ class AgentRuntimeManager private constructor(
     private val historyRepository = AgentConversationHistoryRepository(appContext)
     private val remoteConfigStore = CodexRemoteBridgeConfigStore(appContext)
     private val acpAgentProfileStore = AcpAgentProfileStore(appContext)
+    private val personalization = AgentPersonalizationDelivery(acpAgentProfileStore)
     private val managedAgentUpdates = ManagedAgentUpdates(
         probe = { profiles, distributionId ->
             check(TerminalDistribution.selected().id == distributionId &&
@@ -216,7 +222,7 @@ class AgentRuntimeManager private constructor(
                     "agent_uninstall_terminal_unavailable", "The terminal environment is unavailable.",
                 )
             }
-            localRuntimeFor(profile.id).disconnect()
+            disconnectProcesses(profile.id)
             acpAgentProfileStore.clearHealth(profile.id)
             invalidateLocalProbeCache()
         },
@@ -244,7 +250,7 @@ class AgentRuntimeManager private constructor(
             return mapOf(
                 "deleted" to deleted,
                 "success" to deleted,
-                "summary" to if (deleted) "定时任务已删除" else "未找到要删除的定时任务"
+                "summary" to if (deleted) t("定时任务已删除", "Scheduled task deleted") else t("未找到要删除的定时任务", "The scheduled task to delete was not found")
             )
         }
     }
@@ -256,19 +262,40 @@ class AgentRuntimeManager private constructor(
     // opaque session ids across transports without duplicating lifecycle
     // reservation and terminal logic.
     private val turnOwnershipStore = AcpTurnOwnershipStore()
+    /** Keyed by [LocalAcpRuntime.processKey]. */
     private val localAcpRuntimes = ConcurrentHashMap<String, LocalAcpRuntime>()
+    private val contextLimits = AppliedContextLimits()
+    /** Limit of the conversation that starts the next process of an Agent. */
+    private val requestedContextLimits = ConcurrentHashMap<String, Int>()
 
-    private fun createLocalAcpRuntime(agentId: String): LocalAcpRuntime = LocalAcpRuntime(
+    /** Provider and model of the conversation that starts the next process of an Agent. */
+    private val requestedSelections = ConcurrentHashMap<String, AgentModelSelection>()
+    /** What each running process was launched with. Another conversation's choice never changes it. */
+    private val launchedProviders = ConcurrentHashMap<String, LaunchedProviders>()
+    private val launchLocks = ConcurrentHashMap<String, Mutex>()
+    /** Requests that need the running process of an Agent; it is not replaced under them. */
+    private val processReservations = AgentProcessReservations(AgentProcessLaunch::serves)
+    private val watchedProcesses = ConcurrentHashMap.newKeySet<String>()
+    /** A restore and the admission of a prompt of one session, so that it is never opened in two processes. */
+    private val sessionLocks = ConcurrentHashMap<String, Mutex>()
+    private val historyLock = ConversationHistoryLock()
+
+    private fun createLocalAcpRuntime(agentId: String, processKey: String): LocalAcpRuntime = LocalAcpRuntime(
         context = appContext,
         scope = scope,
         bindingRepository = bindingRepository,
         profileStore = acpAgentProfileStore,
         ownerAgentId = agentId,
+        processKey = processKey,
         prepareLaunchEnvironment = ::prepareLocalAcpLaunch,
         resolveSessionMcpEnabled = { profile, providerAccess ->
             AcpHarnessAdapters.forProfile(profile)
-                .supportsSessionMcp(providerAccess?.credentials ?: currentAgentProviderCredentials())
+                .supportsSessionMcp(
+                    providerAccess?.credentials
+                        ?: AgentDispatchConfiguration.providerCredentials(launchedProviders[processKey]?.selection),
+                )
         },
+        hostSetsModelBeforePrompt = ::isExternalSharedAgent,
         prepareSharedProviderBinding = ::prepareSharedProviderBinding,
         buildHandoffContext = ::buildLocalAcpHandoffContext,
         scheduleToolBridge = xiaowanScheduleToolBridge,
@@ -279,14 +306,29 @@ class AgentRuntimeManager private constructor(
             )
         },
         serverRequestOwners = pendingAcpServerRequests,
-        turnOwnership = AcpTurnOwnershipRegistry(turnOwnershipStore, agentId),
+        turnOwnership = AcpTurnOwnershipRegistry(turnOwnershipStore, processKey),
         onMessage = ::handleServerMessage
     )
 
-    private fun localRuntimeFor(agentId: String): LocalAcpRuntime {
+    /** The primary process of the Agent, or the one with [processKey]. */
+    private fun localRuntimeFor(agentId: String, processKey: String = agentId): LocalAcpRuntime {
         val profile = acpAgentProfileStore.requireProfile(agentId)
         require(profile.id != NA_AGENT_ID) { "Na owns its cloud transport." }
-        return localAcpRuntimes.computeIfAbsent(profile.id, ::createLocalAcpRuntime)
+        return localAcpRuntimes.computeIfAbsent(processKey) { createLocalAcpRuntime(profile.id, it) }
+    }
+
+    private fun processKeysOf(agentId: String): List<String> = localAcpRuntimes.keys.filter { isProcessOf(agentId, it) }
+
+    private suspend fun disconnectProcesses(agentId: String) {
+        processKeysOf(agentId).forEach { localAcpRuntimes[it]?.disconnect() }
+    }
+
+    /** The process that runs a turn of this session or has it open. */
+    private fun processWithSession(agentId: String, sessionId: String?): String? {
+        if (sessionId == null) return null
+        val keys = processKeysOf(agentId)
+        return keys.firstOrNull { localAcpRuntimes[it]?.activeTurnIdForSession(sessionId) != null }
+            ?: keys.firstOrNull { localAcpRuntimes[it]?.ownsSession(sessionId) == true }
     }
 
     private fun allLocalRuntimes(): List<LocalAcpRuntime> = localAcpRuntimes.values.toList()
@@ -428,7 +470,9 @@ class AgentRuntimeManager private constructor(
         val remoteConfig = remoteConfigStore.read()
         val remote = agentId == REMOTE_CODEX_AGENT_ID
         val profile = if (remote) null else acpAgentProfileStore.requireProfile(agentId)
-        val local = if (remote) null else localAcpRuntimes[agentId]
+        val local = if (remote) null else localAcpRuntimes[agentId]?.takeIf { it.isConnected }
+            ?: processKeysOf(agentId).firstNotNullOfOrNull { key -> localAcpRuntimes[key]?.takeIf { it.isConnected } }
+            ?: localAcpRuntimes[agentId]
         val connected = if (remote) session?.isRunning == true else local?.let {
             it.isConnected && (it.connectionDistributionId == null ||
                 it.connectionDistributionId == TerminalDistribution.selected().id)
@@ -508,43 +552,353 @@ class AgentRuntimeManager private constructor(
             }
         } else {
             acpAgentProfileStore.requireProfile(agentId)
-            localAcpRuntimes[agentId]?.disconnect()
+            disconnectProcesses(agentId)
             localProbeCache.remove(agentId)
         }
         return status(agentId)
     }
 
     /**
-     * Provider credentials and the scene model binding are launch inputs for
-     * every shared-provider Harness. Once either changes, the old process and
-     * Xiaowan's in-process session snapshot are stale. Tear down only the
-     * affected local runtime; the next ACP request reconnects from the new
-     * canonical configuration.
+     * The address and key of a Provider are launch inputs. After an edit each Agent process that has
+     * this Provider is stale and reconnects on its next request. A running reply keeps its process
+     * until it ends, and Agents that run on another Provider are not touched.
      */
-    suspend fun invalidateSharedProviderRuntime(changedProviderProfileId: String? = null) {
+    suspend fun invalidateSharedProviderRuntime(changedProviderProfileId: String) {
+        val changedId = changedProviderProfileId.trim()
+        val affected = acpAgentProfileStore.list().filter(AcpAgentProfileStore::usesSharedProvider)
+            .flatMap { processKeysOf(it.id) }
+            .filter { key ->
+                localAcpRuntimes[key]?.isConnected == true &&
+                    launchedProviders[key].let { it == null || it.selection == null || changedId in it.profileIds }
+            }
+        if (affected.isEmpty()) return
+        invalidateLocalProbeCache()
+        val busy = affected.filterNot { disconnectIdleRuntime(it) }
+        if (busy.isEmpty()) return
+        scope.launch {
+            disconnectWhenIdle(busy, isBusy = ::isProcessBusy, disconnect = ::disconnectIdleRuntime)
+        }
+    }
+
+    private fun isProcessBusy(processKey: String): Boolean = usedByOthers(processKey, ownUses = 0)
+
+    /** True while a reply runs or more than [ownUses] requests need the process. */
+    private fun usedByOthers(processKey: String, ownUses: Int): Boolean =
+        localAcpRuntimes[processKey]?.hasActiveTurns() == true || processReservations.usersOf(processKey) > ownUses
+
+    private fun processBusy(profile: AcpAgentProfile): Throwable =
+        cn.com.omnimind.bot.agent.AgentRuntimeErrorSupport.acpSessionBusy(
+            "acp_session_busy: " + t(
+                "${profile.name} 正在使用另一个模型或提供商回复其他对话。请在该回复结束后重新发送。",
+                "${profile.name} is replying in another chat with a different Provider or model. " +
+                    "Send this message again when that reply has finished.",
+            ),
+        )
+
+    private fun launchLock(processKey: String): Mutex = launchLocks.computeIfAbsent(processKey) { Mutex() }
+
+    /** False when a reply runs, or started while this waited for the lock. */
+    private suspend fun disconnectIdleRuntime(processKey: String): Boolean = launchLock(processKey).withLock {
+        // The launch lock comes first: a process that another chat launches now is not idle.
         sessionMutex.withLock {
-            val activeProfiles = acpAgentProfileStore.list().filter { profile ->
-                AcpAgentProfileStore.usesSharedProvider(profile) &&
-                    localAcpRuntimes[profile.id]?.isConnected == true
-            }
-            if (activeProfiles.isEmpty()) return@withLock
-            val boundProviderId = SceneModelBindingStore
-                .getBinding("scene.dispatch.model")
-                ?.providerProfileId
-                ?.trim()
-            if (!changedProviderProfileId.isNullOrBlank() &&
-                boundProviderId != changedProviderProfileId.trim()
-            ) {
-                return@withLock
-            }
+            if (isProcessBusy(processKey)) return@withLock false
             invalidateLocalProbeCache()
-            // Provider credentials and the dispatch model are launch inputs.
-            // Do not let a later reconnect reuse an environment assembled
-            // from the previous Provider binding.
-            activeProfiles.forEach { profile ->
-                localRuntimeFor(profile.id).disconnect()
+            localAcpRuntimes[processKey]?.disconnect()
+            true
+        }
+    }
+
+    /** A process of its own, so that this chat never waits for a reply of another one or changes it. */
+    private fun mayHaveAdditionalProcess(profile: AcpAgentProfile): Boolean =
+        isExternalSharedAgent(profile) && additionalAgentProcessHome(profile, "check") != null
+
+    private suspend fun processLaunchFor(identity: AcpRequestIdentity, needsProvider: Boolean): AgentProcessLaunch {
+        val selection = requestSelection(identity, emptyMap())
+        return AgentProcessLaunch(
+            selection = selection,
+            // A conversation without a limit of its own gets the Agent's, not the last one chosen elsewhere.
+            contextLimit = identity.conversationId?.let { storedContextLimit(it) ?: NO_CONTEXT_LIMIT },
+            providerIds = setOfNotNull(selection?.providerProfileId),
+            needsProvider = needsProvider,
+        )
+    }
+
+    /** What the connected process runs with. */
+    private fun launchOf(processKey: String): AgentProcessLaunch {
+        val launched = launchedProviders[processKey]
+        return AgentProcessLaunch(
+            launched?.selection, contextLimits.launchLimit(processKey) ?: NO_CONTEXT_LIMIT, launched?.profileIds,
+        )
+    }
+
+    private fun isUsable(runtime: LocalAcpRuntime): Boolean = runtime.isConnected &&
+        (runtime.connectionDistributionId == null ||
+            runtime.connectionDistributionId == TerminalDistribution.selected().id)
+
+    /** Reserves the process for one request. [held] is the one that this request has already. */
+    private fun reserveProcess(
+        profile: AcpAgentProfile,
+        needs: AgentProcessLaunch,
+        sessionId: String?,
+        held: String? = null,
+    ): String {
+        val key = processReservations.reserve(
+            primaryKey = profile.id,
+            needs = needs,
+            held = held,
+            newKey = {
+                nextProcessKey(profile.id) { localAcpRuntimes.containsKey(it) || processReservations.usersOf(it) > 0 }
+            },
+        ) {
+            processKeysOf(profile.id).mapNotNull { key ->
+                val runtime = localAcpRuntimes[key] ?: return@mapNotNull null
+                AgentProcessView(
+                    key = key,
+                    launchedWith = if (isUsable(runtime)) launchOf(key) else null,
+                    hasActiveTurns = runtime.hasActiveTurns(),
+                    holdsTurn = sessionId?.let(runtime::activeTurnIdForSession) != null,
+                    holdsSession = sessionId != null && runtime.ownsSession(sessionId),
+                )
             }
         }
+        // Only the chat's own running reply keeps it in a process that does not fit.
+        if (processReservations.planned(key) == null && localAcpRuntimes[key]?.let(::isUsable) == true &&
+            !launchOf(key).serves(needs)
+        ) {
+            if (held == null) processReservations.release(key)
+            throw processBusy(profile)
+        }
+        if (key != profile.id && watchedProcesses.add(key)) scope.launch {
+            stopAfterIdle(
+                isBusy = { isProcessBusy(key) },
+                uses = { processReservations.usesOf(key) },
+                stop = {
+                    runCatching { stopAdditionalProcess(key) }.onFailure {
+                        if (it is CancellationException) throw it
+                        Log.w("AgentRuntimeManager", "Stopping an idle Agent process failed: ${it.message}")
+                    }.getOrDefault(false)
+                },
+            )
+        }
+        return key
+    }
+
+    private suspend fun stopAdditionalProcess(key: String): Boolean = launchLock(key).withLock {
+        processReservations.stopIfUnused(key, { localAcpRuntimes[key]?.hasActiveTurns() == true }) {
+            localAcpRuntimes[key]?.disconnect()
+            launchedProviders.remove(key)
+            watchedProcesses.remove(key)
+            localAcpRuntimes.remove(key)
+        }
+    }
+
+    /** One session is open in one process only, or a later request could continue an old copy. */
+    private suspend fun releaseSessionElsewhere(
+        agentId: String,
+        processKey: String,
+        sessionId: String?,
+        conversationId: Long?,
+    ) {
+        if (sessionId == null) return
+        processKeysOf(agentId).filter { it != processKey }.forEach { key ->
+            val runtime = localAcpRuntimes[key]?.takeIf { it.ownsSession(sessionId) } ?: return@forEach
+            runtime.releaseSession(sessionId)
+            conversationId?.let { contextLimits.sessionReplaced(key, it) }
+        }
+    }
+
+    /** The primary process lists the sessions; another one can have them open or be replying in them. */
+    private fun withSessionStates(agentId: String, result: Any?): Any? {
+        if (result !is Map<*, *> || processKeysOf(agentId).size < 2) return result
+        return result.mapValues { (_, entries) ->
+            (entries as? List<*>)?.map { entry ->
+                val sessionId = (entry as? Map<*, *>)?.get("threadId")?.toString()
+                val runtime = processWithSession(agentId, sessionId)?.takeIf { it != agentId }?.let(localAcpRuntimes::get)
+                if (entry !is Map<*, *> || runtime == null) return@map entry
+                val turnId = runtime.activeTurnIdForSession(sessionId)
+                entry + mapOf("loaded" to true, "active" to (turnId != null), "activeTurnId" to turnId)
+            } ?: entries
+        }
+    }
+
+    /** Requests such as a session load end soon. Waiting for them saves an additional process. */
+    private suspend fun awaitShortRequests(processKey: String, ownUses: Int, needs: AgentProcessLaunch) {
+        val runtime = localAcpRuntimes[processKey] ?: return
+        withTimeoutOrNull(PROVIDER_CHANGE_WAIT_MS) {
+            while (runtime.isConnected && usedByOthers(processKey, ownUses) && !runtime.hasActiveTurns() &&
+                !launchOf(processKey).serves(needs)
+            ) kotlinx.coroutines.delay(100)
+        }
+    }
+
+    private fun conversationSelection(identity: AcpRequestIdentity): AgentModelSelection? =
+        AgentDispatchConfiguration.selection(ConversationModelSelections.read(appContext, identity.conversationId))
+
+    private fun isExternalSharedAgent(profile: AcpAgentProfile): Boolean =
+        AcpAgentProfileStore.usesSharedProvider(profile) &&
+            AcpAgentProfileStore.officialRuntime(profile)?.embedded != true
+
+    /**
+     * Before a new session or a prompt: a process that was launched for another Provider is replaced,
+     * but never under a reply of another conversation. Only for an Agent without additional processes.
+     */
+    private suspend fun ensureConversationProvider(
+        profile: AcpAgentProfile,
+        identity: AcpRequestIdentity,
+        ownUses: Int,
+    ) {
+        if (!isExternalSharedAgent(profile)) return
+        val runtime = localRuntimeFor(profile.id)
+        val wanted = conversationSelection(identity) ?: return
+        fun mismatch() = runtime.isConnected &&
+            needsProviderRelaunch(launchedProviders[profile.id]?.profileIds, wanted)
+        if (!mismatch()) return
+        sessionMutex.withLock {
+            if (!mismatch()) return
+            if (usedByOthers(profile.id, ownUses)) {
+                throw processBusy(profile)
+            }
+            runtime.disconnect()
+            invalidateLocalProbeCache()
+        }
+    }
+
+    /**
+     * Some Agents know their launch model only by an alias and refuse another model of the same Provider.
+     * Before a prompt, such a chat needs a process that is launched with its model.
+     */
+    private suspend fun refusesModel(
+        profile: AcpAgentProfile,
+        identity: AcpRequestIdentity,
+        processKey: String,
+        args: Map<String, Any?>,
+    ): Boolean {
+        if (!isExternalSharedAgent(profile) || identity.conversationId == null) return false
+        val wanted = requestSelection(identity, args) ?: return false
+        val launched = launchedProviders[processKey]?.selection
+        if (launched == null || wanted == launched) return false
+        val refused = runCatching {
+            localRuntimeFor(profile.id, processKey).prepareRequest(
+                "session/set_config_option", args + mapOf("configId" to "model", "value" to wanted.modelId),
+            )()
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.isFailure
+        // Without a session there was nothing that could refuse the model.
+        return refused && (!usedByOthers(processKey, ownUses = 1) || sessionIdOf(identity) != null)
+    }
+
+    /**
+     * The chat page keeps a record of its choice. A client without one, such as the web chat, chooses in the
+     * session, and that choice is kept with its Provider. All others use the Dispatch model.
+     */
+    private suspend fun requestSelection(identity: AcpRequestIdentity, args: Map<String, Any?>): AgentModelSelection? {
+        val recorded = ConversationModelSelections.read(appContext, identity.conversationId)
+        val dispatch = AgentDispatchConfiguration.selection(recorded) ?: return null
+        if (recorded != null) return dispatch
+        return sessionSelection(identity)?.takeIf { it.providerProfileId == dispatch.providerProfileId }
+            ?: dispatch.copy(modelId = args.stringValue("model") ?: dispatch.modelId)
+    }
+
+    private suspend fun sessionIdOf(identity: AcpRequestIdentity): String? =
+        identity.conversationId?.let { bindingRepository.getBindingByConversationId(it)?.threadId }
+
+    private suspend fun sessionSelection(identity: AcpRequestIdentity): AgentModelSelection? {
+        val saved = identity.conversationId?.let { bindingRepository.sessionSettings(it) }?.configuration ?: return null
+        return AgentModelSelection(
+            saved[SESSION_PROVIDER_KEY] ?: return null, saved[SESSION_MODEL_KEY] ?: return null,
+        )
+    }
+
+    private suspend fun rememberSessionSelection(identity: AcpRequestIdentity, selection: AgentModelSelection) {
+        val sessionId = sessionIdOf(identity) ?: return
+        acpAgentProfileStore.saveSessionConfiguration(
+            sessionId,
+            acpAgentProfileStore.sessionConfiguration(sessionId) + mapOf(
+                SESSION_PROVIDER_KEY to selection.providerProfileId, SESSION_MODEL_KEY to selection.modelId,
+            ),
+        )
+    }
+
+    /** A client without a record can name the model only when it opens the session. */
+    private suspend fun rememberRequestedModel(
+        profile: AcpAgentProfile,
+        identity: AcpRequestIdentity,
+        args: Map<String, Any?>,
+    ) {
+        if (!isExternalSharedAgent(profile)) return
+        val modelId = args.stringValue("model") ?: return
+        val provider = conversationSelection(identity)?.providerProfileId ?: return
+        rememberSessionSelection(identity, AgentModelSelection(provider, modelId))
+    }
+
+    /** Adds the conversation's own model, in the words of the Agent, to a request that needs it. */
+    private suspend fun withConversationModel(
+        profile: AcpAgentProfile,
+        identity: AcpRequestIdentity,
+        processKey: String,
+        args: Map<String, Any?>,
+    ): Map<String, Any?> {
+        if (!isExternalSharedAgent(profile)) return args
+        val selection = requestSelection(identity, args) ?: return args
+        val wire = selection.modelId
+        return args + mapOf(
+            "model" to wire,
+            CONVERSATION_MODEL_ARG to wire,
+            CONVERSATION_MODEL_IS_LAUNCH_ARG to (selection == launchedProviders[processKey]?.selection),
+        )
+    }
+
+    private suspend fun setConversationModel(
+        profile: AcpAgentProfile,
+        identity: AcpRequestIdentity,
+        processKey: String,
+        args: Map<String, Any?>,
+    ): Any? {
+        val runtime = localRuntimeFor(profile.id, processKey)
+        val modelId = args["value"]?.toString()?.trim().orEmpty()
+        val provider = conversationSelection(identity)?.providerProfileId
+        if (!isExternalSharedAgent(profile) || modelId.isEmpty() || provider == null) {
+            return runtime.prepareRequest("session/set_config_option", args)()
+        }
+        val selection = AgentModelSelection(provider, modelId)
+        val response = runtime.prepareRequest(
+            "session/set_config_option", args + ("value" to selection.modelId),
+        )()
+        rememberSessionSelection(identity, selection)
+        return response
+    }
+
+    /** The conversation's own limit; null while the user never chose one for it, so Agent defaults stay. */
+    private suspend fun storedContextLimit(conversationId: Long): Int? {
+        val stored = DatabaseHelper.getConversationById(conversationId)?.promptTokenThreshold
+            ?.takeIf { it > 0 } ?: return null
+        return stored.takeIf { UserContextLimits.isChosen(appContext, conversationId, it) }
+    }
+
+    /**
+     * A running Agent serves many conversations. Before a prompt, give this one its
+     * stored limit when its session or process holds another value, never during a turn.
+     * True when only a launch can do that.
+     */
+    private suspend fun contextLimitNeedsLaunch(
+        processKey: String,
+        identity: AcpRequestIdentity,
+        args: Map<String, Any?>,
+    ): Boolean {
+        val conversationId = identity.conversationId ?: return false
+        val profile = acpAgentProfileStore.requireProfile(identity.agentId)
+        val runtime = localRuntimeFor(profile.id, processKey)
+        if (!runtime.isConnected || AcpAgentProfileStore.officialRuntime(profile)?.embedded == true) return false
+        // The process holds the limit of the conversation that launched it. This one can have none.
+        val limit = storedContextLimit(conversationId) ?: return contextLimits.launchLimit(processKey) != null
+        if (contextLimits.current(processKey, conversationId) == limit) return false
+        val applied = runCatching {
+            runtime.prepareRequest(
+                "session/set_config_option",
+                args + mapOf("configId" to "context_window", "value" to limit.toString()),
+            )()
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.isSuccess
+        if (applied) contextLimits.applied(processKey, conversationId, limit)
+        return !applied && readsContextLimitAtLaunch(profile)
     }
 
     /**
@@ -556,12 +910,7 @@ class AgentRuntimeManager private constructor(
     suspend fun invalidateMcpConfiguration() {
         sessionMutex.withLock {
             invalidateLocalProbeCache()
-            val connectedProfiles = acpAgentProfileStore.list().filter { profile ->
-                localAcpRuntimes[profile.id]?.isConnected == true
-            }
-            connectedProfiles.forEach { profile ->
-                localRuntimeFor(profile.id).disconnect()
-            }
+            allLocalRuntimes().filter { it.isConnected }.forEach { it.disconnect() }
         }
     }
 
@@ -575,21 +924,8 @@ class AgentRuntimeManager private constructor(
         synchronized(this) {
             idleMcpReload?.cancel()
             idleMcpReload = scope.launch {
-                val connected = acpAgentProfileStore.list().map { it.id }
-                    .filter { localAcpRuntimes[it]?.isConnected == true }
-                disconnectWhenIdle(
-                    connected,
-                    isBusy = { localAcpRuntimes[it]?.hasActiveTurns() == true },
-                    disconnect = { id ->
-                        sessionMutex.withLock {
-                            // A turn may have started while this waited for the lock.
-                            if (localAcpRuntimes[id]?.hasActiveTurns() == true) return@withLock false
-                            invalidateLocalProbeCache()
-                            localAcpRuntimes[id]?.disconnect()
-                            true
-                        }
-                    },
-                )
+                val connected = localAcpRuntimes.keys.filter { localAcpRuntimes[it]?.isConnected == true }
+                disconnectWhenIdle(connected, isBusy = ::isProcessBusy, disconnect = ::disconnectIdleRuntime)
             }
         }
     }
@@ -599,7 +935,7 @@ class AgentRuntimeManager private constructor(
         return try {
             val response = AcpLegacyCompatibilityAdapter.adaptResponse(
                 compatibilityRequest,
-                handleCanonicalMethod(compatibilityRequest.method, compatibilityRequest.args),
+                handleWatchedMethod(compatibilityRequest.method, compatibilityRequest.args),
             )
             if (compatibilityRequest.method in setOf("session/load", "session/resume") && response is Map<*, *>) {
                 withContext(Dispatchers.Default) {
@@ -615,6 +951,83 @@ class AgentRuntimeManager private constructor(
         }
     }
 
+    /** Only for Agents that the watchdog knows, so not for Na. */
+    private suspend fun hasActiveTurn(conversationId: Long): Boolean {
+        val sessionId = bindingRepository.getBindingByConversationId(conversationId)?.threadId
+        return sessionId != null && allLocalRuntimes().any { it.activeTurnIdForSession(sessionId) != null } ||
+            remoteSessionWithTurn(conversationId) != null
+    }
+
+    private fun remoteSessionWithTurn(conversationId: Long): String? = sessionConversationIds.entries
+        .firstOrNull { (session, id) -> id == conversationId && remoteTurnOwnership.activeTurnId(session) != null }?.key
+
+    /** Runs [block] while no prompt of the conversation can run, or refuses when one does. */
+    internal suspend fun <T> whileIdle(conversationId: Long, block: suspend () -> T): T =
+        historyLock.change(conversationId, ::hasActiveTurn, block)
+
+    /**
+     * Lets [remove] delete messages, and the Agent forgets them: the next prompt starts a session that
+     * knows only the stored history. [remove] calls its argument in its transaction.
+     */
+    internal suspend fun forgetMessages(conversationId: Long, remove: suspend (suspend () -> Unit) -> Unit) =
+        whileIdle(conversationId) {
+            // An interrupted prompt that waits for its continuation would bring the deleted one back.
+            TaskWatchdogRuntime.get(appContext).forget(conversationId)
+            val sessionId = bindingRepository.getBindingByConversationId(conversationId)?.threadId
+            bindingRepository.forgetSession(conversationId, remove)
+            val agentId = sessionId?.let(acpAgentProfileStore::agentIdForSession)
+                ?: acpAgentProfileStore.agentIdForConversation(conversationId)
+            if (sessionId != null && agentId != null) processKeysOf(agentId).forEach { key ->
+                // The messages are gone already. A dead Agent process must not report that they are not.
+                try {
+                    contextLimits.sessionReplaced(key, conversationId)
+                    localAcpRuntimes[key]?.forgetSession(sessionId)
+                } catch (error: Exception) {
+                    coroutineContext.ensureActive()
+                    Log.w("AgentRuntimeManager", "Unable to close a forgotten ACP session: ${error.javaClass.simpleName}")
+                }
+            }
+        }
+
+    /** Stops the prompt of a conversation, like the stop button of its chat. */
+    internal suspend fun stopConversation(conversationId: Long) {
+        val sessionId = remoteSessionWithTurn(conversationId)
+            ?: bindingRepository.getBindingByConversationId(conversationId)?.threadId
+        // Without a session the Agent still starts, and forgetting the task cancels its prompt.
+        if (sessionId == null) TaskWatchdogRuntime.get(appContext).forget(conversationId, hasTurn = false)
+        else handleMethod("session/cancel", mapOf("conversationId" to conversationId, "sessionId" to sessionId))
+    }
+
+    /** Every prompt of the app passes here, so the watchdog knows each task that has not ended. */
+    private suspend fun handleWatchedMethod(method: String, args: Map<String, Any?>): Any? {
+        fun agentOf(conversationId: Long) = acpAgentProfileStore.agentIdForConversation(conversationId)
+        val prompted = args.longValue("conversationId").takeIf { method == "session/prompt" }
+        // Na works in the cloud, whatever happens to this app, and finds its run again by itself.
+        if (prompted != null && (agentOf(prompted) ?: args.stringValue("agentId")) != NA_AGENT_ID) {
+            return historyLock.prompt(prompted) {
+                // A caller that still names a forgotten session continues in the new one.
+                val named = args.stringValue("sessionId") ?: args.stringValue("threadId")
+                val current = if (named != null && acpAgentProfileStore.isSessionForgotten(named)) {
+                    args - setOf("sessionId", "threadId")
+                } else args
+                TaskWatchdogRuntime.get(appContext)
+                    .watch(current, ::hasActiveTurn) { handleCanonicalMethod(method, it) }
+            }
+        }
+        if (method == "disconnect") {
+            val watchdog = TaskWatchdogRuntime.get(appContext)
+            watchdog.conversationIds().filter { agentOf(it) == args.stringValue("agentId") }
+                .forEach { watchdog.forget(it, hasActiveTurn(it)) }
+        }
+        if (method in SESSION_ENDING_METHODS) {
+            val conversationId = args.longValue("conversationId")
+                ?: (args.stringValue("sessionId") ?: args.stringValue("threadId"))
+                    ?.let { bindingRepository.getBindingByThreadId(it)?.conversationId }
+            conversationId?.let { TaskWatchdogRuntime.get(appContext).forget(it, hasActiveTurn(it)) }
+        }
+        return handleCanonicalMethod(method, args)
+    }
+
     /**
      * Canonical ACP application surface. Legacy names are normalized before
      * entering this method, so new business code cannot accidentally create
@@ -625,7 +1038,7 @@ class AgentRuntimeManager private constructor(
         // Registry and transport configuration have no selected Agent. They do
         // not enter an ACP process merely to inspect or maintain their data.
         when (method) {
-            "agent/list", "agent/refresh", "agent/checkUpdates", "agent/save", "agent/delete",
+            "agent/list", "agent/refresh", "agent/checkUpdates", "agent/save", "agent/duplicate", "agent/ownLogin", "agent/delete",
             "agent/uninstall", "agent/test", "agent/prepare" -> return handleAgentDirectory(method, canonicalArgs)
             "agent/select", "connect" -> throw UnsupportedOperationException(
                 "$method is no longer supported; address an Agent through the ACP session surface.",
@@ -655,9 +1068,13 @@ class AgentRuntimeManager private constructor(
                 "agent/auth/logout" -> return logoutAgentAuth(ownedArgs)
                 "model/list" -> if (AcpAgentProfileStore.usesSharedProvider(
                     acpAgentProfileStore.requireProfile(identity.agentId),
-                )) return listAuthoritativeProviderModels()
+                )) return listAuthoritativeProviderModels(conversationSelection(identity))
             }
-            val runtime = localRuntimeFor(identity.agentId)
+            val steered = if (method != "_session/steering") null else processWithSession(
+                identity.agentId, ownedArgs.stringValue("sessionId") ?: ownedArgs.stringValue("threadId")
+                    ?: sessionIdOf(identity),
+            )
+            val runtime = localRuntimeFor(identity.agentId, steered ?: identity.agentId)
             // Resolve the operation before process admission. Unknown methods
             // cannot launch an Agent as a side effect of reporting an error.
             val operation = runtime.prepareRequest(method, ownedArgs)
@@ -669,8 +1086,7 @@ class AgentRuntimeManager private constructor(
                 // here could move an old correction into a new transport.
                 return operation()
             }
-            ensureLocalAcpConnected(method, ownedArgs, identity)
-            return operation()
+            return runLocalAcpRequest(method, ownedArgs, identity, operation)
         }
         // Remote is an explicitly addressed PC Bridge. Enabling its settings
         // cannot redirect a local Conversation or a local Codex session here.
@@ -717,6 +1133,114 @@ class AgentRuntimeManager private constructor(
         }
     }
 
+    /** [operation] is the request on the primary process. */
+    private suspend fun runLocalAcpRequest(
+        method: String,
+        args: Map<String, Any?>,
+        identity: AcpRequestIdentity,
+        operation: suspend () -> Any?,
+        ownsSessionLock: Boolean = false,
+    ): Any? {
+        val profile = acpAgentProfileStore.requireProfile(identity.agentId)
+        val runsModel = method == "session/new" || method == "session/prompt"
+        val setsModel = method == "session/set_config_option" && args.stringValue("configId") == "model"
+        val sessionId = sessionIdOf(identity) ?: args.stringValue("sessionId") ?: args.stringValue("threadId")
+        val additional = mayHaveAdditionalProcess(profile)
+        val sessionLock = sessionId?.takeIf { additional }?.let { sessionLocks.computeIfAbsent(it) { Mutex() } }
+        if (sessionLock != null && !ownsSessionLock && (method == "session/load" || method == "session/resume")) {
+            return sessionLock.withLock { runLocalAcpRequest(method, args, identity, operation, ownsSessionLock = true) }
+        }
+        var needs = processLaunchFor(identity, needsProvider = isExternalSharedAgent(profile) && (runsModel || setsModel))
+        var key = profile.id
+        // The network fetch of a model list refresh must not hold back the other conversations.
+        val launchArgs = args - "refreshConfig"
+        suspend fun connect(ownUses: Int) {
+            if (!additional && (runsModel || setsModel)) ensureConversationProvider(profile, identity, ownUses)
+            ensureLocalAcpConnected(method, launchArgs, identity, key)
+            if (additional) releaseSessionElsewhere(profile.id, key, sessionId, identity.conversationId)
+        }
+        suspend fun enterReservedProcess() {
+            launchLock(key).withLock { connect(ownUses = 1) }
+            // The process can end between the choice and the launch, and another chat can launch it first.
+            repeat(MAX_PROCESS_CHOICES) {
+                if (launchOf(key).serves(needs.copy(needsLimit = false, needsModel = false))) return
+                key = reserveProcess(profile, needs, sessionId, held = key)
+                launchLock(key).withLock { connect(ownUses = 1) }
+            }
+            if (!launchOf(key).serves(needs.copy(needsLimit = false, needsModel = false))) throw processBusy(profile)
+        }
+        suspend fun admit(block: suspend () -> Unit) {
+            if (sessionLock == null || !runsModel) block() else sessionLock.withLock { block() }
+        }
+        /** The process of this request cannot take over [next] while it runs. */
+        suspend fun launchAgain(next: AgentProcessLaunch) {
+            needs = next
+            if (additional) {
+                awaitShortRequests(key, ownUses = 1, needs = next)
+                admit {
+                    key = reserveProcess(profile, next, sessionId, held = key)
+                    enterReservedProcess()
+                }
+                return
+            }
+            launchLock(key).withLock {
+                if (!usedByOthers(key, ownUses = 1)) localRuntimeFor(profile.id).disconnect()
+                else if (next.needsModel) throw processBusy(profile)
+                connect(ownUses = 1)
+            }
+        }
+        // One conversation at a time decides about the process, so the check and the launch belong together.
+        if (!additional && args["refreshConfig"] == true) {
+            launchLock(key).withLock { connect(ownUses = 0) }
+            ensureLocalAcpConnected(method, args, identity, key)
+        }
+        if (runsModel || setsModel) {
+            awaitShortRequests(processWithSession(profile.id, sessionId) ?: key, ownUses = 0, needs = needs)
+        }
+        if (additional) {
+            var reserved = false
+            try {
+                admit {
+                    key = reserveProcess(profile, needs, sessionId)
+                    reserved = true
+                    enterReservedProcess()
+                }
+                if (args["refreshConfig"] == true) ensureLocalAcpConnected(method, args, identity, key)
+            } catch (error: Throwable) {
+                if (reserved) processReservations.release(key)
+                throw error
+            }
+        } else {
+            launchLock(key).withLock {
+                connect(ownUses = 0)
+                processReservations.hold(key)
+            }
+        }
+        try {
+            if (method == "session/prompt") {
+                val replying = sessionId?.let(localRuntimeFor(profile.id, key)::activeTurnIdForSession) != null
+                if (contextLimitNeedsLaunch(key, identity, args) && !replying) launchAgain(needs.copy(needsLimit = true))
+                if (refusesModel(profile, identity, key, args)) {
+                    launchAgain(needs.copy(selection = requestSelection(identity, args), needsModel = true))
+                }
+            } else if (method in SESSION_REPLACING_METHODS) {
+                identity.conversationId?.let { contextLimits.sessionReplaced(key, it) }
+            }
+            val runtime = localRuntimeFor(profile.id, key)
+            return when {
+                setsModel -> setConversationModel(profile, identity, key, args)
+                runsModel -> runtime.prepareRequest(method, withConversationModel(profile, identity, key, args))().also {
+                    if (method == "session/new") rememberRequestedModel(profile, identity, args)
+                }
+                key != profile.id -> runtime.prepareRequest(method, args)()
+                method == "session/list" -> withSessionStates(profile.id, operation())
+                else -> operation()
+            }
+        } finally {
+            processReservations.release(key)
+        }
+    }
+
     private suspend fun handleAgentDirectory(method: String, args: Map<String, Any?>): Any? {
         val distribution = TerminalDistribution.selected()
         val distributionId = distribution.id
@@ -751,11 +1275,22 @@ class AgentRuntimeManager private constructor(
                 invalidateLocalProbeCache()
                 return mapOf("agent" to saved.toPayload(health = acpAgentProfileStore.health(saved.id)), "catalog" to catalog())
             }
+            "agent/duplicate" -> {
+                val id = args.stringValue("agentId") ?: throw IllegalArgumentException("agent_identity_required: agentId is required.")
+                val setup = acpAgentProfileStore.duplicate(id, args.stringValue("name"))
+                invalidateLocalProbeCache()
+                return mapOf("agent" to setup.toPayload(health = acpAgentProfileStore.health(setup.id)), "catalog" to catalog())
+            }
+            "agent/ownLogin" -> {
+                val id = args.stringValue("agentId") ?: throw IllegalArgumentException("agent_identity_required: agentId is required.")
+                setAgentOwnLogin(acpAgentProfileStore.requireProfile(id), enabled = args["enabled"] != false)
+                return catalog()
+            }
             "agent/delete" -> {
                 val id = args.stringValue("agentId") ?: throw IllegalArgumentException("agent_identity_required: agentId is required.")
                 acpAgentProfileStore.requireProfile(id)
-                localAcpRuntimes[id]?.disconnect()
-                localAcpRuntimes.remove(id)
+                disconnectProcesses(id)
+                localAcpRuntimes.keys.removeAll { isProcessOf(id, it) }
                 acpAgentProfileStore.delete(id)
                 invalidateLocalProbeCache()
                 return catalog()
@@ -778,6 +1313,31 @@ class AgentRuntimeManager private constructor(
         }
         invalidateLocalProbeCache()
         return withAgentPackageVersions(localRuntimeFor(id).handleMethod(method, args), distributionId)
+    }
+
+    /** Switch a setup between the shared Provider and the CLI's own sign-in. */
+    private suspend fun setAgentOwnLogin(profile: AcpAgentProfile, enabled: Boolean) {
+        require(profile.supportsOwnLogin) { "${profile.name} does not support its own sign-in." }
+        check(processKeysOf(profile.id).none { localAcpRuntimes[it]?.hasActiveTurns() == true }) { "Wait for the current reply to finish, then try again." }
+        if (enabled && !profile.ownLogin) {
+            val input = AgentProviderMappingInput(
+                agentId = profile.id,
+                provider = null,
+                model = null,
+                harnessAdapter = AcpHarnessAdapters.forProfile(profile),
+                home = profile.setupHome,
+            )
+            val settings = readTerminalTextFile(
+                ClaudeCodeConfigAdapter.settingsPath(input), "claude-model-catalog-read",
+            )
+            ClaudeCodeConfigAdapter.withoutModelCatalog(input, settings)?.let {
+                writeTerminalTextFile(path = it.path, content = it.content, executorKey = it.executorKey)
+            }
+        }
+        val updated = acpAgentProfileStore.setOwnLogin(profile.id, enabled)
+        disconnectProcesses(profile.id)
+        invalidateLocalProbeCache()
+        if (enabled) EmbeddedTerminalLaunchHelper.launchScript(appContext, claudeLoginScript(updated))
     }
 
     /** One host admission context, resolved before choosing any transport. */
@@ -1089,7 +1649,13 @@ class AgentRuntimeManager private constructor(
         remotePromptExecutions[sessionId] = execution
         var terminalStatus = "completed"
         return try {
-            val prompt = resolveInput(args, sessionId).map { block ->
+            val userInput = resolveInput(args, sessionId)
+            val personalizationPrompt = personalization.next(
+                REMOTE_CODEX_AGENT_ID, sessionId,
+                userInput.firstOrNull { it["type"] == "text" }?.get("text")?.toString().orEmpty(),
+            )
+            val personalizationInput = personalizationPrompt.block?.let { mapOf<String, Any?>("type" to "text", "text" to it) }
+            val prompt = (userInput + listOfNotNull(personalizationInput)).map { block ->
                 LinkedHashMap<String, Any?>().apply {
                     block.forEach { (key, value) ->
                         if (key != "text_elements") put(key, value)
@@ -1109,6 +1675,7 @@ class AgentRuntimeManager private constructor(
                 }
             )
             val payload = response as? Map<String, Any?> ?: emptyMap()
+            personalizationPrompt.finished(payload.stringValue("stopReason"))
             terminalStatus = terminalStatusFromAcpParams(payload)
             completeRemotePromptFromResponse(
                 sessionId = sessionId,
@@ -1351,7 +1918,7 @@ class AgentRuntimeManager private constructor(
             pendingRequestAgentId = pendingRequestOwner?.agentId,
         )
         if (route is AcpServerRequestRoute.Local) {
-            val runtime = localAcpRuntimes[route.agentId]
+            val runtime = localAcpRuntimes[pendingRequestOwner?.processKey ?: route.agentId]
                 ?: throw IllegalStateException("The ACP request's Agent transport is no longer connected.")
             return runtime.handleMethod("respondToServerRequest", args + ("agentId" to route.agentId))
                 as Map<String, Any?>
@@ -1382,6 +1949,14 @@ class AgentRuntimeManager private constructor(
         }
     }
 
+    private val agentConfigFileAccess = object : AgentConfigFileAccess {
+        override suspend fun read(path: String, executorKey: String): String =
+            readTerminalTextFile(path, executorKey)
+
+        override suspend fun write(path: String, content: String, executorKey: String) =
+            writeTerminalTextFile(path, content, executorKey)
+    }
+
     private suspend fun readAgentConfig(args: Map<String, Any?>): Map<String, Any?> {
         val agentId = args.stringValue("agentId")
             ?: throw IllegalArgumentException("agentId is required.")
@@ -1391,18 +1966,13 @@ class AgentRuntimeManager private constructor(
         val adapterConfig = AgentConfigAdapterRegistry.readConfig(
             input = AgentProviderMappingInput(
                 agentId = profile.id,
+                home = profile.setupHome,
                 provider = currentAgentProviderCredentials(),
                 model = currentAgentBoundModel(),
                 harnessAdapter = harnessAdapter,
                 providerProfile = currentAgentProviderProfile(),
             ),
-            access = object : AgentConfigFileAccess {
-                override suspend fun read(path: String, executorKey: String): String =
-                    readTerminalTextFile(path, executorKey)
-
-                override suspend fun write(path: String, content: String, executorKey: String) =
-                    writeTerminalTextFile(path, content, executorKey)
-            },
+            access = agentConfigFileAccess,
         )
         return withAgentConfigMetadata(
             profile.id,
@@ -1522,17 +2092,20 @@ class AgentRuntimeManager private constructor(
         val providerModels = providerProfile?.let {
             ModelProviderConfigStore.cachedModels(appContext, it)
         }.orEmpty()
-        val writes = AgentConfigAdapterRegistry.directConfigWrites(
-            input = AgentProviderMappingInput(
-                agentId = profile.id,
-                provider = writeProvider,
-                model = args.stringValue("model") ?: currentAgentBoundModel(),
-                harnessAdapter = harnessAdapter,
-                providerProfile = providerProfile,
-            ),
-            args = args,
-            providerModels = providerModels,
+        val input = AgentProviderMappingInput(
+            agentId = profile.id,
+            home = profile.setupHome,
+            provider = writeProvider,
+            model = args.stringValue("model") ?: currentAgentBoundModel(),
+            harnessAdapter = harnessAdapter,
+            providerProfile = providerProfile,
         )
+        val settingEdit = AgentConfigSettingEdit.fromArgs(args)
+        val writes = if (settingEdit != null) {
+            AgentConfigAdapterRegistry.settingConfigWrites(input, settingEdit, agentConfigFileAccess)
+        } else {
+            AgentConfigAdapterRegistry.directConfigWrites(input = input, args = args, providerModels = providerModels)
+        }
         if (writes.isEmpty()) {
             throw UnsupportedOperationException(
                 "This ACP Harness does not expose a writable configuration surface."
@@ -1573,7 +2146,11 @@ class AgentRuntimeManager private constructor(
             }
             // Historical files can contain a previous process's loopback URL. Configuration
             // rollback never restores authorization; the connected process keeps its own grant.
-            if (providerAccess != null) writeLocalAcpConfiguration(profile, providerAccess)
+            if (providerAccess != null) {
+                writeLocalAcpConfiguration(
+                    profile, providerAccess, selection = launchedProviders[profile.id]?.selection,
+                )
+            }
             recordAgentConfigRevision(
                 agentId = profile.id,
                 operation = "rollback",
@@ -1647,6 +2224,8 @@ class AgentRuntimeManager private constructor(
             printf '\n${AGENT_CONFIG_END_MARKER}\n'
         """.trimIndent()
         val output = executeAgentConfigCommand(command, executorKey)
+        // An incomplete read must not look like an empty file: a write would then drop its content.
+        check(AGENT_CONFIG_END_MARKER in output) { "The Agent config file could not be read completely." }
         return extractMarkedBlock(
             output,
             AGENT_CONFIG_START_MARKER,
@@ -1846,14 +2425,48 @@ class AgentRuntimeManager private constructor(
     private suspend fun prepareLocalAcpLaunch(
         profile: AcpAgentProfile,
         preparation: AcpLaunchPreparation,
+        processKey: String,
     ): PreparedAcpLaunch {
-        val provider = currentAgentProviderProfile()
+        // A probe describes the running process, so it keeps that process's value.
+        if (preparation == AcpLaunchPreparation.PROBE) {
+            val running = launchedProviders[processKey]?.selection
+                ?.takeIf { localAcpRuntimes[processKey]?.isConnected == true }
+            return prepareLocalAcpLaunch(profile, preparation, launchContextLimit(processKey), running, processKey)
+        }
+        val selection = AgentDispatchConfiguration.selection(requestedSelections.remove(processKey))
+        val requestedLimit = requestedContextLimits.remove(processKey) ?: defaultContextLimit(selection)
+        val contextLimit = requestedLimit.takeUnless { it == NO_CONTEXT_LIMIT }
+        return prepareLocalAcpLaunch(profile, preparation, contextLimit, selection, processKey).also {
+            launchedProviders[processKey] = LaunchedProviders(selection, setOfNotNull(selection?.providerProfileId))
+            // An Agent that does not read the limit at launch runs at its own default.
+            contextLimits.launched(processKey, contextLimit.takeIf { readsContextLimitAtLaunch(profile) })
+        }
+    }
+
+    private fun defaultContextLimit(selection: AgentModelSelection? = null): Int? =
+        UserContextLimits.defaultFor(appContext, currentAgentBoundModel(selection))
+
+    private fun launchContextLimit(processKey: String): Int? =
+        contextLimits.launchLimit(processKey) ?: defaultContextLimit()
+
+    private suspend fun prepareLocalAcpLaunch(
+        profile: AcpAgentProfile,
+        preparation: AcpLaunchPreparation,
+        contextLimit: Int?,
+        selection: AgentModelSelection?,
+        processKey: String,
+    ): PreparedAcpLaunch {
+        val provider = currentAgentProviderProfile(selection)
         if (provider != null && AcpAgentProfileStore.usesSharedProvider(profile)) {
             LocalNetworkPermission.requireForEndpoint(context, provider.baseUrl)
         }
         if (!AcpAgentProfileStore.usesSharedProvider(profile) ||
             !ChatGptOAuthProvider.isOAuth(provider?.sourceType)) {
-            return PreparedAcpLaunch(writeLocalAcpConfiguration(profile))
+            return PreparedAcpLaunch(
+                writeLocalAcpConfiguration(
+                    profile, contextLimit = contextLimit, selection = selection, processKey = processKey,
+                ),
+            )
         }
         require(AgentConfigAdapterRegistry.supportsHostManagedResponses(AcpHarnessAdapters.forProfile(profile))) {
             "${profile.name} does not support the ChatGPT Responses Provider. " +
@@ -1863,25 +2476,38 @@ class AgentRuntimeManager private constructor(
         // An installation probe can prepare another profile while its process is already online.
         // Borrow that process's grant; a probe must never rotate or own its authorization.
         if (preparation == AcpLaunchPreparation.PROBE) {
-            return localRuntimeFor(profile.id).withLaunchConfiguration { existing ->
+            return localRuntimeFor(profile.id, processKey).withLaunchConfiguration { existing ->
                 if (existing != null) {
                     check(existing.profile.id == selectedProvider.id) { "Provider changed; reconnect this Agent." }
-                    PreparedAcpLaunch(writeLocalAcpConfiguration(profile, existing))
+                    PreparedAcpLaunch(
+                        writeLocalAcpConfiguration(
+                            profile, existing, contextLimit = contextLimit, selection = selection,
+                            processKey = processKey,
+                        ),
+                    )
                 } else {
-                    prepareChatGptAcpLaunch(profile, selectedProvider)
+                    prepareChatGptAcpLaunch(profile, selectedProvider, contextLimit, selection, processKey)
                 }
             }
         }
-        return prepareChatGptAcpLaunch(profile, selectedProvider)
+        return prepareChatGptAcpLaunch(profile, selectedProvider, contextLimit, selection, processKey)
     }
 
     private suspend fun prepareChatGptAcpLaunch(
         profile: AcpAgentProfile,
         selectedProvider: ModelProviderProfile,
+        contextLimit: Int?,
+        selection: AgentModelSelection?,
+        processKey: String,
     ): PreparedAcpLaunch {
         val access = ChatGptAgentProviderAccess.open(selectedProvider)
         try {
-            return PreparedAcpLaunch(writeLocalAcpConfiguration(profile, access), access)
+            return PreparedAcpLaunch(
+                writeLocalAcpConfiguration(
+                    profile, access, contextLimit = contextLimit, selection = selection, processKey = processKey,
+                ),
+                access,
+            )
         } catch (error: Throwable) {
             access.close()
             throw error
@@ -1892,6 +2518,9 @@ class AgentRuntimeManager private constructor(
         profile: AcpAgentProfile,
         providerAccess: AgentProviderAccess? = null,
         providerModelsOverride: List<ProviderModelOption>? = null,
+        processKey: String = profile.id,
+        contextLimit: Int? = launchContextLimit(processKey),
+        selection: AgentModelSelection?,
     ): Map<String, String> {
         val officialRuntime = AcpAgentProfileStore.officialRuntime(profile)
         if (officialRuntime?.validateBeforeConfigWrite == true) {
@@ -1902,15 +2531,13 @@ class AgentRuntimeManager private constructor(
                 throw AgentRuntimeUpgradeRequiredException(profile.name)
             }
         }
-        val usesSharedProvider = AcpAgentProfileStore
-            .officialRuntime(profile)
-            ?.usesSharedProvider == true
+        val usesSharedProvider = AcpAgentProfileStore.usesSharedProvider(profile)
         // This path only builds launch environment for an already installed
         // Harness.  Dependency installation belongs exclusively to the
         // explicit `agent/prepare` request above.
-        val sharedProviderProfile = providerAccess?.profile ?: currentAgentProviderProfile()
-        val sharedProvider = providerAccess?.credentials ?: currentAgentProviderCredentials()
-        val boundModel = currentAgentBoundModel()
+        val sharedProviderProfile = providerAccess?.profile ?: currentAgentProviderProfile(selection)
+        val sharedProvider = providerAccess?.credentials ?: currentAgentProviderCredentials(selection)
+        val boundModel = currentAgentBoundModel(selection)
         if (usesSharedProvider) {
             checkNotNull(sharedProviderProfile) {
                 "Dispatch Model Provider is not configured. " +
@@ -1965,18 +2592,34 @@ class AgentRuntimeManager private constructor(
         val providerModelsForAdapter = if (usesSharedProvider && sharedProviderProfile != null) {
             val selectedCatalog = (adapterModels + ProviderModelOption(id = requireNotNull(resolvedModel)))
                 .distinctBy { it.id }
-            ModelProviderConfigStore.resolveModelCapabilities(appContext, sharedProviderProfile, selectedCatalog)
+            UserContextLimits.apply(
+                ModelProviderConfigStore.resolveModelCapabilities(appContext, sharedProviderProfile, selectedCatalog),
+                contextLimit,
+            )
         } else adapterModels
         val harnessAdapter = AcpHarnessAdapters.forProfile(profile)
-        val mapping = AgentConfigAdapterRegistry.map(
-            AgentProviderMappingInput(
-                agentId = profile.id,
-                provider = if (usesSharedProvider) sharedProvider else null,
-                model = resolvedModel,
-                harnessAdapter = harnessAdapter,
-                providerProfile = if (usesSharedProvider) sharedProviderProfile else null,
-            )
+        val additional = if (processKey == profile.id) null else {
+            checkNotNull(additionalAgentProcessHome(profile, additionalProcessId(processKey)))
+        }
+        val mappingInput = AgentProviderMappingInput(
+            agentId = profile.id,
+            home = additional?.home ?: profile.setupHome,
+            provider = if (usesSharedProvider) sharedProvider else null,
+            model = resolvedModel,
+            harnessAdapter = harnessAdapter,
+            providerProfile = if (usesSharedProvider) sharedProviderProfile else null,
+            contextLimit = contextLimit,
         )
+        val mapping = AgentConfigAdapterRegistry.map(mappingInput)
+        additional?.let {
+            val written = AgentConfigAdapterRegistry.launchConfigWrites(
+                input = mappingInput, mapping = mapping, providerModels = providerModelsForAdapter, existingConfig = "",
+            )
+            executeAgentConfigCommand(
+                command = it.prepareScript(written.map(AgentConfigWrite::path), mapping.launchConfigPath),
+                executorKey = "agent-process-home-prepare",
+            )
+        }
         // Re-read editable files at process launch; the running process keeps its snapshot.
         val existingAdapterConfig = mapping.launchConfigPath?.let { path ->
             readTerminalTextFile(
@@ -2023,13 +2666,7 @@ class AgentRuntimeManager private constructor(
             acpFilesystemCompatReady = true
         }
         val launchConfigWrites = AgentConfigAdapterRegistry.launchConfigWrites(
-            input = AgentProviderMappingInput(
-                agentId = profile.id,
-                provider = sharedProvider,
-                model = resolvedModel,
-                harnessAdapter = harnessAdapter,
-                providerProfile = sharedProviderProfile,
-            ),
+            input = mappingInput,
             mapping = mapping,
             providerModels = providerModelsForAdapter,
             existingConfig = existingAdapterConfig,
@@ -2052,7 +2689,7 @@ class AgentRuntimeManager private constructor(
                 executorKey = write.executorKey,
             )
         }
-        return mapping.environment
+        return mapping.environment + additional?.environment.orEmpty()
     }
 
     /**
@@ -2081,13 +2718,14 @@ class AgentRuntimeManager private constructor(
         ensureSharedAgentProviderBinding()
     }
 
-    private fun currentAgentProviderProfile(): ModelProviderProfile? =
-        AgentDispatchConfiguration.providerProfile()
+    private fun currentAgentProviderProfile(selection: AgentModelSelection? = null): ModelProviderProfile? =
+        AgentDispatchConfiguration.providerProfile(selection)
 
-    private fun currentAgentProviderCredentials(): AgentProviderCredentials? =
-        AgentDispatchConfiguration.providerCredentials()
+    private fun currentAgentProviderCredentials(selection: AgentModelSelection? = null): AgentProviderCredentials? =
+        AgentDispatchConfiguration.providerCredentials(selection)
 
-    private fun currentAgentBoundModel(): String? = AgentDispatchConfiguration.modelId()
+    private fun currentAgentBoundModel(selection: AgentModelSelection? = null): String? =
+        AgentDispatchConfiguration.modelId(selection)
 
     private data class ProviderModelResolution(
         val models: List<ProviderModelOption>,
@@ -2128,15 +2766,15 @@ class AgentRuntimeManager private constructor(
         }
     }
 
-    private suspend fun listAuthoritativeProviderModels(): Map<String, Any?> {
+    private suspend fun listAuthoritativeProviderModels(selection: AgentModelSelection?): Map<String, Any?> {
         // Passive reads project the same latest Provider discovery used by
         // launch config. Explicit model-card refresh owns network discovery.
-        val models = currentAgentProviderProfile()?.let {
+        val models = currentAgentProviderProfile(selection)?.let {
             ModelProviderConfigStore.cachedModels(appContext, it)
         }.orEmpty()
         return buildAuthoritativeProviderModelPayload(
             providerModelIds = models.map { it.id },
-            boundModel = currentAgentBoundModel(),
+            boundModel = currentAgentBoundModel(selection),
         )
     }
 
@@ -2248,10 +2886,11 @@ class AgentRuntimeManager private constructor(
                 commandAvailable = commandAvailable,
                 allPackagesReady = allPackagesReady,
                 adapterHealthy = adapterHealthy,
-                preparationRevision = previousHealth.preparationRevision,
+                preparationRevision = acpAgentProfileStore.health(profile.installId).preparationRevision,
                 requiredRevision = runtime.preparationRevision,
             )
         ) {
+            if (profile.installId != profile.id) savePreparedRevision(profile.id, runtime)
             return
         }
         // This is an explicit user retry. A previous failure must not prevent
@@ -2290,7 +2929,7 @@ class AgentRuntimeManager private constructor(
             command = command,
             executorKey = "acp-adapter-install-${profile.id}",
             distribution = distribution,
-            timeoutMs = MANAGED_ACP_INSTALL_TIMEOUT_MS
+            timeoutMs = RuntimeTunables.AGENT_INSTALL_TIMEOUT_S.secondsAsMillis()
         )
         if (!result.isOk || result.exitCode != 0) {
             val details = result.output.trim()
@@ -2309,14 +2948,18 @@ class AgentRuntimeManager private constructor(
         }
         // Only a successful explicit installer proves the installed revision.
         if (TerminalDistribution.selected().id == distribution.id) {
-            acpAgentProfileStore.saveHealth(
-                profile.id,
-                acpAgentProfileStore.health(profile.id).copy(
-                    installed = true,
-                    preparationRevision = runtime.preparationRevision,
-                ),
-            )
+            setOf(profile.installId, profile.id).forEach { savePreparedRevision(it, runtime) }
         }
+    }
+
+    private fun savePreparedRevision(agentId: String, runtime: AcpOfficialRuntime) {
+        acpAgentProfileStore.saveHealth(
+            agentId,
+            acpAgentProfileStore.health(agentId).copy(
+                installed = true,
+                preparationRevision = runtime.preparationRevision,
+            ),
+        )
     }
 
     private suspend fun uninstallManagedAgent(args: Map<String, Any?>, distributionId: String): Any? {
@@ -2381,7 +3024,7 @@ class AgentRuntimeManager private constructor(
             command = managedAgentUninstallCommand(source, strategy, probe),
             executorKey = "acp-adapter-uninstall-${profile.id}-${if (probe) "probe" else "remove"}",
             distribution = TerminalDistribution.fromId(distributionId),
-            timeoutMs = if (probe) 15_000L else MANAGED_ACP_INSTALL_TIMEOUT_MS,
+            timeoutMs = if (probe) 15_000L else RuntimeTunables.AGENT_INSTALL_TIMEOUT_S.secondsAsMillis(),
         )
         // The script reports disk state even on a partial failure (exit 1).
         // A zero exit without this report cannot establish that removal worked.
@@ -2457,34 +3100,54 @@ class AgentRuntimeManager private constructor(
         method: String,
         args: Map<String, Any?>,
         identity: AcpRequestIdentity,
+        processKey: String,
     ) {
         val targetProfile = acpAgentProfileStore.requireProfile(identity.agentId)
         require(targetProfile.enabled) { "ACP agent ${targetProfile.name} is disabled." }
         require(identity.explicitSessionMatchesConversation) {
             "agent_owner_conflict: The requested ACP session belongs to another conversation."
         }
-        val targetRuntime = localRuntimeFor(targetProfile.id)
+        val targetRuntime = localRuntimeFor(targetProfile.id, processKey)
+        // Whoever comes first carries out the launch that the reservations of this process agreed on.
+        val planned = processReservations.planned(processKey)
+        if (planned != null && targetRuntime.isConnected) sessionMutex.withLock {
+            targetRuntime.disconnect()
+            invalidateLocalProbeCache()
+        }
         if (!targetRuntime.isConnected || (targetRuntime.connectionDistributionId != null &&
                 targetRuntime.connectionDistributionId != TerminalDistribution.selected().id)) {
+            val launch = planned ?: processLaunchFor(identity, needsProvider = false)
+            if (launch.contextLimit == null) requestedContextLimits.remove(processKey)
+            else requestedContextLimits[processKey] = launch.contextLimit
+            if (launch.selection == null) requestedSelections.remove(processKey)
+            else requestedSelections[processKey] = launch.selection
             connectLocalAcp(profile = targetProfile, runtime = targetRuntime)
         }
+        processReservations.launched(processKey)
         if (method == "session/load" && args["refreshConfig"] == true &&
             AcpAgentProfileStore.usesSharedProvider(targetProfile) &&
             AcpHarnessAdapters.forProfile(targetProfile).configAdapterId != null) {
             // Explicit model-card refresh owns discovery. Startup and prompts
             // still use the saved binding and never require a /models request.
-            check(!targetRuntime.hasActiveTurns()) { "本轮结束后可刷新模型列表" }
-            val provider = checkNotNull(currentAgentProviderProfile()) { "请先配置模型提供商" }
+            check(!targetRuntime.hasActiveTurns()) { t("本轮结束后可刷新模型列表", "You can refresh the model list after this turn ends") }
+            val selection = conversationSelection(identity)
+            val provider = checkNotNull(currentAgentProviderProfile(selection)) { t("请先配置模型提供商", "Configure a model provider first") }
             val models = fetchAgentProviderModels(provider, forceRefresh = true)
-            check(currentAgentProviderProfile() == provider) { "模型配置已更改，请重新打开模型列表" }
-            check(!targetRuntime.hasActiveTurns()) { "本轮结束后可刷新模型列表" }
+            check(currentAgentProviderProfile(selection) == provider) { t("模型配置已更改，请重新打开模型列表", "The model configuration changed. Open the model list again") }
+            check(!targetRuntime.hasActiveTurns()) { t("本轮结束后可刷新模型列表", "You can refresh the model list after this turn ends") }
             ModelProviderConfigStore.rememberModels(appContext, provider, models)
-            targetRuntime.withLaunchConfiguration { providerAccess ->
-                check(targetRuntime.isConnected && !targetRuntime.hasActiveTurns()) {
-                    "Agent 状态已更改，请重新打开模型列表"
+            // The files belong to the Provider that the process runs with. For another one the list is stored only.
+            if (launchedProviders[processKey]?.selection?.providerProfileId == provider.id) {
+                targetRuntime.withLaunchConfiguration { providerAccess ->
+                    check(targetRuntime.isConnected && !targetRuntime.hasActiveTurns()) {
+                        t("Agent 状态已更改，请重新打开模型列表", "The Agent status changed. Open the model list again")
+                    }
+                    check(currentAgentProviderProfile(selection) == provider) { t("模型配置已更改，请重新打开模型列表", "The model configuration changed. Open the model list again") }
+                    writeLocalAcpConfiguration(
+                        targetProfile, providerAccess, providerModelsOverride = models, processKey = processKey,
+                        selection = launchedProviders[processKey]?.selection,
+                    )
                 }
-                check(currentAgentProviderProfile() == provider) { "模型配置已更改，请重新打开模型列表" }
-                writeLocalAcpConfiguration(targetProfile, providerAccess, providerModelsOverride = models)
             }
         }
         identity.conversationId?.let { acpAgentProfileStore.bindConversation(it, targetProfile.id) }
@@ -2501,9 +3164,12 @@ class AgentRuntimeManager private constructor(
             return
         }
         val publicMessage = if (sourceAgentId == null) {
-            LinkedHashMap(message).apply { remove("_remoteConnectionToken") }
+            withoutPersonalizationEcho(LinkedHashMap(message).apply { remove("_remoteConnectionToken") }) ?: return
         } else {
-            LinkedHashMap(message).apply { remove("_sourceAgentId") }
+            LinkedHashMap(message).apply {
+                remove("_sourceAgentId")
+                remove("_sourceProcessKey")
+            }
         }
         val method = extractRemoteCodexServerMethod(publicMessage)
         if (method == "codex/disconnected" && sourceAgentId == null) {
@@ -2545,7 +3211,10 @@ class AgentRuntimeManager private constructor(
             null
         }
         val threadId = extractThreadId(publicMessage) ?: disconnectedIdentity?.first
-        val localEventRuntime = sourceAgentId?.let(localAcpRuntimes::get)
+        if (sourceAgentId == null && threadId != null) personalization.onRemoteEvent(threadId, method, params)
+        val localEventRuntime = sourceAgentId?.let {
+            localAcpRuntimes[message["_sourceProcessKey"]?.toString() ?: it]
+        }
         if (sourceAgentId != null && localEventRuntime == null) {
             Log.w("AgentRuntimeManager", "Dropping event from an unknown ACP transport owner")
             return
@@ -3009,7 +3678,7 @@ class AgentRuntimeManager private constructor(
         localProbeCache[profile.id]?.let { cached ->
             if (
                 cached.profileFingerprint == fingerprint &&
-                now - cached.checkedAtMs in 0 until LOCAL_PROBE_CACHE_TTL_MS
+                now - cached.checkedAtMs in 0 until RuntimeTunables.AGENT_STATUS_CACHE_S.secondsAsMillis()
             ) {
                 return cached.probe
             }
@@ -3195,8 +3864,6 @@ class AgentRuntimeManager private constructor(
         @Volatile
         private var INSTANCE: AgentRuntimeManager? = null
 
-        private const val LOCAL_PROBE_CACHE_TTL_MS = 15_000L
-
         fun getInstance(context: Context): AgentRuntimeManager {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: AgentRuntimeManager(context.applicationContext).also {
@@ -3290,13 +3957,18 @@ internal fun resolveDispatchAgentProviderProfile(
         ?: editingProfile?.takeIf { it.isConfigured() }
 }
 
-// A foreground Agent switch must not leave the chat in an indefinite
-// Processing state when the device is offline or the npm registry is stalled.
-// The official installer remains unchanged; this only bounds one preparation
-// attempt and lets the UI surface its error so the user can retry explicitly.
-private const val MANAGED_ACP_INSTALL_TIMEOUT_MS = 8 * 60 * 1_000L
 private const val MANAGED_ACP_PROBE_TIMEOUT_MS = 5_000L
 private const val REMOTE_CANCEL_TIMEOUT_MS = 10_000L
+
+/** The user ends the prompt with these, so its task must not continue. */
+private val SESSION_ENDING_METHODS = setOf("session/cancel", "\$/cancel_request", "session/close", "session/delete")
+private const val NO_CONTEXT_LIMIT = 0
+private const val PROVIDER_CHANGE_WAIT_MS = 5_000L
+private const val MAX_PROCESS_CHOICES = 5
+
+/** Where a session keeps the model that its client chose, together with the Provider it belongs to. */
+private const val SESSION_PROVIDER_KEY = "host.providerProfileId"
+private const val SESSION_MODEL_KEY = "host.modelId"
 private const val REMOTE_TURN_SCOPE = "remote:codex"
 internal const val AGENT_PROVIDER_MODEL_LOOKUP_TIMEOUT_MS = 3_000L
 
@@ -4652,3 +5324,15 @@ internal val DEFAULT_CODEX_THREAD_SOURCE_KINDS = listOf(
     "subAgentThreadSpawn",
     "subAgentOther"
 )
+
+private val SESSION_REPLACING_METHODS = setOf("session/new", "session/load", "session/resume")
+
+/** Adapters that write the context limit into their launch environment or config. */
+private fun readsContextLimitAtLaunch(profile: AcpAgentProfile): Boolean =
+    when (AcpHarnessAdapters.forProfile(profile).configAdapterId) {
+        "claude-code", "codex" -> true
+        "kimi-code", "open-code", "pi" -> AcpAgentProfileStore.usesSharedProvider(profile)
+        else -> false
+    }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

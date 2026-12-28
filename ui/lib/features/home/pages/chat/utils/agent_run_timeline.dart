@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/models/chat_message_model.dart';
 import 'package:ui/services/agent_message_kinds.dart';
 
@@ -416,7 +417,7 @@ List<String> _schemaChoices(Map<String, dynamic>? field) {
 
 String _appendSchemaChoices(String detail, List<String> choices) {
   if (choices.isEmpty) return detail;
-  final optionLine = '可选：${choices.join('、')}';
+  final optionLine = LegacyTextLocalizer.localize('可选：${choices.join('、')}');
   return detail.isEmpty ? optionLine : '$detail\n$optionLine';
 }
 

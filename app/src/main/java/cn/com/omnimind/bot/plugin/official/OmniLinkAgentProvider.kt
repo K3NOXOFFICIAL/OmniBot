@@ -211,17 +211,17 @@ private class OmniLinkAgentToolHandler(
                     OmniLinkAgentTools.CONTROL -> if (
                         args.optionalString("action") == "send_message" && result.success
                     ) {
-                        "已通过 OmniLink 发出协作消息"
+                        t("已通过 OmniLink 发出协作消息", "Collaboration message sent through OmniLink")
                     } else {
                         result.summaryText
                     }
                     OmniLinkAgentTools.EVENTS -> when {
-                        !result.success || hasPartitionFailures -> "协作事件订阅未就绪"
-                        args.optionalString("mode") == "stop" -> "已停止协作事件回流"
-                        args.optionalString("mode").ifBlank { "read" } == "read" -> "已读取协作事件"
-                        else -> "已开始回流协作事件，后续事件会自动回流当前聊天"
+                        !result.success || hasPartitionFailures -> t("协作事件订阅未就绪", "The collaboration event subscription is not ready")
+                        args.optionalString("mode") == "stop" -> t("已停止协作事件回流", "Collaboration event stream stopped")
+                        args.optionalString("mode").ifBlank { "read" } == "read" -> t("已读取协作事件", "Collaboration events read")
+                        else -> t("已开始回流协作事件，后续事件会自动回流当前聊天", "Collaboration event stream started. New events will appear in this chat")
                     }
-                    else -> "已读取协作设备"
+                    else -> t("已读取协作设备", "Collaboration devices read")
                 },
                 previewJson = result.previewJson,
                 rawResultJson = result.rawResultJson,
@@ -591,7 +591,7 @@ private class OmniLinkLocalMcpClient(private val context: Context) {
     ): RemoteMcpCallResult {
         val config = RemoteMcpServerConfig(
             id = SERVER_ID,
-            name = "OmniLink 本地网关",
+            name = t("OmniLink 本地网关", "OmniLink local gateway"),
             endpointUrl = "http://127.0.0.1:${credential.port}/mcp",
             bearerToken = credential.token,
         )
@@ -674,3 +674,5 @@ private fun RemoteMcpCallResult.payload(): Map<String, Any?> {
     return runCatching { Gson().fromJson<Map<String, Any?>>(source, object : TypeToken<Map<String, Any?>>() {}.type) }
         .getOrDefault(emptyMap())
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

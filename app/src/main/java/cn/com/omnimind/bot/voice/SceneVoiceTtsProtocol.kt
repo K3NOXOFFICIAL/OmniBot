@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.voice
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.llm.ChatCompletionAudioRequest
 import cn.com.omnimind.baselib.llm.ChatCompletionMessage
 import cn.com.omnimind.baselib.llm.ChatCompletionRequest
@@ -70,16 +71,17 @@ object SceneVoiceTtsProtocol {
     fun composeStylePayload(config: SceneVoiceConfig): String {
         val preset = config.stylePreset.trim()
         val custom = config.customStyle.trim()
+        // The TTS model only knows this tag in Chinese, so it is not translated.
         if (preset == SceneVoiceConfigStore.STYLE_SING) {
             return "<style>${SceneVoiceConfigStore.STYLE_SING}</style>"
         }
         val styleText = buildString {
             if (preset.isNotEmpty() && preset != SceneVoiceConfigStore.STYLE_DEFAULT) {
-                append(preset)
+                append(SceneVoiceConfigStore.stylePresetPromptText(preset))
             }
             if (custom.isNotEmpty()) {
                 if (isNotEmpty()) {
-                    append("，")
+                    append(if (AppLocaleManager.isEnglish()) ", " else "，")
                 }
                 append(custom)
             }

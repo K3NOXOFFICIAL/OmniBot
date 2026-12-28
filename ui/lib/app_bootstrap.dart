@@ -8,6 +8,7 @@ import 'package:ui/l10n/app_locale_controller.dart';
 import 'package:ui/l10n/generated/app_localizations.dart';
 import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/services/omnibot_resource_service.dart';
+import 'package:ui/services/performance_overlay_service.dart';
 import 'package:ui/services/models_dev_catalog_service.dart';
 import 'package:ui/services/app_background_service.dart';
 import 'package:ui/services/scheduled_task_scheduler_service.dart';
@@ -16,11 +17,15 @@ import 'package:ui/theme/app_icon_controller.dart';
 import 'package:ui/theme/app_theme_controller.dart';
 import 'package:ui/theme/app_theme_mode.dart';
 import 'package:ui/theme/app_theme.dart';
-import 'package:ui/theme/liquid_glass_controller.dart';
+import 'package:ui/theme/chat_look.dart';
+import 'package:ui/theme/chat_look_controller.dart';
+import 'package:ui/theme/reduce_effects_controller.dart';
+import 'package:ui/theme/theme_style_controller.dart';
 import 'package:ui/widgets/flclash/liquid_glass.dart';
 import 'package:ui/widgets/startup_account_prompt.dart';
 import 'package:ui/widgets/startup_environment_notice.dart';
 import 'package:ui/widgets/omnibot_error_widget.dart';
+import 'package:ui/widgets/omni_scroll_behavior.dart';
 
 import 'core/router/go_router_manager.dart';
 import 'services/event_bus.dart';
@@ -167,10 +172,19 @@ class _MyAppState extends ConsumerState<MyApp> {
     final initStart = DateTime.now();
     debugPrint('🎨 [FlutterStartup] MyApp initState start');
     _router = GoRouterManager.createRouter(ref);
+    performanceOverlayNotifier.addListener(_onOverlayChanged);
     _initializeApp();
     debugPrint(
       "⏱️  [FlutterStartup] MyApp initState cost: ${DateTime.now().difference(initStart).inMilliseconds}ms",
     );
+  }
+
+  void _onOverlayChanged() => setState(() {});
+
+  @override
+  void dispose() {
+    performanceOverlayNotifier.removeListener(_onOverlayChanged);
+    super.dispose();
   }
 
   Future<void> _initializeApp() async {
@@ -193,15 +207,20 @@ class _MyAppState extends ConsumerState<MyApp> {
     final widgetBuildStart = DateTime.now();
     final themeMode = ref.watch(appThemeModeProvider).materialThemeMode;
     final resolvedLocale = ref.watch(appResolvedLocaleProvider);
-    final glass = ref.watch(liquidGlassSettingsProvider);
+    final glass = ref.watch(effectiveLiquidGlassSettingsProvider);
+    final reduceEffects = ref.watch(reduceEffectsProvider);
+    final themeStyle = ref.watch(themeStyleProvider);
+    final chatLook = ref.watch(chatLookProvider);
     LegacyTextLocalizer.setResolvedLocale(resolvedLocale.locale);
     final widget = MaterialApp.router(
       debugShowCheckedModeBanner: false,
+      showPerformanceOverlay: performanceOverlayNotifier.value,
       onGenerateTitle: (context) =>
           AppLocalizations.of(context)?.appName ?? 'Omnibot',
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
+      theme: AppTheme.themeFor(Brightness.light, themeStyle),
+      darkTheme: AppTheme.themeFor(Brightness.dark, themeStyle),
       themeMode: themeMode,
+      scrollBehavior: const OmniScrollBehavior(),
       themeAnimationCurve: Curves.easeInOutCubic,
       themeAnimationDuration: const Duration(milliseconds: 220),
       routerConfig: _router,
@@ -217,21 +236,27 @@ class _MyAppState extends ConsumerState<MyApp> {
           value: AppTheme.overlayStyleForBrightness(brightness),
           child: ColoredBox(
             color: theme.scaffoldBackgroundColor,
-            child: LiquidGlassScope(
-              enabled: glass.enabled,
-              quality: glass.quality,
-              child: LiquidGlassHost(
-                enabled: glass.enabled,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    StartupEnvironmentNotice(
-                      child: StartupAccountPrompt(
-                        routeListenable: _router.routeInformationProvider,
-                        child: child ?? const SizedBox.shrink(),
-                      ),
+            child: ReduceEffectsMotionScope(
+              reduce: reduceEffects,
+              child: ChatLookScope(
+                look: chatLook,
+                child: LiquidGlassScope(
+                  enabled: glass.enabled,
+                  quality: glass.quality,
+                  child: LiquidGlassHost(
+                    enabled: glass.enabled,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        StartupEnvironmentNotice(
+                          child: StartupAccountPrompt(
+                            routeListenable: _router.routeInformationProvider,
+                            child: child ?? const SizedBox.shrink(),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),

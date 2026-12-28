@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationManager
@@ -198,7 +199,7 @@ class AgentAlarmToolService(
     fun deleteExactReminder(alarmId: String): Map<String, Any?> {
         val closed = closeExactReminder(alarmId)
         if (!closed) {
-            throw IllegalArgumentException("未找到对应提醒闹钟")
+            throw IllegalArgumentException(t("未找到对应提醒闹钟", "The reminder alarm was not found"))
         }
         return mapOf(
             "success" to true,
@@ -225,11 +226,11 @@ class AgentAlarmToolService(
         snoozeMinutes: Int = DEFAULT_SNOOZE_MINUTES
     ): Map<String, Any?> {
         require(alarmId.isNotBlank()) { "alarmId 不能为空" }
-        require(snoozeMinutes > 0) { "snoozeMinutes 必须大于 0" }
+        require(snoozeMinutes > 0) { t("snoozeMinutes 必须大于 0", "snoozeMinutes must be greater than 0") }
 
         val records = loadRecords().toMutableList()
         val index = records.indexOfFirst { it.alarmId == alarmId }
-        require(index >= 0) { "未找到对应提醒闹钟" }
+        require(index >= 0) { t("未找到对应提醒闹钟", "The reminder alarm was not found") }
 
         val current = records[index]
         AgentAlarmRingingService.stop(context)
@@ -257,7 +258,7 @@ class AgentAlarmToolService(
             "triggerAt" to formatIso(updated.triggerAtMillis, updated.timezone),
             "preAlertAtMillis" to updated.preAlertAtMillis,
             "preAlertAt" to formatIso(updated.preAlertAtMillis, updated.timezone),
-            "summary" to "已延后 ${snoozeMinutes} 分钟提醒"
+            "summary" to t("已延后 ${snoozeMinutes} 分钟提醒", "Reminder snoozed for ${snoozeMinutes} minutes")
         )
     }
 
@@ -285,16 +286,16 @@ class AgentAlarmToolService(
             }
 
             SOUND_SOURCE_LOCAL_MP3 -> {
-                require(normalizedLocalPath.isNotEmpty()) { "localPath 不能为空" }
+                require(normalizedLocalPath.isNotEmpty()) { t("localPath 不能为空", "localPath must not be empty") }
             }
 
             SOUND_SOURCE_REMOTE_MP3_URL -> {
                 require(normalizedRemoteUrl.startsWith("http://") || normalizedRemoteUrl.startsWith("https://")) {
-                    "remoteUrl 必须为 http(s) 地址"
+                    t("remoteUrl 必须为 http(s) 地址", "remoteUrl must be an http(s) URL")
                 }
             }
 
-            else -> throw IllegalArgumentException("source 不支持: $source")
+            else -> throw IllegalArgumentException(t("source 不支持: $source", "Unsupported source: $source"))
         }
 
         val settings = AlarmSoundSettings(
@@ -309,7 +310,7 @@ class AgentAlarmToolService(
             "source" to settings.source,
             "localPath" to settings.localPath,
             "remoteUrl" to settings.remoteUrl,
-            "summary" to "闹钟铃声设置已保存"
+            "summary" to t("闹钟铃声设置已保存", "Alarm ringtone settings saved")
         )
     }
 
@@ -352,7 +353,7 @@ class AgentAlarmToolService(
         val triggerAt = parseDateTime(request.triggerAt, request.timezone)
         val triggerAtMillis = triggerAt.toInstant().toEpochMilli()
         require(triggerAtMillis > System.currentTimeMillis()) {
-            "triggerAt 必须晚于当前时间"
+            t("triggerAt 必须晚于当前时间", "triggerAt must be later than the current time")
         }
 
         val record = ExactAlarmRecord(
@@ -386,7 +387,7 @@ class AgentAlarmToolService(
             "preAlertAt" to formatIso(record.preAlertAtMillis, record.timezone),
             "timezone" to record.timezone,
             "state" to record.state,
-            "summary" to "已创建提醒闹钟“${record.title}”"
+            "summary" to t("已创建提醒闹钟“${record.title}”", "Created reminder alarm \"${record.title}\"")
         )
     }
 
@@ -403,7 +404,7 @@ class AgentAlarmToolService(
         }
 
         if (intent.resolveActivity(context.packageManager) == null) {
-            throw IllegalStateException("当前设备不支持系统闹钟创建")
+            throw IllegalStateException(t("当前设备不支持系统闹钟创建", "This device does not support creating system alarms"))
         }
 
         context.startActivity(intent)
@@ -414,7 +415,7 @@ class AgentAlarmToolService(
             "title" to request.title.trim(),
             "triggerAt" to localTrigger.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
             "timezone" to ZoneId.systemDefault().id,
-            "summary" to "已发起系统闹钟创建“${request.title.trim()}”"
+            "summary" to t("已发起系统闹钟创建“${request.title.trim()}”", "Requested system alarm \"${request.title.trim()}\"")
         )
     }
 
@@ -579,7 +580,7 @@ class AgentAlarmToolService(
 
     private fun parseDateTime(raw: String, timezone: String?): ZonedDateTime {
         val value = raw.trim()
-        require(value.isNotEmpty()) { "时间不能为空" }
+        require(value.isNotEmpty()) { t("时间不能为空", "The time must not be empty") }
         val zone = resolveZone(timezone)
 
         runCatching { return ZonedDateTime.parse(value) }
@@ -587,7 +588,7 @@ class AgentAlarmToolService(
         runCatching { return Instant.parse(value).atZone(zone) }
         runCatching { return LocalDateTime.parse(value).atZone(zone) }
 
-        throw IllegalArgumentException("无法解析时间：$value")
+        throw IllegalArgumentException(t("无法解析时间：$value", "Cannot parse the time: $value"))
     }
 
     private fun resolveZone(timezone: String?): ZoneId {
@@ -626,7 +627,7 @@ class AgentAlarmToolService(
     private fun normalizeRecord(raw: ExactAlarmRecordRaw): ExactAlarmRecord? {
         val triggerAtMillis = raw.triggerAtMillis ?: return null
         val alarmId = raw.alarmId?.trim().orEmpty().ifBlank { UUID.randomUUID().toString() }
-        val title = raw.title?.trim().orEmpty().ifBlank { "提醒" }
+        val title = raw.title?.trim().orEmpty()
         val message = raw.message?.trim().orEmpty()
         val timezone = raw.timezone?.trim().orEmpty().ifBlank { ZoneId.systemDefault().id }
         val createdAtMillis = raw.createdAtMillis ?: System.currentTimeMillis()
@@ -666,3 +667,5 @@ class AgentAlarmToolService(
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

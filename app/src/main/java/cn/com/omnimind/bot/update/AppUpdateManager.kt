@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.update
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import androidx.work.Constraints
@@ -715,7 +716,7 @@ object AppUpdateManager {
                     policyKnown = false,
                     policyEnabled = false,
                     minimumVersion = "",
-                    message = "云服务最低版本策略无效，请稍后重试",
+                    message = t("云服务最低版本策略无效，请稍后重试", "The minimum version policy of the cloud service is invalid. Try again later"),
                     checkedAt = checkedAt,
                     now = checkedAt,
                 ),
@@ -774,7 +775,7 @@ object AppUpdateManager {
                 policyKnown = false,
                 currentVersion = normalizedCurrent,
                 minimumVersion = normalizedMinimum,
-                message = "无法验证云服务最低版本，请联网检查更新",
+                message = t("无法验证云服务最低版本，请联网检查更新", "Cannot verify the minimum version of the cloud service. Go online and check for updates"),
             )
         }
         if (!policyEnabled) {
@@ -793,7 +794,7 @@ object AppUpdateManager {
                 policyKnown = false,
                 currentVersion = normalizedCurrent,
                 minimumVersion = normalizedMinimum,
-                message = "云服务最低版本策略无效，请稍后重试",
+                message = t("云服务最低版本策略无效，请稍后重试", "The minimum version policy of the cloud service is invalid. Try again later"),
             )
         }
         val allowed = compareVersions(normalizedCurrent, normalizedMinimum) >= 0
@@ -806,7 +807,7 @@ object AppUpdateManager {
                 ""
             } else {
                 message.ifBlank {
-                    "当前版本过旧，请升级至 v$normalizedMinimum 或更高版本后使用账号与官方云服务"
+                    t("当前版本过旧，请升级至 v$normalizedMinimum 或更高版本后使用账号与官方云服务", "This version is too old. Upgrade to v$normalizedMinimum or later to use your account and the official cloud service")
                 }
             },
         )
@@ -1066,3 +1067,5 @@ class AppUpdateWorker(
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

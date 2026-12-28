@@ -459,6 +459,8 @@ class AgentConversationContextCompactorTest {
         assertEquals(128000, AgentConversationContextCompactor.resolveEffectiveContextCapacity(null, null))
         assertEquals(32000, AgentConversationContextCompactor.resolveEffectiveContextCapacity(128000, 32000))
         assertEquals(16000, AgentConversationContextCompactor.resolveEffectiveContextCapacity(16000, 32000))
+        // A limit the user raised above the default outranks the catalog value.
+        assertEquals(512000, AgentConversationContextCompactor.resolveEffectiveContextCapacity(512000, 128000))
         assertEquals(1, AgentConversationContextCompactor.resolveAutoCompactionTrigger(1))
     }
 

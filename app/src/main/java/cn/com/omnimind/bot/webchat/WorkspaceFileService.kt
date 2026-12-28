@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.webchat
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.bot.agent.AgentWorkspaceDescriptor
 import cn.com.omnimind.bot.agent.AgentWorkspaceManager
@@ -44,7 +45,7 @@ class WorkspaceFileService(
             )
         }
         require(directory.exists() && directory.isDirectory) {
-            "目录不存在：${directory.absolutePath}"
+            t("目录不存在：${directory.absolutePath}", "The directory does not exist: ${directory.absolutePath}")
         }
         val items = selectWorkspaceFiles(
             directory = directory,
@@ -66,7 +67,7 @@ class WorkspaceFileService(
             workspace = workspace,
             allowRootDirectories = true
         )
-        require(file.exists()) { "路径不存在：${file.absolutePath}" }
+        require(file.exists()) { t("路径不存在：${file.absolutePath}", "The path does not exist: ${file.absolutePath}") }
         return filePayload(file, workspace)
     }
 
@@ -82,7 +83,7 @@ class WorkspaceFileService(
             inputPath = path,
             workspace = workspace
         )
-        require(file.exists() && file.isFile) { "文件不存在：${file.absolutePath}" }
+        require(file.exists() && file.isFile) { t("文件不存在：${file.absolutePath}", "The file does not exist: ${file.absolutePath}") }
         val content = file.readText()
         val renderedContent = sliceWorkspaceFileText(
             content = content,
@@ -132,8 +133,8 @@ class WorkspaceFileService(
             inputPath = targetPath,
             workspace = workspace
         )
-        require(source.exists()) { "源文件不存在：${source.absolutePath}" }
-        require(overwrite || !target.exists()) { "目标已存在：${target.absolutePath}" }
+        require(source.exists()) { t("源文件不存在：${source.absolutePath}", "The source file does not exist: ${source.absolutePath}") }
+        require(overwrite || !target.exists()) { t("目标已存在：${target.absolutePath}", "The target already exists: ${target.absolutePath}") }
         target.parentFile?.mkdirs()
         if (overwrite && target.exists()) {
             target.deleteRecursively()
@@ -156,12 +157,12 @@ class WorkspaceFileService(
             inputPath = path,
             workspace = workspace
         )
-        require(file.exists()) { "路径不存在：${file.absolutePath}" }
+        require(file.exists()) { t("路径不存在：${file.absolutePath}", "The path does not exist: ${file.absolutePath}") }
         if (file.isDirectory) {
-            require(recursive) { "删除目录需要 recursive=true" }
+            require(recursive) { t("删除目录需要 recursive=true", "Deleting a directory requires recursive=true") }
             file.deleteRecursively()
         } else {
-            require(file.delete()) { "删除失败：${file.absolutePath}" }
+            require(file.delete()) { t("删除失败：${file.absolutePath}", "Delete failed: ${file.absolutePath}") }
         }
         publishWorkspaceChanged("delete", file, workspace)
     }
@@ -172,7 +173,7 @@ class WorkspaceFileService(
             inputPath = path,
             workspace = workspace
         )
-        require(file.exists() && file.isFile) { "文件不存在：${file.absolutePath}" }
+        require(file.exists() && file.isFile) { t("文件不存在：${file.absolutePath}", "The file does not exist: ${file.absolutePath}") }
         return file to workspaceManager.guessMimeType(file)
     }
 
@@ -290,3 +291,5 @@ internal fun sliceWorkspaceFileText(
         truncated = rendered.length < sliced.length
     )
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

@@ -7,6 +7,7 @@ import 'package:ui/features/home/pages/chat/widgets/agent_run_header.dart';
 import 'package:ui/features/home/pages/command_overlay/widgets/cards/agent_tool_transcript.dart';
 import 'package:ui/features/home/pages/command_overlay/widgets/cards/card_widget_factory.dart'
     show OnBeforeTaskExecute, OnRequestAuthorize;
+import 'package:ui/features/home/pages/command_overlay/widgets/chat_reply_actions.dart';
 import 'package:ui/features/home/pages/command_overlay/widgets/message_bubble.dart';
 import 'package:ui/models/chat_message_model.dart';
 import 'package:ui/services/agent_avatar_service.dart';
@@ -27,6 +28,9 @@ class AgentRunGroupMessage extends StatefulWidget {
     this.onParentScrollHandoff,
     this.onRequestAuthorize,
     this.onStreamingTextLayoutChanged,
+    this.reply,
+    this.replyCapabilities,
+    this.onReplyAction,
     this.visualProfile = AppBackgroundVisualProfile.defaultProfile,
     this.appearanceConfig = AppBackgroundConfig.defaults,
   });
@@ -40,6 +44,11 @@ class AgentRunGroupMessage extends StatefulWidget {
   final VoidCallback? onParentScrollHandoff;
   final OnRequestAuthorize? onRequestAuthorize;
   final VoidCallback? onStreamingTextLayoutChanged;
+
+  /// The text that carries the actions of this finished turn.
+  final ChatMessageModel? reply;
+  final ChatReplyCapabilities? replyCapabilities;
+  final OnChatReplyAction? onReplyAction;
   final AppBackgroundVisualProfile visualProfile;
   final AppBackgroundConfig appearanceConfig;
 
@@ -271,6 +280,17 @@ class _AgentRunGroupMessageState extends State<AgentRunGroupMessage>
             _buildAnimatedHistoricalTextSection(segment.message)
           else
             _buildVisibleMessageBubble(segment.message),
+        // A turn that ends with a card folds its text away, not its actions.
+        if (widget.reply case final reply?
+            when reply.id != primaryVisibleMessageId &&
+                widget.replyCapabilities != null &&
+                widget.onReplyAction != null)
+          ChatReplyActionsBar(
+            messageId: reply.id,
+            capabilities: widget.replyCapabilities!,
+            color: context.omniPalette.textSecondary.withValues(alpha: 0.72),
+            onSelected: (action) => widget.onReplyAction!(reply, action),
+          ),
       ],
     );
   }
@@ -301,6 +321,7 @@ class _AgentRunGroupMessageState extends State<AgentRunGroupMessage>
   ) {
     final inputs = (
       variant,
+      message.id == widget.reply?.id ? widget.replyCapabilities : null,
       widget.group.isRunning,
       widget.useAcpPresentation,
       widget.onBeforeTaskExecute,
@@ -342,6 +363,11 @@ class _AgentRunGroupMessageState extends State<AgentRunGroupMessage>
         onBeforeTaskExecute: widget.onBeforeTaskExecute,
         onCancelTask: widget.onCancelTask,
         onRetryAgentMessage: () => widget.onRetryAgentMessage?.call(message),
+        replyCapabilities: message.id == widget.reply?.id
+            ? widget.replyCapabilities
+            : null,
+        onReplyAction: (message, action) =>
+            widget.onReplyAction?.call(message, action),
         enableThinkingCollapse: false,
         useAgentToolPresentation: widget.useAcpPresentation,
         parentScrollController: widget.parentScrollController,

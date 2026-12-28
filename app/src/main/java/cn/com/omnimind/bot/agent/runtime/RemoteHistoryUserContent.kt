@@ -1,5 +1,7 @@
 package cn.com.omnimind.bot.agent.runtime
 
+import cn.com.omnimind.bot.agent.AgentPersonalizationBlock
+
 /** Attachment compatibility belongs to history import; Flutter receives ready-to-display fields. */
 internal object RemoteHistoryUserContent {
     data class Content(val text: String, val attachments: List<Map<String, Any?>>)
@@ -37,7 +39,7 @@ internal object RemoteHistoryUserContent {
             text.append(RemoteHistoryCompatibility.text(row))
         }
         visit(value)
-        return Content(text.toString(), attachments)
+        return Content(AgentPersonalizationBlock.strip(text.toString()), attachments)
     }
 
     private fun source(value: Any?, depth: Int = 0): String? {

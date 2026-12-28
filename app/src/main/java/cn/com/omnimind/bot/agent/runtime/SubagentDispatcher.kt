@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.llm.ChatCompletionMessage
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
@@ -97,7 +98,7 @@ class SubagentDispatcher(
             progressReporter,
             progressSequence,
             kind = "dispatch_started",
-            summary = "正在分派 ${tasks.size} 个子任务（并发 $limit）"
+            summary = t("正在分派 ${tasks.size} 个子任务（并发 $limit）", "Dispatching ${tasks.size} subtasks (concurrency $limit)")
         )
         val semaphore = Semaphore(limit)
         return supervisorScope {
@@ -134,7 +135,7 @@ class SubagentDispatcher(
                 taskIndex = taskIndex,
                 subagentId = subagentId,
                 profileId = profile.id,
-                summary = "SubAgent #${taskIndex + 1} 开始：${normalizeSubagentProgressText(spec.instruction)}"
+                summary = t("SubAgent #${taskIndex + 1} 开始：${normalizeSubagentProgressText(spec.instruction)}", "SubAgent #${taskIndex + 1} started: ${normalizeSubagentProgressText(spec.instruction)}")
             )
             val harnessCatalog = inheritedSubagentCatalog(parentCatalogProvider(), profile)
             val systemMessage = ChatCompletionMessage(
@@ -197,7 +198,7 @@ class SubagentDispatcher(
                         subagentId = subagentId,
                         profileId = profile.id,
                         status = "completed",
-                        summary = "SubAgent #${taskIndex + 1} 得到结果：${normalizeSubagentProgressText(result.response.content)}"
+                        summary = t("SubAgent #${taskIndex + 1} 得到结果：${normalizeSubagentProgressText(result.response.content)}", "SubAgent #${taskIndex + 1} result: ${normalizeSubagentProgressText(result.response.content)}")
                     )
                     SubagentRunResult(
                         subagentId = subagentId,
@@ -217,7 +218,7 @@ class SubagentDispatcher(
                         subagentId = subagentId,
                         profileId = profile.id,
                         status = "failed",
-                        summary = "SubAgent #${taskIndex + 1} 失败：${normalizeSubagentProgressText(result.message)}"
+                        summary = t("SubAgent #${taskIndex + 1} 失败：${normalizeSubagentProgressText(result.message)}", "SubAgent #${taskIndex + 1} failed: ${normalizeSubagentProgressText(result.message)}")
                     )
                     SubagentRunResult(
                         subagentId = subagentId,
@@ -241,7 +242,7 @@ class SubagentDispatcher(
                 subagentId = subagentId,
                 profileId = profile.id,
                 status = "failed",
-                summary = "SubAgent #${taskIndex + 1} 失败：${normalizeSubagentProgressText(e.message ?: "subagent execution failed")}"
+                summary = t("SubAgent #${taskIndex + 1} 失败：${normalizeSubagentProgressText(e.message ?: "subagent execution failed")}", "SubAgent #${taskIndex + 1} failed: ${normalizeSubagentProgressText(e.message ?: "subagent execution failed")}")
             )
             SubagentRunResult(
                 subagentId = subagentId,
@@ -308,7 +309,7 @@ private class ReportingSubagentCallback(
     fun toolSummaries(): List<String> = tools.toList()
 
     override suspend fun onThinkingStart() {
-        emit(kind = "thinking_started", summary = "SubAgent #${taskIndex + 1} 开始思考")
+        emit(kind = "thinking_started", summary = t("SubAgent #${taskIndex + 1} 开始思考", "SubAgent #${taskIndex + 1} started thinking"))
     }
 
     override suspend fun onThinkingUpdate(thinking: String) {
@@ -326,7 +327,7 @@ private class ReportingSubagentCallback(
         lastThinkingSummary = summary
         emit(
             kind = "thinking",
-            summary = "SubAgent #${taskIndex + 1} 思考：$summary"
+            summary = t("SubAgent #${taskIndex + 1} 思考：$summary", "SubAgent #${taskIndex + 1} thinking: $summary")
         )
     }
 
@@ -337,7 +338,7 @@ private class ReportingSubagentCallback(
         tools.add(toolName)
         emit(
             kind = "tool_started",
-            summary = "SubAgent #${taskIndex + 1} 调用工具：$toolName",
+            summary = t("SubAgent #${taskIndex + 1} 调用工具：$toolName", "SubAgent #${taskIndex + 1} called tool: $toolName"),
             toolName = toolName
         )
     }
@@ -351,7 +352,7 @@ private class ReportingSubagentCallback(
         if (text.isNotEmpty()) {
             emit(
                 kind = "tool_progress",
-                summary = "SubAgent #${taskIndex + 1} 工具进度：$text",
+                summary = t("SubAgent #${taskIndex + 1} 工具进度：$text", "SubAgent #${taskIndex + 1} tool progress: $text"),
                 toolName = toolName
             )
         }
@@ -362,7 +363,7 @@ private class ReportingSubagentCallback(
         emit(
             kind = "tool_completed",
             status = if (success) "completed" else "failed",
-            summary = "SubAgent #${taskIndex + 1} 工具完成：$toolName",
+            summary = t("SubAgent #${taskIndex + 1} 工具完成：$toolName", "SubAgent #${taskIndex + 1} completed tool: $toolName"),
             toolName = toolName
         )
     }
@@ -370,7 +371,7 @@ private class ReportingSubagentCallback(
     override suspend fun onChatMessage(message: String) {
         val text = normalizeSubagentProgressText(message)
         if (text.isNotEmpty()) {
-            emit(kind = "message", summary = "SubAgent #${taskIndex + 1} 输出：$text")
+            emit(kind = "message", summary = t("SubAgent #${taskIndex + 1} 输出：$text", "SubAgent #${taskIndex + 1} output: $text"))
         }
     }
     override suspend fun onClarifyRequired(question: String, missingFields: List<String>?) = Unit
@@ -417,3 +418,5 @@ private val subagentProgressWhitespace = Regex("\\s+")
 internal fun normalizeSubagentProgressText(text: String): String = text
     .replace(subagentProgressWhitespace, " ")
     .trim()
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

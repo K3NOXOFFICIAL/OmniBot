@@ -1,7 +1,9 @@
 package cn.com.omnimind.bot.webchat
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.bot.agent.runtime.AgentRuntimeManager
+import cn.com.omnimind.bot.task.watchdog.AUTO_RESUME_ARG
 import cn.com.omnimind.bot.agent.runtime.AcpAgentProfileStore
 import cn.com.omnimind.bot.agent.AgentConversationModePolicy
 import java.util.UUID
@@ -14,7 +16,8 @@ internal data class NormalizedAgentRunPayload(
 
 private data class WebAgentRunContext(
     val conversationId: Long,
-    val conversationMode: String
+    val conversationMode: String,
+    val approval: WebAgentRunApproval
 )
 
 private val WEB_CONVERSATION_MODES = setOf(
@@ -355,9 +358,19 @@ internal object AgentRunRequestNormalizer {
     }
 }
 
-class AgentRunService(
+class AgentRunService private constructor(
     private val context: Context
 ) {
+    companion object {
+        @Volatile
+        private var instance: AgentRunService? = null
+
+        /** Shared: the run bridge owns the single "webchat" runtime listener. */
+        fun getInstance(context: Context): AgentRunService = instance ?: synchronized(this) {
+            instance ?: AgentRunService(context.applicationContext).also { instance = it }
+        }
+    }
+
     private val runContexts = ConcurrentHashMap<String, WebAgentRunContext>()
     private val conversationService by lazy {
         ConversationDomainService(context.applicationContext)
@@ -385,9 +398,10 @@ class AgentRunService(
         }
     }
 
-    suspend fun startConversationRun(
+    internal suspend fun startConversationRun(
         conversationId: Long,
-        request: Map<String, Any?>
+        request: Map<String, Any?>,
+        approval: WebAgentRunApproval = WebAgentRunApproval.ALLOW_WITHOUT_PROMPT
     ): Map<String, Any?> {
         val taskId = request["taskId"]?.toString()?.trim()?.ifEmpty { null }
             ?: UUID.randomUUID().toString()
@@ -410,13 +424,13 @@ class AgentRunService(
         }
         when (runKind) {
             WebConversationRunKind.OMNIAI -> if (agentRunBridge.hasActiveRun(conversationId)) {
-                throw IllegalStateException("设备当前已有运行中的 Agent 任务，请稍后重试")
+                throw IllegalStateException(t("设备当前已有运行中的 Agent 任务，请稍后重试", "An Agent task is already running on this device. Try again later"))
             }
             WebConversationRunKind.CHAT_ONLY -> if (agentRunBridge.hasActiveRun(conversationId)) {
-                throw IllegalStateException("设备当前已有运行中的纯聊天任务，请稍后重试")
+                throw IllegalStateException(t("设备当前已有运行中的纯聊天任务，请稍后重试", "A chat task is already running on this device. Try again later"))
             }
             WebConversationRunKind.AGENT -> if (agentRunBridge.hasActiveRun(conversationId)) {
-                throw IllegalStateException("该 Agent 会话已有运行中的任务")
+                throw IllegalStateException(t("该 Agent 会话已有运行中的任务", "A task is already running in this Agent conversation"))
             }
         }
         val updatedConversation = try {
@@ -439,7 +453,9 @@ class AgentRunService(
                         storedConversation["agentCwd"]
                             ?: storedConversation["codexCwd"]
                         )?.toString(),
-                    userMessageCreatedAt = (request["userMessageCreatedAt"] as? Number)?.toLong()
+                    userMessageCreatedAt = (request["userMessageCreatedAt"] as? Number)?.toLong(),
+                    approval = approval,
+                    autoResume = request[AUTO_RESUME_ARG] != false
                 )
             }
             WebConversationRunKind.CHAT_ONLY -> {
@@ -459,7 +475,9 @@ class AgentRunService(
                     model = modelOverride?.get("modelId")?.toString(),
                     agentId = agentId,
                     effort = request["reasoningEffort"]?.toString(),
-                    userMessageCreatedAt = (request["userMessageCreatedAt"] as? Number)?.toLong()
+                    userMessageCreatedAt = (request["userMessageCreatedAt"] as? Number)?.toLong(),
+                    approval = approval,
+                    autoResume = request[AUTO_RESUME_ARG] != false
                 )
             }
             WebConversationRunKind.AGENT -> agentRunBridge.startRun(
@@ -473,12 +491,15 @@ class AgentRunService(
                         ?: storedConversation["codexCwd"]
                     )?.toString(),
                 agentId = agentId,
-                userMessageCreatedAt = (request["userMessageCreatedAt"] as? Number)?.toLong()
+                userMessageCreatedAt = (request["userMessageCreatedAt"] as? Number)?.toLong(),
+                approval = approval,
+                autoResume = request[AUTO_RESUME_ARG] != false
             )
         }
         runContexts[taskId] = WebAgentRunContext(
             conversationId = conversationId,
-            conversationMode = conversationMode
+            conversationMode = conversationMode,
+            approval = approval
         )
         return mapOf(
             "taskId" to taskId,
@@ -525,9 +546,12 @@ class AgentRunService(
             request = mapOf(
                 "userMessage" to reply,
                 "conversationMode" to runContext.conversationMode
-            )
+            ),
+            approval = runContext.approval
         )
         return accepted + ("previousTaskId" to normalizedTaskId)
     }
 
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

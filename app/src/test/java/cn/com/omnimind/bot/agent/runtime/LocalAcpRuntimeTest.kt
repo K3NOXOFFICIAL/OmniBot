@@ -389,6 +389,33 @@ class LocalAcpRuntimeTest {
     }
 
     @Test
+    fun `two processes of one Agent keep their own request with the same id`() {
+        val registry = AcpServerRequestOwnerRegistry()
+        registry.register("7", "codex-acp", "chat-1")
+        registry.register("7", "codex-acp", "chat-2", processKey = "codex-acp#2")
+
+        assertEquals("codex-acp", registry.resolve("7", "codex-acp", "chat-1")?.processKey)
+        val second = registry.resolve("7", "codex-acp", "chat-2")
+        assertEquals("codex-acp", second?.agentId)
+        assertEquals("codex-acp#2", second?.processKey)
+        val ambiguous = runCatching { registry.resolve("7", "codex-acp") }.exceptionOrNull()
+        assertTrue(ambiguous?.message.orEmpty().startsWith("agent_identity_required:"))
+
+        registry.remove("7", "codex-acp", processKey = "codex-acp#2")
+        assertEquals("codex-acp", registry.ownerFor("7")?.processKey)
+    }
+
+    @Test
+    fun `processes of one Agent without a session do not merge into one owner`() {
+        val registry = AcpServerRequestOwnerRegistry()
+        registry.register("7", "codex-acp", null)
+        registry.register("7", "codex-acp", null, processKey = "codex-acp#2")
+
+        registry.remove("7", "codex-acp", processKey = "codex-acp")
+        assertEquals("codex-acp#2", registry.ownerFor("7")?.processKey)
+    }
+
+    @Test
     fun `ambiguous ACP request id cannot fall back to selected Agent`() {
         val registry = AcpServerRequestOwnerRegistry()
         registry.register("same-id", "xiaowan-acp", null)

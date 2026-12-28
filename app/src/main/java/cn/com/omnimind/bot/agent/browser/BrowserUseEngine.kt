@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import android.content.Intent
 import android.content.MutableContextWrapper
@@ -80,9 +81,9 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.random.Random
 
-private const val NAVIGATION_TIMEOUT_MS = 30_000L
+private val NAVIGATION_TIMEOUT_MS: Long get() = RuntimeTunables.BROWSER_NAVIGATION_TIMEOUT_S.secondsAsMillis()
 private const val ACTION_SETTLE_DELAY_MS = 250L
-private const val LOAD_SETTLE_DELAY_MS = 600L
+private val LOAD_SETTLE_DELAY_MS: Long get() = RuntimeTunables.BROWSER_LOAD_SETTLE_MS.get().toLong()
 private const val DESKTOP_VIEWPORT_WIDTH = 1280
 private const val DESKTOP_VIEWPORT_HEIGHT = 800
 private const val SCREENSHOT_JPEG_QUALITY = 85
@@ -175,7 +176,7 @@ data class BrowserUseRequest(
         fun fromJson(args: JsonObject): BrowserUseRequest {
             val action = BrowserUseAction.fromWire(
                 args["action"]?.jsonPrimitive?.contentOrNull
-            ) ?: throw IllegalArgumentException("browser_use action 非法或缺失")
+            ) ?: throw IllegalArgumentException(t("browser_use action 非法或缺失", "browser_use action is invalid or missing"))
             val toolTitle = args["tool_title"]?.jsonPrimitive?.contentOrNull
                 ?.trim()
                 ?.takeIf { it.isNotEmpty() }
@@ -184,7 +185,7 @@ data class BrowserUseRequest(
             val coordinateX = args["coordinate_x"]?.jsonPrimitive?.intOrNull
             val coordinateY = args["coordinate_y"]?.jsonPrimitive?.intOrNull
             if ((coordinateX == null) != (coordinateY == null)) {
-                throw IllegalArgumentException("coordinate_x 和 coordinate_y 必须同时提供")
+                throw IllegalArgumentException(t("coordinate_x 和 coordinate_y 必须同时提供", "coordinate_x and coordinate_y must be provided together"))
             }
 
             val amount = args["amount"]?.jsonPrimitive?.intOrNull
@@ -228,37 +229,37 @@ data class BrowserUseRequest(
     private fun validate() {
         when (action) {
             BrowserUseAction.SCROLL -> require(amount != null && amount > 0) {
-                "scroll 需要提供正数 amount"
+                t("scroll 需要提供正数 amount", "scroll requires a positive amount")
             }
             BrowserUseAction.SCROLL_AND_COLLECT -> {
                 require(scrollCount != null && scrollCount > 0) {
-                    "scroll_and_collect 需要提供正数 scroll_count"
+                    t("scroll_and_collect 需要提供正数 scroll_count", "scroll_and_collect requires a positive scroll_count")
                 }
                 require(amount != null && amount > 0) {
-                    "scroll_and_collect 需要提供正数 amount"
+                    t("scroll_and_collect 需要提供正数 amount", "scroll_and_collect requires a positive amount")
                 }
             }
             BrowserUseAction.GET_BACKBONE -> require(maxDepth != null && maxDepth > 0) {
-                "get_backbone 需要提供正数 max_depth"
+                t("get_backbone 需要提供正数 max_depth", "get_backbone requires a positive max_depth")
             }
-            BrowserUseAction.NAVIGATE -> require(!url.isNullOrBlank()) { "navigate 缺少 url" }
+            BrowserUseAction.NAVIGATE -> require(!url.isNullOrBlank()) { t("navigate 缺少 url", "navigate is missing url") }
             BrowserUseAction.CLICK,
             BrowserUseAction.HOVER -> require(hasSelectorOrCoordinates()) {
-                "${action.wireName} 需要 selector 或 coordinate_x/coordinate_y"
+                t("${action.wireName} 需要 selector 或 coordinate_x/coordinate_y", "${action.wireName} requires selector or coordinate_x/coordinate_y")
             }
             BrowserUseAction.TYPE -> {
-                require(!text.isNullOrBlank()) { "type 缺少 text" }
+                require(!text.isNullOrBlank()) { t("type 缺少 text", "type is missing text") }
                 require(hasSelectorOrCoordinates()) {
-                    "type 需要 selector 或 coordinate_x/coordinate_y"
+                    t("type 需要 selector 或 coordinate_x/coordinate_y", "type requires selector or coordinate_x/coordinate_y")
                 }
             }
-            BrowserUseAction.EXECUTE_JS -> require(!script.isNullOrBlank()) { "execute_js 缺少 script" }
-            BrowserUseAction.SET_USER_AGENT -> require(userAgent != null) { "set_user_agent 缺少 user_agent" }
-            BrowserUseAction.FETCH -> require(!url.isNullOrBlank()) { "fetch 缺少 url" }
-            BrowserUseAction.PRESS_KEY -> require(!key.isNullOrBlank()) { "press_key 缺少 key" }
+            BrowserUseAction.EXECUTE_JS -> require(!script.isNullOrBlank()) { t("execute_js 缺少 script", "execute_js is missing script") }
+            BrowserUseAction.SET_USER_AGENT -> require(userAgent != null) { t("set_user_agent 缺少 user_agent", "set_user_agent is missing user_agent") }
+            BrowserUseAction.FETCH -> require(!url.isNullOrBlank()) { t("fetch 缺少 url", "fetch is missing url") }
+            BrowserUseAction.PRESS_KEY -> require(!key.isNullOrBlank()) { t("press_key 缺少 key", "press_key is missing key") }
             BrowserUseAction.WAIT_FOR_SELECTOR -> {
-                require(!selector.isNullOrBlank()) { "wait_for_selector 缺少 selector" }
-                require(timeoutMs != null && timeoutMs > 0) { "wait_for_selector 需要提供正数 timeout_ms" }
+                require(!selector.isNullOrBlank()) { t("wait_for_selector 缺少 selector", "wait_for_selector is missing selector") }
+                require(timeoutMs != null && timeoutMs > 0) { t("wait_for_selector 需要提供正数 timeout_ms", "wait_for_selector requires a positive timeout_ms") }
             }
             else -> Unit
         }
@@ -327,7 +328,7 @@ object BrowserUseSupport {
     ): List<String> {
         val selected = filterCookieNames(names, keywords, fuzzy)
         require(keywords.isEmpty() || selected.isNotEmpty() || names.isEmpty()) {
-            "没有匹配的 Cookie，已拒绝扩大导出范围"
+            t("没有匹配的 Cookie，已拒绝扩大导出范围", "No matching cookies. Refused to widen the export scope")
         }
         return selected
     }
@@ -1138,7 +1139,7 @@ class BrowserUseEngine(
     }
 
     private suspend fun hostSelectTab(tabId: Int?) {
-        val resolvedTabId = tabId ?: throw IllegalArgumentException("缺少 tabId")
+        val resolvedTabId = tabId ?: throw IllegalArgumentException(t("缺少 tabId", "Missing tabId"))
         requireExistingTab(resolvedTabId)
         activeTabId = resolvedTabId
         reattachActiveTabIfNeeded()
@@ -1146,7 +1147,7 @@ class BrowserUseEngine(
     }
 
     private suspend fun hostCloseTab(tabId: Int?) {
-        val resolvedTabId = tabId ?: activeTabId ?: throw IllegalArgumentException("当前没有活动标签页")
+        val resolvedTabId = tabId ?: activeTabId ?: throw IllegalArgumentException(t("当前没有活动标签页", "There is no active tab"))
         val tab = requireExistingTab(resolvedTabId)
         withContext(Dispatchers.Main.immediate) {
             tabs.remove(tab.tabId)
@@ -1168,7 +1169,7 @@ class BrowserUseEngine(
             BrowserUseRequest(toolTitle = "back", action = BrowserUseAction.GET_PAGE_INFO)
         )
         withContext(Dispatchers.Main.immediate) {
-            require(tab.webView.canGoBack()) { "当前页面无法后退" }
+            require(tab.webView.canGoBack()) { t("当前页面无法后退", "The current page cannot go back") }
             tab.webView.goBack()
         }
         publishSnapshotUpdate()
@@ -1179,7 +1180,7 @@ class BrowserUseEngine(
             BrowserUseRequest(toolTitle = "forward", action = BrowserUseAction.GET_PAGE_INFO)
         )
         withContext(Dispatchers.Main.immediate) {
-            require(tab.webView.canGoForward()) { "当前页面无法前进" }
+            require(tab.webView.canGoForward()) { t("当前页面无法前进", "The current page cannot go forward") }
             tab.webView.goForward()
         }
         publishSnapshotUpdate()
@@ -1679,7 +1680,7 @@ class BrowserUseEngine(
     private suspend fun executeScroll(request: BrowserUseRequest): BrowserUseOutcome {
         val tab = requirePageTab(request)
         riskBlockedOutcomeIfNeeded(request, tab)?.let { return it }
-        val amount = requireNotNull(request.amount) { "scroll 缺少 amount" }
+        val amount = requireNotNull(request.amount) { t("scroll 缺少 amount", "scroll is missing amount") }
         val direction = request.direction?.takeIf { it == "up" || it == "down" } ?: "down"
         val selectorLiteral = request.selector?.let { JSONObject.quote(it) } ?: "null"
         val value = evaluateValue(
@@ -1717,7 +1718,7 @@ class BrowserUseEngine(
         val tab = requirePageTab(request)
         riskBlockedOutcomeIfNeeded(request, tab)?.let { return it }
         val throttleDelayMs = applyHostThrottle(BrowserUseAction.SCROLL_AND_COLLECT, tab.currentUrl)
-        val scrollCount = requireNotNull(request.scrollCount) { "scroll_and_collect 缺少 scroll_count" }
+        val scrollCount = requireNotNull(request.scrollCount) { t("scroll_and_collect 缺少 scroll_count", "scroll_and_collect is missing scroll_count") }
         val seen = linkedSetOf<String>()
         var selectorUsed: String? = request.itemSelector
         repeat(scrollCount) { index ->
@@ -1794,7 +1795,7 @@ class BrowserUseEngine(
 
     private suspend fun executeGetBackbone(request: BrowserUseRequest): BrowserUseOutcome {
         val tab = requirePageTab(request)
-        val maxDepth = requireNotNull(request.maxDepth) { "get_backbone 缺少 max_depth" }
+        val maxDepth = requireNotNull(request.maxDepth) { t("get_backbone 缺少 max_depth", "get_backbone is missing max_depth") }
         val value = evaluateValue(
             tab,
             BrowserObservationScripts.backbone(maxDepth)
@@ -1848,7 +1849,7 @@ class BrowserUseEngine(
         riskBlockedOutcomeIfNeeded(request, tab)?.let { return it }
         val targetUrl = request.url?.trim().orEmpty()
         require(targetUrl.startsWith("http://") || targetUrl.startsWith("https://")) {
-            "fetch 仅支持 http(s) 资源"
+            t("fetch 仅支持 http(s) 资源", "fetch only supports http(s) resources")
         }
         val cookieHeader = CookieManager.getInstance().getCookie(targetUrl).orEmpty()
         val connection = withContext(Dispatchers.IO) {
@@ -1893,7 +1894,7 @@ class BrowserUseEngine(
                 )
             }
             connection.disconnect()
-            throw IllegalStateException("fetch 失败：HTTP $responseCode ${message.ifBlank { "" }}".trim())
+            throw IllegalStateException(t("fetch 失败：HTTP $responseCode ${message.ifBlank { "" }}", "fetch failed: HTTP $responseCode ${message.ifBlank { "" }}").trim())
         }
         val fileName = resolveDownloadFileName(connection, targetUrl)
         val extension = fileName.substringAfterLast('.', "").ifBlank {
@@ -1932,7 +1933,7 @@ class BrowserUseEngine(
     private suspend fun executeGetCookies(request: BrowserUseRequest): BrowserUseOutcome {
         val tab = requirePageTab(request)
         val currentUrl = tab.currentUrl?.takeIf { it.isNotBlank() && it != "about:blank" }
-            ?: throw IllegalStateException("当前标签页没有可用页面，无法读取 cookies")
+            ?: throw IllegalStateException(t("当前标签页没有可用页面，无法读取 cookies", "The current tab has no available page. Cannot read cookies"))
         val cookiePairs = collectCookiesForUrl(currentUrl).toList()
         val matchedNames = BrowserUseSupport.selectCookieNames(
             names = cookiePairs.map { it.first },
@@ -1984,7 +1985,7 @@ class BrowserUseEngine(
         val tab = requirePageTab(request)
         val canGoBack = withContext(Dispatchers.Main.immediate) { tab.webView.canGoBack() }
         if (!canGoBack) {
-            throw IllegalStateException("当前页面无法后退")
+            throw IllegalStateException(t("当前页面无法后退", "The current page cannot go back"))
         }
         val waiter = CompletableDeferred<LoadSnapshot>()
         tab.loadWaiter = waiter
@@ -1993,7 +1994,7 @@ class BrowserUseEngine(
             withTimeout(NAVIGATION_TIMEOUT_MS) { waiter.await() }
         } catch (_: TimeoutCancellationException) {
             withContext(Dispatchers.Main.immediate) { tab.webView.stopLoading(); tab.isLoading = false }
-            throw IllegalStateException("页面后退加载超时（${NAVIGATION_TIMEOUT_MS / 1000}秒）")
+            throw IllegalStateException(t("页面后退加载超时（${NAVIGATION_TIMEOUT_MS / 1000}秒）", "Going back timed out while loading the page (${NAVIGATION_TIMEOUT_MS / 1000} seconds)"))
         }
         return simpleOutcome(
             request,
@@ -2009,7 +2010,7 @@ class BrowserUseEngine(
         val tab = requirePageTab(request)
         val canGoForward = withContext(Dispatchers.Main.immediate) { tab.webView.canGoForward() }
         if (!canGoForward) {
-            throw IllegalStateException("当前页面无法前进")
+            throw IllegalStateException(t("当前页面无法前进", "The current page cannot go forward"))
         }
         val waiter = CompletableDeferred<LoadSnapshot>()
         tab.loadWaiter = waiter
@@ -2018,7 +2019,7 @@ class BrowserUseEngine(
             withTimeout(NAVIGATION_TIMEOUT_MS) { waiter.await() }
         } catch (_: TimeoutCancellationException) {
             withContext(Dispatchers.Main.immediate) { tab.webView.stopLoading(); tab.isLoading = false }
-            throw IllegalStateException("页面前进加载超时（${NAVIGATION_TIMEOUT_MS / 1000}秒）")
+            throw IllegalStateException(t("页面前进加载超时（${NAVIGATION_TIMEOUT_MS / 1000}秒）", "Going forward timed out while loading the page (${NAVIGATION_TIMEOUT_MS / 1000} seconds)"))
         }
         return simpleOutcome(
             request,
@@ -2065,7 +2066,7 @@ class BrowserUseEngine(
 
     private suspend fun executeWaitForSelector(request: BrowserUseRequest): BrowserUseOutcome {
         val tab = requirePageTab(request)
-        val timeoutMs = requireNotNull(request.timeoutMs) { "wait_for_selector 缺少 timeout_ms" }
+        val timeoutMs = requireNotNull(request.timeoutMs) { t("wait_for_selector 缺少 timeout_ms", "wait_for_selector is missing timeout_ms") }
         val selectorLiteral = JSONObject.quote(request.selector)
         val deadline = System.currentTimeMillis() + timeoutMs
         val pollInterval = 250L
@@ -2295,12 +2296,12 @@ class BrowserUseEngine(
     }
 
     private suspend fun requireExistingTab(tabId: Int): BrowserTab {
-        return tabs[tabId] ?: throw IllegalArgumentException("未找到 tab_id=$tabId")
+        return tabs[tabId] ?: throw IllegalArgumentException(t("未找到 tab_id=$tabId", "tab_id=$tabId not found"))
     }
 
     private suspend fun requireTabForMutation(request: BrowserUseRequest): BrowserTab {
         val tabId = request.tabId ?: activeTabId
-        require(tabId != null) { "当前没有活动标签页" }
+        require(tabId != null) { t("当前没有活动标签页", "There is no active tab") }
         return requireExistingTab(tabId)
     }
 
@@ -2308,7 +2309,7 @@ class BrowserUseEngine(
         val tab = requireTabForMutation(request)
         val currentUrl = tab.currentUrl.orEmpty()
         require(currentUrl.isNotBlank() && currentUrl != "about:blank") {
-            "当前标签页没有已打开的页面，请先 navigate"
+            t("当前标签页没有已打开的页面，请先 navigate", "The current tab has no open page. Call navigate first")
         }
         activeTabId = tab.tabId
         return tab
@@ -2495,7 +2496,7 @@ class BrowserUseEngine(
                 LoadSnapshot(
                     url = resolvedUrl,
                     title = tab.title,
-                    errorMessage = "页面加载超时（${NAVIGATION_TIMEOUT_MS / 1000}秒），请检查网络连接或稍后重试",
+                    errorMessage = t("页面加载超时（${NAVIGATION_TIMEOUT_MS / 1000}秒），请检查网络连接或稍后重试", "Page load timed out (${NAVIGATION_TIMEOUT_MS / 1000} seconds). Check the network connection or try again later"),
                     throttleDelayMs = throttleDelayMs
                 )
             }
@@ -2523,7 +2524,7 @@ class BrowserUseEngine(
 
     private fun resolveNavigateUrl(rawUrl: String?): String {
         val trimmed = rawUrl?.trim().orEmpty()
-        require(trimmed.isNotEmpty()) { "url 不能为空" }
+        require(trimmed.isNotEmpty()) { t("url 不能为空", "url must not be empty") }
         return when {
             trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
             trimmed.startsWith("omnibot://browser/") -> {
@@ -2532,10 +2533,10 @@ class BrowserUseEngine(
                     workspace = currentWorkspace,
                     allowRootDirectories = true
                 )
-                require(file.exists()) { "本地浏览器资源不存在：$trimmed" }
+                require(file.exists()) { t("本地浏览器资源不存在：$trimmed", "Local browser resource does not exist: $trimmed") }
                 file.toURI().toString()
             }
-            else -> throw IllegalArgumentException("browser_use 仅支持 http(s) 或 omnibot://browser/... 资源")
+            else -> throw IllegalArgumentException(t("browser_use 仅支持 http(s) 或 omnibot://browser/... 资源", "browser_use only supports http(s) or omnibot://browser/... resources"))
         }
     }
 
@@ -2631,7 +2632,7 @@ class BrowserUseEngine(
         val envelope = json.parseToJsonElement(decoded).jsonObject
         val ok = envelope["ok"]?.jsonPrimitive?.booleanOrNull == true
         if (!ok) {
-            val message = envelope["error"]?.jsonPrimitive?.contentOrNull ?: "JavaScript 执行失败"
+            val message = envelope["error"]?.jsonPrimitive?.contentOrNull ?: t("JavaScript 执行失败", "JavaScript execution failed")
             throw IllegalStateException(message)
         }
         return envelope["value"] ?: JsonNull
@@ -2918,7 +2919,7 @@ class BrowserUseEngine(
     private suspend fun prepareUserscriptInstallFromUrl(url: String?) {
         val sourceUrl = url?.trim().orEmpty()
         require(sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://")) {
-            "Userscript 安装地址仅支持 http(s)"
+            t("Userscript 安装地址仅支持 http(s)", "The userscript install URL must be http(s)")
         }
         val source = withContext(Dispatchers.IO) {
             URL(sourceUrl).openStream().bufferedReader().use { it.readText() }
@@ -2936,7 +2937,7 @@ class BrowserUseEngine(
         sourceUrl: String?
     ) {
         val scriptSource = source?.trim().orEmpty()
-        require(scriptSource.isNotBlank()) { "Userscript 内容不能为空" }
+        require(scriptSource.isNotBlank()) { t("Userscript 内容不能为空", "The userscript content must not be empty") }
         val preview = BrowserUserscriptSupport.parseSource(
             source = scriptSource,
             sourceUrl = sourceUrl?.takeIf { it.isNotBlank() }
@@ -2963,12 +2964,12 @@ class BrowserUseEngine(
 
     private suspend fun confirmPendingUserscriptInstall() {
         val pending = hostStore.readPendingUserscript()
-            ?: throw IllegalStateException("当前没有待安装的 userscript")
+            ?: throw IllegalStateException(t("当前没有待安装的 userscript", "There is no userscript waiting for installation"))
         require(pending.blockedGrants.isEmpty()) {
-            "当前脚本包含未实现的 grants：${pending.blockedGrants.joinToString(", ")}"
+            t("当前脚本包含未实现的 grants：${pending.blockedGrants.joinToString(", ")}", "This script uses grants that are not implemented: ${pending.blockedGrants.joinToString(", ")}")
         }
         require(BrowserUserscriptSupport.isSupportedRunAt(pending.runAt)) {
-            "当前仅支持 document-end 注入"
+            t("当前仅支持 document-end 注入", "Only document-end injection is supported")
         }
         hostStore.writePendingUserscript(null)
         hostStore.upsertUserscript(pending)
@@ -2980,27 +2981,27 @@ class BrowserUseEngine(
         scriptId: Long?,
         enabled: Boolean
     ) {
-        val resolvedScriptId = scriptId ?: throw IllegalArgumentException("缺少 scriptId")
+        val resolvedScriptId = scriptId ?: throw IllegalArgumentException(t("缺少 scriptId", "Missing scriptId"))
         val current = hostStore.listUserscripts().firstOrNull { it.id == resolvedScriptId }
-            ?: throw IllegalArgumentException("未找到 userscript=$resolvedScriptId")
+            ?: throw IllegalArgumentException(t("未找到 userscript=$resolvedScriptId", "userscript=$resolvedScriptId not found"))
         hostStore.upsertUserscript(current.copy(enabled = enabled))
         refreshUserscriptState()
         publishSnapshotUpdate()
     }
 
     private suspend fun deleteUserscript(scriptId: Long?) {
-        val resolvedScriptId = scriptId ?: throw IllegalArgumentException("缺少 scriptId")
+        val resolvedScriptId = scriptId ?: throw IllegalArgumentException(t("缺少 scriptId", "Missing scriptId"))
         hostStore.removeUserscript(resolvedScriptId)
         refreshUserscriptState()
         publishSnapshotUpdate()
     }
 
     private suspend fun prepareUserscriptUpdate(scriptId: Long?) {
-        val resolvedScriptId = scriptId ?: throw IllegalArgumentException("缺少 scriptId")
+        val resolvedScriptId = scriptId ?: throw IllegalArgumentException(t("缺少 scriptId", "Missing scriptId"))
         val current = hostStore.listUserscripts().firstOrNull { it.id == resolvedScriptId }
-            ?: throw IllegalArgumentException("未找到 userscript=$resolvedScriptId")
+            ?: throw IllegalArgumentException(t("未找到 userscript=$resolvedScriptId", "userscript=$resolvedScriptId not found"))
         val updateUrl = BrowserUserscriptSupport.downloadUrlForUpdate(current)
-            ?: throw IllegalStateException("当前脚本没有可用的 updateURL/downloadURL/sourceUrl")
+            ?: throw IllegalStateException(t("当前脚本没有可用的 updateURL/downloadURL/sourceUrl", "This script has no available updateURL/downloadURL/sourceUrl"))
         val source = withContext(Dispatchers.IO) {
             URL(updateUrl).openStream().bufferedReader().use { it.readText() }
         }
@@ -3017,9 +3018,9 @@ class BrowserUseEngine(
 
     private suspend fun invokeUserscriptMenu(commandId: String?) {
         val resolvedCommandId = commandId?.trim().orEmpty()
-        require(resolvedCommandId.isNotEmpty()) { "缺少 commandId" }
+        require(resolvedCommandId.isNotEmpty()) { t("缺少 commandId", "Missing commandId") }
         val targetTab = tabs.values.firstOrNull { it.pageMenuCommands.containsKey(resolvedCommandId) }
-            ?: throw IllegalArgumentException("未找到 userscript 菜单项")
+            ?: throw IllegalArgumentException(t("未找到 userscript 菜单项", "Userscript menu item not found"))
         val result = evaluateValue(
             targetTab,
             """
@@ -3029,7 +3030,7 @@ class BrowserUseEngine(
                 );
             """.trimIndent()
         ).jsonPrimitive.booleanOrNull
-        require(result == true) { "执行 userscript 菜单项失败" }
+        require(result == true) { t("执行 userscript 菜单项失败", "Failed to run the userscript menu item") }
     }
 
     private suspend fun refreshUserscriptState() {
@@ -3134,7 +3135,7 @@ class BrowserUseEngine(
             if (!(targetUrl.startsWith("http://") || targetUrl.startsWith("https://"))) {
                 pendingExternalOpen = PendingExternalOpen(
                     requestId = UUID.randomUUID().toString(),
-                    title = tab.title ?: "下载链接",
+                    title = tab.title ?: t("下载链接", "Download link"),
                     target = targetUrl
                 )
                 publishSnapshotUpdate()
@@ -3164,9 +3165,9 @@ class BrowserUseEngine(
 
     private fun openDownloadedFile(taskId: String) {
         val task = downloadManager.snapshot().firstOrNull { it.id == taskId }
-            ?: throw IllegalArgumentException("未找到下载任务")
+            ?: throw IllegalArgumentException(t("未找到下载任务", "Download task not found"))
         val targetFile = File(task.destinationPath)
-        require(targetFile.exists()) { "下载文件不存在" }
+        require(targetFile.exists()) { t("下载文件不存在", "The downloaded file does not exist") }
         val contentUri = buildShareableContentUri(targetFile)
         val mimeType = task.mimeType?.substringBefore(';')?.trim()?.ifBlank { "*/*" } ?: "*/*"
         val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -3177,7 +3178,7 @@ class BrowserUseEngine(
         }
         runCatching {
             grantUriPermissionToResolvers(intent, contentUri)
-            appContext.startActivity(Intent.createChooser(intent, "打开下载文件").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            appContext.startActivity(Intent.createChooser(intent, t("打开下载文件", "Open downloaded file")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.getOrElse { error ->
             if (mimeType != "*/*") {
                 val fallbackIntent = Intent(Intent.ACTION_VIEW).apply {
@@ -3187,7 +3188,7 @@ class BrowserUseEngine(
                     clipData = ClipData.newUri(appContext.contentResolver, targetFile.name, contentUri)
                 }
                 grantUriPermissionToResolvers(fallbackIntent, contentUri)
-                appContext.startActivity(Intent.createChooser(fallbackIntent, "打开下载文件").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                appContext.startActivity(Intent.createChooser(fallbackIntent, t("打开下载文件", "Open downloaded file")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } else {
                 throw error
             }
@@ -3196,10 +3197,10 @@ class BrowserUseEngine(
 
     private fun openDownloadedLocation(taskId: String) {
         val task = downloadManager.snapshot().firstOrNull { it.id == taskId }
-            ?: throw IllegalArgumentException("未找到下载任务")
+            ?: throw IllegalArgumentException(t("未找到下载任务", "Download task not found"))
         val targetFile = File(task.destinationPath)
         if (!targetFile.exists()) {
-            throw IllegalStateException("下载文件不存在")
+            throw IllegalStateException(t("下载文件不存在", "The downloaded file does not exist"))
         }
         val parent = targetFile.parentFile
         if (parent == null || !parent.exists()) {
@@ -3215,7 +3216,7 @@ class BrowserUseEngine(
         }
         val opened = runCatching {
             grantUriPermissionToResolvers(intent, parentUri)
-            appContext.startActivity(Intent.createChooser(intent, "打开下载目录").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            appContext.startActivity(Intent.createChooser(intent, t("打开下载目录", "Open download folder")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true
         }.getOrDefault(false)
         if (!opened) {
@@ -3283,7 +3284,7 @@ class BrowserUseEngine(
             }
         }
         if (!opened) {
-            throw IllegalStateException("没有可用应用可打开该链接")
+            throw IllegalStateException(t("没有可用应用可打开该链接", "No app is available to open this link"))
         }
         publishSnapshotUpdate()
     }
@@ -3415,7 +3416,7 @@ class BrowserUseEngine(
             } else {
                 pendingExternalOpen = PendingExternalOpen(
                     requestId = UUID.randomUUID().toString(),
-                    title = tab.title ?: "外部链接",
+                    title = tab.title ?: t("外部链接", "External link"),
                     target = target
                 )
                 publishSnapshotUpdate()
@@ -3474,7 +3475,7 @@ class BrowserUseEngine(
             if (request?.isForMainFrame == false) return
             tab.isLoading = false
             tab.currentUrl = request?.url?.toString() ?: tab.currentUrl
-            tab.lastError = error?.description?.toString() ?: "页面加载失败"
+            tab.lastError = error?.description?.toString() ?: browserPageLoadFailedMessage
             tab.loadWaiter?.takeIf { it.isActive }?.complete(
                 LoadSnapshot(
                     url = tab.currentUrl,
@@ -3824,3 +3825,7 @@ class BrowserUseEngine(
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh
+
+internal val browserPageLoadFailedMessage: String get() = t("页面加载失败", "Page load failed")

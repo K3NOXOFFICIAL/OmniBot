@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:ui/l10n/l10n.dart';
 
 /// An editor for server-owned connector configuration. The private key is
 /// write-only and is never initialized from a server response or local storage.
@@ -78,7 +79,7 @@ class _NaComposioSettingsState extends State<NaComposioSettings> {
   Future<void> _save() async {
     if (widget.busy || _saving) return;
     if (_key.text.trim().startsWith('ck_')) {
-      setState(() => _error = 'ck_ 是消费者密钥，请使用 ak_ 开头的项目密钥。');
+      setState(() => _error = context.trLegacy('ck_ 是消费者密钥，请使用 ak_ 开头的项目密钥。'));
       return;
     }
     final toolkits = <String>[], authConfigs = <String, String>{};
@@ -86,7 +87,7 @@ class _NaComposioSettingsState extends State<NaComposioSettings> {
       final slug = row.slug.text.trim(), config = row.authConfig.text.trim();
       if (!RegExp(r'^[a-z0-9_][a-z0-9_-]{0,63}$').hasMatch(slug) ||
           toolkits.contains(slug)) {
-        setState(() => _error = '应用标识需为小写字母，例如 gmail，且不能重复。');
+        setState(() => _error = context.trLegacy('应用标识需为小写字母，例如 gmail，且不能重复。'));
         return;
       }
       toolkits.add(slug);
@@ -123,13 +124,13 @@ class _NaComposioSettingsState extends State<NaComposioSettings> {
       key: const Key('na-composio-settings'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('连接服务', style: Theme.of(context).textTheme.titleMedium),
+        Text(context.trLegacy('连接服务'), style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 6),
-        Text(keyConfigured ? '已配置项目密钥 · 可在下方替换' : '未配置项目密钥 · 在下方设置'),
+        Text(keyConfigured ? context.trLegacy('已配置项目密钥 · 可在下方替换') : context.trLegacy('未配置项目密钥 · 在下方设置')),
         const SizedBox(height: 4),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('启用连接服务'),
+          title: Text(context.trLegacy('启用连接服务')),
           value: _enabled,
           onChanged: disabled
               ? null
@@ -146,15 +147,15 @@ class _NaComposioSettingsState extends State<NaComposioSettings> {
           autocorrect: false,
           enableSuggestions: false,
           decoration: InputDecoration(
-            labelText: '项目密钥',
-            hintText: keyConfigured ? '留空保留现有密钥' : '以 ak_ 开头',
+            labelText: context.trLegacy('项目密钥'),
+            hintText: keyConfigured ? context.trLegacy('留空保留现有密钥') : context.trLegacy('以 ak_ 开头'),
           ),
           onChanged: (_) => setState(() => _dirty = true),
         ),
         if (keyConfigured)
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('清除服务端密钥'),
+            title: Text(context.trLegacy('清除服务端密钥')),
             value: _clearKey,
             onChanged: disabled
                 ? null
@@ -169,14 +170,14 @@ class _NaComposioSettingsState extends State<NaComposioSettings> {
             _error!,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
-        if (changedElsewhere) const Text('设置已在其他设备更新，请重新载入。'),
+        if (changedElsewhere) Text(context.trLegacy('设置已在其他设备更新，请重新载入。')),
         Wrap(
           spacing: 12,
           children: [
             FilledButton(
               key: const Key('na-composio-settings-save'),
               onPressed: disabled ? null : _save,
-              child: Text(_saving ? '正在保存…' : '保存'),
+              child: Text(_saving ? context.trLegacy('正在保存…') : context.trLegacy('保存')),
             ),
             TextButton.icon(
               key: const Key('na-composio-get-key'),
@@ -195,30 +196,30 @@ class _NaComposioSettingsState extends State<NaComposioSettings> {
                         // Keep plugin failures local and never include form values.
                       }
                       if (!opened && mounted) {
-                        setState(() => _error = '无法打开密钥页面，请检查网络后重试。');
+                        setState(() => _error = context.trLegacy('无法打开密钥页面，请检查网络后重试。'));
                       }
                     },
               icon: const Icon(LucideIcons.externalLink, size: 16),
-              label: const Text('获取密钥'),
+              label: Text(context.trLegacy('获取密钥')),
             ),
             if (changedElsewhere)
               TextButton(
                 onPressed: disabled
                     ? null
                     : () => setState(() => _adopt(widget.settings)),
-                child: const Text('重新载入'),
+                child: Text(context.trLegacy('重新载入')),
               ),
           ],
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(vertical: 12),
-          child: Text('密钥仅保存在服务端。'),
+          child: Text(context.trLegacy('密钥仅保存在服务端。')),
         ),
         ExpansionTile(
           key: const Key('na-composio-advanced-settings'),
           tilePadding: EdgeInsets.zero,
-          title: const Text('应用与授权配置'),
-          subtitle: Text('${_rows.length} 个应用 · 可选的高级设置'),
+          title: Text(context.trLegacy('应用与授权配置')),
+          subtitle: Text(context.trLegacy('${_rows.length} 个应用 · 可选的高级设置')),
           children: [
             for (var index = 0; index < _rows.length; index++)
               Padding(
@@ -232,15 +233,15 @@ class _NaComposioSettingsState extends State<NaComposioSettings> {
                           child: TextField(
                             controller: _rows[index].slug,
                             enabled: !disabled,
-                            decoration: const InputDecoration(
-                              labelText: '应用标识',
-                              hintText: '例如 gmail、slack',
+                            decoration: InputDecoration(
+                              labelText: context.trLegacy('应用标识'),
+                              hintText: context.trLegacy('例如 gmail、slack'),
                             ),
                             onChanged: (_) => _dirty = true,
                           ),
                         ),
                         IconButton(
-                          tooltip: '移除此应用',
+                          tooltip: context.trLegacy('移除此应用'),
                           onPressed: disabled
                               ? null
                               : () => setState(() {
@@ -256,9 +257,9 @@ class _NaComposioSettingsState extends State<NaComposioSettings> {
                     TextField(
                       controller: _rows[index].authConfig,
                       enabled: !disabled,
-                      decoration: const InputDecoration(
-                        labelText: '授权配置 ID（可选）',
-                        hintText: '留空使用默认托管授权',
+                      decoration: InputDecoration(
+                        labelText: context.trLegacy('授权配置 ID（可选）'),
+                        hintText: context.trLegacy('留空使用默认托管授权'),
                       ),
                       onChanged: (_) => _dirty = true,
                     ),
@@ -275,7 +276,7 @@ class _NaComposioSettingsState extends State<NaComposioSettings> {
                         _dirty = true;
                       }),
                 icon: const Icon(LucideIcons.plus, size: 16),
-                label: const Text('添加应用'),
+                label: Text(context.trLegacy('添加应用')),
               ),
             ),
           ],

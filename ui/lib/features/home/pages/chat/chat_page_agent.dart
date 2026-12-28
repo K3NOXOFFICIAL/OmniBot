@@ -30,23 +30,16 @@ Keep the file practical and avoid generic advice. If AGENTS.md already exists, p
 
 mixin _ChatPageAgentMixin on _ChatPageStateBase {
   Map<String, dynamic>? _availableAcpCommandForText(String text) {
-    final trimmed = text.trim();
-    if (!trimmed.startsWith('/')) return null;
-    final name = trimmed.substring(1).split(RegExp(r'\s+')).first.toLowerCase();
-    if (name.isEmpty) return null;
-    final runtime = _runtimeForMode(ChatPageMode.agent);
-    for (final command
-        in runtime?.availableAcpCommands ?? const <Map<String, dynamic>>[]) {
-      final candidate = (command['name'] ?? '').toString().trim();
-      if (candidate.replaceFirst(RegExp(r'^/'), '').toLowerCase() == name) {
-        return command;
-      }
-    }
-    return null;
+    return advertisedCommandForText(
+      _runtimeForMode(ChatPageMode.agent)?.availableAcpCommands ??
+          const <Map<String, dynamic>>[],
+      text,
+    );
   }
 
   bool _usesSharedProviderModel(String? agentId) {
-    final normalizedAgentId = agentId?.trim() ?? '';
+    if (agentUsesOwnLogin(agentId ?? '')) return false;
+    final normalizedAgentId = agentHarnessId(agentId?.trim() ?? '');
     if (normalizedAgentId.isEmpty ||
         normalizedAgentId == _kRemoteCodexModeAgentId ||
         normalizedAgentId == 'na-cloud' ||
@@ -128,6 +121,12 @@ mixin _ChatPageAgentMixin on _ChatPageStateBase {
       // A durable ACP binding is usable even when the catalog document is
       // cold. Keep the selected model visible immediately.
       modelIds = <String>[boundModelId];
+    }
+    // The catalog can miss a model that this conversation already uses.
+    if (boundModelId.isNotEmpty &&
+        profile.id == resolvedSelection?.providerProfileId &&
+        !modelIds.contains(boundModelId)) {
+      modelIds = <String>[boundModelId, ...modelIds];
     }
     return modelIds;
   }
@@ -328,7 +327,9 @@ mixin _ChatPageAgentMixin on _ChatPageStateBase {
       // initial value; an explicit stored choice remains authoritative.
       _agentPermissionMode = permissionMode ?? AgentPermissionMode.fullAccess;
     });
-    if (effort == null || _agentModelOptions.isEmpty) {
+    if (effort == null ||
+        _agentModelOptions.isEmpty ||
+        _loadedAgentModelSourceKey != _activeAgentModelSourceKey) {
       unawaited(_loadAgentModelOptionsWhenReady());
     }
   }
@@ -350,7 +351,10 @@ mixin _ChatPageAgentMixin on _ChatPageStateBase {
         hasResolvedEffort) {
       return;
     }
-    if (sharedProviderAgent && !force && _agentModelOptions.length > 1) {
+    if (sharedProviderAgent &&
+        !force &&
+        _loadedAgentModelSourceKey == currentSourceKey &&
+        _agentModelOptions.length > 1) {
       return;
     }
     if (sharedProviderAgent && !force) {
@@ -682,12 +686,15 @@ mixin _ChatPageAgentMixin on _ChatPageStateBase {
             'The selected model is not available in the configured Provider.',
           ),
         );
-        await SceneModelConfigService.saveSceneModelBinding(
-          sceneId: 'scene.dispatch.model',
+        await _applyDispatchSceneModelSelection(
           providerProfileId: sharedSelection.providerProfileId,
           modelId: selectedModelId,
         );
-        unawaited(_loadNormalChatModelContext());
+        if (mounted && clearComposer) {
+          _messageController.clear();
+          _hideSlashCommandPanel();
+        }
+        return;
       } else {
         await _setAgentConfigOption(configId: 'model', value: normalized);
       }
@@ -707,9 +714,7 @@ mixin _ChatPageAgentMixin on _ChatPageStateBase {
     setState(() {
       _activeAgentModelId = selectedModelId;
     });
-    if (!sharedAgent) {
-      await _writeAgentPreference(_kAgentModelPreferenceKey, selectedModelId);
-    }
+    await _writeAgentPreference(_kAgentModelPreferenceKey, selectedModelId);
     if (clearComposer) {
       _messageController.clear();
       _hideSlashCommandPanel();
@@ -931,6 +936,11 @@ mixin _ChatPageAgentMixin on _ChatPageStateBase {
       _handleSlashCommandInput();
       return;
     }
+    final hostCommand = cardData['hostCommand'];
+    if (hostCommand is AgentHostCommand) {
+      await _runAgentHostCommand(hostCommand);
+      return;
+    }
     if (command == '/model') {
       _messageController.value = const TextEditingValue(
         text: '/model ',
@@ -960,11 +970,87 @@ mixin _ChatPageAgentMixin on _ChatPageStateBase {
   }
 
   @override
+  AcpAgentProfile? get _agentWithOwnLogin => _agentCatalog?.agents
+      .where(
+        (agent) => agent.id == _activeAcpAgentId && agent.ownLoginAvailable,
+      )
+      .firstOrNull;
+
+  /// Opens the official sign-in of the Agent's own CLI in the terminal.
+  Future<void> _startAgentLogin() async {
+    final agent = _agentWithOwnLogin;
+    if (agent == null) return;
+    final english = LegacyTextLocalizer.isEnglish;
+    final catalog = await setAgentOwnLogin(
+      agent,
+      enabled: true,
+      english: english,
+    );
+    if (catalog == null || !mounted) return;
+    setState(() => _agentCatalog = catalog);
+    showToast(
+      english
+          ? 'Finish the sign-in in the terminal. ${agent.name} then uses that account.'
+          : '请在终端中完成登录，之后 ${agent.name} 将使用该账号。',
+    );
+  }
+
+  Future<void> _openAcpConfigPanel() async {
+    final button = _acpConfigButtonKey.currentState;
+    if (button != null) await button.open(button.context);
+  }
+
+  Future<void> _runAgentHostCommand(AgentHostCommand command) async {
+    _messageController.clear();
+    _hideSlashCommandPanel();
+    switch (command) {
+      case AgentHostCommand.permissions:
+      case AgentHostCommand.effort:
+        await _openAcpConfigPanel();
+      case AgentHostCommand.settings:
+        final agentId = _activeAcpAgentId?.trim() ?? '';
+        final profile = _agentCatalog?.agents
+            .where((agent) => agent.id == agentId)
+            .firstOrNull;
+        if (_activeAgentTargetIsRemote ||
+            !hasAgentSettings(profile?.baseHarnessId ?? agentId)) {
+          return _openAcpConfigPanel();
+        }
+        GoRouterManager.push(
+          '/home/agent_settings/${Uri.encodeComponent(agentId)}',
+        );
+      case AgentHostCommand.mcp:
+        GoRouterManager.push('/home/mcp_tools');
+      case AgentHostCommand.provider:
+        GoRouterManager.push('/home/model_provider_setting');
+      case AgentHostCommand.context:
+        await _handleContextUsageRingLongPress();
+      case AgentHostCommand.login:
+        await _startAgentLogin();
+      case AgentHostCommand.newChat:
+        await _applyConversationThreadTarget(
+          ConversationThreadTarget.newConversation(
+            mode: ConversationMode.agent,
+            agentId: _activeAcpAgentId,
+            requestKey: DateTime.now().microsecondsSinceEpoch.toString(),
+          ),
+        );
+    }
+  }
+
+  @override
   Future<bool> _tryHandleAgentSlashCommand(
     String messageText, {
     List<Map<String, dynamic>> attachments = const [],
   }) async {
     final trimmed = messageText.trim();
+    // An Agent cannot sign in from inside a chat turn, even when it lists the
+    // command: the sign-in needs its CLI in a terminal.
+    if (AgentHostCommand.forText(trimmed) == AgentHostCommand.login &&
+        _agentHostCommands.contains(AgentHostCommand.login)) {
+      await _runAgentHostCommand(AgentHostCommand.login);
+      return true;
+    }
     final advertisedCommand = _availableAcpCommandForText(trimmed);
     if (advertisedCommand != null) {
       _messageController.clear();
@@ -976,7 +1062,24 @@ mixin _ChatPageAgentMixin on _ChatPageStateBase {
       );
       return true;
     }
-    final intent = resolveAgentSlashSubmitIntent(trimmed);
+    // A remembered command is not confirmed by this session. The Agent decides,
+    // so the text stays a normal prompt.
+    if (advertisedCommandForText(_agentCommandCatalog, trimmed) != null) {
+      return false;
+    }
+    final hostCommand = AgentHostCommand.forText(trimmed);
+    if (hostCommand != null && _agentHostCommands.contains(hostCommand)) {
+      await _runAgentHostCommand(hostCommand);
+      return true;
+    }
+    final intent = resolveAgentSlashSubmitIntent(
+      trimmed,
+      commandsKnown:
+          _runtimeForMode(ChatPageMode.agent)
+              ?.availableAcpCommands
+              .isNotEmpty ??
+          false,
+    );
     switch (intent.kind) {
       case AgentSlashSubmitKind.none:
         return false;
@@ -1151,7 +1254,9 @@ mixin _ChatPageAgentMixin on _ChatPageStateBase {
       await _writeAgentCommandPreferencesForCurrentConversation();
     } catch (error) {
       if (mounted) {
-        handleAgentError('Agent review 启动失败: $error');
+        handleAgentError(
+          LegacyTextLocalizer.localize('Agent review 启动失败: $error'),
+        );
       }
       _runtimeCoordinator.unregisterTask(
         messageIds.aiMessageId,
@@ -1202,6 +1307,8 @@ mixin _ChatPageAgentMixin on _ChatPageStateBase {
         if (normalizedScoped.isNotEmpty) {
           return normalizedScoped;
         }
+        // An effort without a scope is the last choice of some other chat.
+        if (kind == _kAgentReasoningEffortPreferenceKey) return null;
       }
       final global =
           StorageService.getString(
@@ -1225,13 +1332,40 @@ mixin _ChatPageAgentMixin on _ChatPageStateBase {
     if (normalized.isEmpty) {
       return;
     }
-    await StorageService.setString(_agentPreferenceKey(kind), normalized);
     final conversationId = _modeState(ChatPageMode.agent).currentConversationId;
+    // Model and effort belong to one conversation. Only a choice in a new chat
+    // is what the next new chat starts with.
+    if (conversationId == null ||
+        (kind != _kAgentModelPreferenceKey &&
+            kind != _kAgentReasoningEffortPreferenceKey)) {
+      await StorageService.setString(_agentPreferenceKey(kind), normalized);
+    }
     if (conversationId != null) {
       await StorageService.setString(
         _agentPreferenceKey(kind, conversationId: conversationId),
         normalized,
       );
+    }
+  }
+
+  /// Stores the effort of [conversationId], also while it is not on screen.
+  @override
+  Future<void> _writeConversationReasoningEffort(
+    int conversationId,
+    String value,
+  ) async {
+    final normalized = _normalizeAgentReasoningEffort(value);
+    if (normalized == null) return;
+    try {
+      await StorageService.setString(
+        _agentPreferenceKey(
+          _kAgentReasoningEffortPreferenceKey,
+          conversationId: conversationId,
+        ),
+        normalized,
+      );
+    } catch (error) {
+      debugPrint('Store Agent effort preference failed: $error');
     }
   }
 
@@ -1306,6 +1440,25 @@ mixin _ChatPageAgentMixin on _ChatPageStateBase {
       return '$_kAgentPreferenceStoragePrefix.$kind$source.global';
     }
     return '$_kAgentPreferenceStoragePrefix.$kind$source.conversation.$conversationId';
+  }
+
+  /// The stored Agent settings of one chat, by their key without the chat id.
+  @override
+  Map<String, String> _agentPreferencesOf(int conversationId) {
+    final preferences = <String, String>{};
+    for (final kind in const [
+      _kAgentModelPreferenceKey,
+      _kAgentReasoningEffortPreferenceKey,
+      _kAgentPermissionModePreferenceKey,
+      _kAgentCollaborationModePreferenceKey,
+    ]) {
+      final key = _agentPreferenceKey(kind, conversationId: conversationId);
+      final value = StorageService.getString(key)?.trim() ?? '';
+      if (value.isEmpty) continue;
+      preferences[key.substring(0, key.length - '$conversationId'.length)] =
+          value;
+    }
+    return preferences;
   }
 
   String _legacyAgentPreferenceKey(String kind, {int? conversationId}) {
@@ -1445,7 +1598,12 @@ mixin _ChatPageAgentMixin on _ChatPageStateBase {
         collaborationModeOverride ?? _activeAgentCollaborationMode;
     final dispatchTerminalEnvironment = _buildAgentTerminalEnvironmentPayload();
     final dispatchActiveModel = _activeAgentModelId;
-    final dispatchLoadedModelSource = _loadedAgentModelSourceKey;
+    final dispatchModelSourceMatches =
+        _loadedAgentModelSourceKey == _activeAgentModelSourceKey;
+    final dispatchSelection = _usesSharedProviderModel(dispatchAgentId)
+        ? _activeDispatchSceneSelection
+        : null;
+    final defaultProviderId = _defaultDispatchSelection?.providerProfileId;
     if (dispatchAgentId.isEmpty) {
       handleAgentError(
         formatAgentRuntimeErrorForUser('agent_identity_required: prompt'),
@@ -1598,31 +1756,40 @@ mixin _ChatPageAgentMixin on _ChatPageStateBase {
 
     try {
       final turnModel = selectAgentRequestModel(
-        overrideModel: modelOverride,
+        overrideModel: modelOverride ?? dispatchSelection?.modelId,
         activeModel: dispatchActiveModel,
-        activeModelSourceMatches:
-            dispatchLoadedModelSource ==
-            (remoteCodex ? 'remote' : 'local-$dispatchAgentId'),
+        activeModelSourceMatches: dispatchModelSourceMatches,
       );
-      final wasPreparedForFirstPrompt =
+      String? promptSessionId = dispatchSessionId;
+      var wasPreparedForFirstPrompt =
           _unboundConfigurationSessions[dispatchMode]?.sessionId ==
               dispatchSessionId &&
           _unboundConfigurationSessions[dispatchMode]?.agentId ==
               dispatchAgentId &&
           dispatchSessionId != null;
+      if (wasPreparedForFirstPrompt &&
+          dispatchSelection != null &&
+          dispatchSelection.providerProfileId != defaultProviderId) {
+        // The settings session was opened on the default Provider and is
+        // empty. This chat starts on its own Provider with a new session.
+        _releaseUnboundConfigurationSession(dispatchMode);
+        wasPreparedForFirstPrompt = false;
+        promptSessionId = null;
+      }
       final acpSessionId = await _prepareAcpSessionForTurn(
         runtimeCoordinator: _runtimeCoordinator,
         taskId: aiMessageId,
         conversationId: resolvedConversationId,
         mode: dispatchModeKey,
         agentId: dispatchAgentId,
-        existingSessionId: dispatchSessionId,
+        existingSessionId: promptSessionId,
         preparedForFirstPrompt: wasPreparedForFirstPrompt,
         isTargetCurrent: isDispatchTargetCurrent,
         model: turnModel,
         effort: dispatchReasoningEffort,
         collaborationMode: dispatchCollaborationMode,
         conversationMode: ConversationMode.agent.storageValue,
+        selection: dispatchSelection,
       );
       if (acpSessionId == null) {
         _runtimeCoordinator.unregisterTask(
@@ -1767,7 +1934,11 @@ mixin _ChatPageAgentMixin on _ChatPageStateBase {
   Future<String?> _resolveAgentRequestModel({String? overrideModel}) async {
     final sourceKey = _activeAgentModelSourceKey;
     return selectAgentRequestModel(
-      overrideModel: overrideModel,
+      overrideModel:
+          overrideModel ??
+          (_usesSharedProviderModel(_activeAcpAgentId)
+              ? _activeDispatchSceneSelection?.modelId
+              : null),
       activeModel: _activeAgentModelId,
       activeModelSourceMatches: _loadedAgentModelSourceKey == sourceKey,
     );

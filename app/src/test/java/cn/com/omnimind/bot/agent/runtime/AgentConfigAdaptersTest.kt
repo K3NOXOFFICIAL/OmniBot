@@ -898,6 +898,7 @@ class AgentConfigAdaptersTest {
         ))).asJsonObject
         val model = catalog.getAsJsonArray("models").single().asJsonObject
         assertEquals("high", model["default_reasoning_level"].asString)
+        assertFalse(model.has("default_reasoning_summary"))
         assertEquals(listOf("low", "high"), model["supported_reasoning_levels"].asJsonArray
             .map { it.asJsonObject["effort"].asString })
     }
@@ -1215,5 +1216,57 @@ class AgentConfigAdaptersTest {
             mapping.environment["ANTHROPIC_BASE_URL"]
         )
         assertEquals("MiniMax-M3", mapping.environment["ANTHROPIC_MODEL"])
+    }
+
+    @Test
+    fun userContextLimitReachesClaudeCodexAndPi() {
+        fun input(adapter: AcpHarnessAdapter) = AgentProviderMappingInput(
+            agentId = "test",
+            provider = AgentProviderCredentials(baseUrl = "https://fixture.invalid/v1", apiKey = "test-key"),
+            model = "test-model",
+            harnessAdapter = adapter,
+            contextLimit = 512_000,
+        )
+        val claude = AgentConfigAdapterRegistry.map(input(AcpHarnessAdapters.claudeCode)).environment
+        assertEquals("512000", claude["CLAUDE_CODE_MAX_CONTEXT_TOKENS"])
+        assertEquals("512000", claude["CLAUDE_CODE_AUTO_COMPACT_WINDOW"])
+
+        val limits = UserContextLimits.parse("""{"test-model":512000,"broken":"x","zero":0}""")
+        assertEquals(mapOf("test-model" to 512_000), limits)
+        assertEquals(emptyMap<String, Int>(), UserContextLimits.parse(null))
+        val models = UserContextLimits.apply(
+            listOf(ProviderModelOption(id = "test-model", contextLimit = 128_000), ProviderModelOption(id = "other", contextLimit = 64_000)),
+            512_000,
+        )
+        assertEquals(listOf(512_000, 512_000), models.map { it.contextLimit })
+
+        for ((id, field) in listOf("codex" to "\"context_window\":512000", "pi" to "\"contextWindow\": 512000")) {
+            val adapterInput = input(AcpHarnessAdapters.forConfigAdapterId(id))
+            val writes = AgentConfigAdapterRegistry.launchConfigWrites(
+                adapterInput, AgentConfigAdapterRegistry.map(adapterInput), models, "",
+            ).joinToString("\n") { it.content }
+            assertTrue("$id: $writes", writes.replace(" ", "").contains(field.replace(" ", "")))
+        }
+    }
+
+    @Test
+    fun `own login launches carry the context limit without a Provider`() {
+        fun input(adapterId: String) = AgentProviderMappingInput(
+            agentId = adapterId, provider = null, model = null,
+            harnessAdapter = AcpHarnessAdapters.forConfigAdapterId(adapterId), contextLimit = 512_000,
+        )
+        val claude = AgentConfigAdapterRegistry.map(input("claude-code")).environment
+        assertEquals("512000", claude["CLAUDE_CODE_MAX_CONTEXT_TOKENS"])
+        assertEquals("512000", claude["CLAUDE_CODE_AUTO_COMPACT_WINDOW"])
+        assertTrue(claude.keys.none { it.startsWith("ANTHROPIC_") })
+
+        val codex = AgentConfigAdapterRegistry.map(input("codex"))
+        val existing = "model = \"gpt\"\nmodel_context_window = 1\n[profiles.a]\nmodel_context_window = 2\n"
+        val write = AgentConfigAdapterRegistry.launchConfigWrites(input("codex"), codex, emptyList(), existing).single()
+        assertEquals(write.path, codex.launchConfigPath)
+        assertEquals(
+            "model_context_window = 512000\nmodel = \"gpt\"\n[profiles.a]\nmodel_context_window = 2\n",
+            write.content,
+        )
     }
 }

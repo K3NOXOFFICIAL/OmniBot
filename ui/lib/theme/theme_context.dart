@@ -8,6 +8,9 @@ extension OmniThemeContext on BuildContext {
           ? OmniThemePalette.dark
           : OmniThemePalette.light);
 
+  /// Readable text and icons on [OmniThemePalette.accentPrimary].
+  Color get onAccent => Theme.of(this).colorScheme.onPrimary;
+
   bool get isDarkTheme => Theme.of(this).brightness == Brightness.dark;
 
   TextStyle get omniInputTextStyle =>

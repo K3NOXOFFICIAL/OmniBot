@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/models/chat_message_model.dart';
 import 'package:ui/models/conversation_model.dart';
 
@@ -59,9 +60,9 @@ class WebConversations extends ChangeNotifier {
           ConversationMode.chatOnly,
           ConversationMode.agent,
         ].contains(selected!.mode)) {
-      return '此会话仅支持查看历史，请新建对话';
+      return LegacyTextLocalizer.localize('此会话仅支持查看历史，请新建对话');
     }
-    if (agent.isEmpty || _retired.contains(agent)) return '此助手已不可用，请新建对话';
+    if (agent.isEmpty || _retired.contains(agent)) return LegacyTextLocalizer.localize('此助手已不可用，请新建对话');
     return null;
   }
 
@@ -98,7 +99,7 @@ class WebConversations extends ChangeNotifier {
         ? null
         : value is WebChatFailure
         ? value.message
-        : '连接失败，请检查手机上的本机服务';
+        : LegacyTextLocalizer.localize('连接失败，请检查手机上的本机服务');
     notifyListeners();
   }
 
@@ -329,7 +330,7 @@ class WebConversations extends ChangeNotifier {
           '/conversations',
           method: 'POST',
           body: {
-            'title': '新对话',
+            'title': LegacyTextLocalizer.localize('新对话'),
             'mode': pure ? 'chat_only' : 'agent',
             'agentId': agentId,
           },

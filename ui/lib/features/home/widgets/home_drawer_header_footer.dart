@@ -305,6 +305,11 @@ extension _HomeDrawerHeaderFooter on HomeDrawerState {
       assetPath: 'assets/common/schedule_icon.svg',
       onTap: () => _navigateTo('/task/scheduled_tasks'),
     ),
+    _DrawerShortcutAction(
+      label: context.l10n.agentGroupsTitle,
+      svgString: _kDrawerGroupChatsIconSvg,
+      onTap: () => _navigateTo('/home/agent_groups'),
+    ),
   ];
 
   Widget _buildFooterShortcutBar() {

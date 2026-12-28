@@ -93,7 +93,7 @@ internal class ManagedAgentUpdates(
     private val mutex = Mutex()
 
     suspend fun check(profiles: List<AcpAgentProfile>, distributionId: String, remote: Boolean = true) = mutex.withLock {
-        val managed = profiles.filter { it.officialRuntime?.managedAdapterPackage != null }
+        val managed = profiles.filter { it.baseHarnessId == null && it.officialRuntime?.managedAdapterPackage != null }
         if (managed.isEmpty()) return@withLock
         val localResult = try {
             Result.success(probe(managed, distributionId))

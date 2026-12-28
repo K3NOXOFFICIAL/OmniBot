@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.terminal
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import android.os.Build
 import cn.com.omnimind.bot.agent.AgentWorkspaceManager
@@ -335,7 +336,7 @@ object EmbeddedTerminalRuntime {
                 if (probeResult.nodeReady && probeResult.pnpmReady) {
                     "内嵌终端环境和基础 Agent CLI 包均已就绪。"
                 } else {
-                    "内嵌终端环境和基础 Agent CLI 包已就绪；Node.js/PNPM 状态可在环境页查看。"
+                    t("内嵌终端环境和基础 Agent CLI 包已就绪；Node.js/PNPM 状态可在环境页查看。", "The embedded terminal environment and base Agent CLI packages are ready. See the environment page for the Node.js/PNPM status.")
                 }
             return RuntimeReadinessStatus(
                 supported = true,
@@ -637,7 +638,7 @@ object EmbeddedTerminalRuntime {
         onLiveUpdate(
             TermuxLiveUpdate(
                 sessionId = liveSessionId,
-                summary = "正在执行内嵌终端环境命令",
+                summary = t("正在执行内嵌终端环境命令", "Executing a command in the embedded terminal environment"),
                 streamState = "running"
             )
         )
@@ -679,7 +680,7 @@ object EmbeddedTerminalRuntime {
         val timedOut = hiddenResult.state == HiddenExecResult.State.TIMEOUT
         val success = hiddenResult.isOk && hiddenResult.exitCode == 0
         val errorMessage = when {
-            timedOut -> "终端命令等待超时，可能仍在后台继续运行。"
+            timedOut -> t("终端命令等待超时，可能仍在后台继续运行。", "The terminal command timed out. It may still be running in the background.")
             hiddenResult.error.isNotBlank() -> hiddenResult.error
             !success && trimmedOutput.isBlank() && hiddenResult.rawOutputPreview.isNotBlank() -> hiddenResult.rawOutputPreview
             else -> null
@@ -689,7 +690,7 @@ object EmbeddedTerminalRuntime {
             onLiveUpdate(
                 TermuxLiveUpdate(
                     sessionId = liveSessionId,
-                    summary = if (timedOut) "终端命令超时，已返回当前可见输出" else "终端命令执行完成",
+                    summary = if (timedOut) t("终端命令超时，已返回当前可见输出", "The terminal command timed out. The visible output so far was returned") else t("终端命令执行完成", "Terminal command completed"),
                     outputDelta = trimmedOutput.takeLast(4000),
                     streamState = if (timedOut) "running" else "completed"
                 )
@@ -762,7 +763,7 @@ object EmbeddedTerminalRuntime {
                     environment = environment
                 )
                 require(cwdResult.completed && cwdResult.success) {
-                    cwdResult.errorMessage ?: "无法切换到工作目录：$targetWorkingDirectory"
+                    cwdResult.errorMessage ?: t("无法切换到工作目录：$targetWorkingDirectory", "Cannot switch to the working directory: ${targetWorkingDirectory}")
                 }
             }
 
@@ -800,7 +801,7 @@ object EmbeddedTerminalRuntime {
                 output = "",
                 transcript = "",
                 currentDirectory = DEFAULT_CURRENT_DIRECTORY,
-                errorMessage = "终端会话不存在：$sessionId"
+                errorMessage = t("终端会话不存在：$sessionId", "The terminal session does not exist: ${sessionId}")
             )
 
         val status = ensureRuntimeEnvironmentReady(context)
@@ -828,7 +829,7 @@ object EmbeddedTerminalRuntime {
                     output = "",
                     transcript = preSnapshot.transcript,
                     currentDirectory = preSnapshot.currentDirectory,
-                    errorMessage = "当前会话仍有命令在执行，请先读取输出或停止会话。"
+                    errorMessage = t("当前会话仍有命令在执行，请先读取输出或停止会话。", "A command is still running in this session. Read its output or stop the session first.")
                 )
             }
 
@@ -943,7 +944,7 @@ object EmbeddedTerminalRuntime {
                 alreadyRunning = true,
                 currentDirectory = normalizeCurrentDirectory(sessionAccess.session.getCwd().orEmpty()),
                 transcript = buildTranscript(sessionAccess.session.getTranscriptText().trim('\n')),
-                message = "后台服务已在运行。"
+                message = t("后台服务已在运行。", "The background service is already running.")
             )
         }
         sessionHandles.remove(sessionId)
@@ -965,7 +966,7 @@ object EmbeddedTerminalRuntime {
             alreadyRunning = false,
             currentDirectory = normalizeCurrentDirectory(session.getCwd().orEmpty()),
             transcript = buildTranscript(session.getTranscriptText().trim('\n')),
-            message = "后台服务启动命令已发送。"
+            message = t("后台服务启动命令已发送。", "The start command for the background service was sent.")
         )
     }
 
@@ -988,7 +989,7 @@ object EmbeddedTerminalRuntime {
             // or while forwarding output, cannot leave the command suspended.
             val revision = outputRevision.value
             val snapshot = readSnapshot()
-                ?: throw IllegalStateException("终端会话在命令完成前已关闭或被替换")
+                ?: throw IllegalStateException(t("终端会话在命令完成前已关闭或被替换", "The terminal session was closed or replaced before the command finished"))
             val currentTranscript = snapshot.transcript
             val liveOutput = buildSessionLiveOutputUpdate(
                 previousVisibleOutput = previousVisibleOutput,
@@ -1003,7 +1004,7 @@ object EmbeddedTerminalRuntime {
             }
             if (liveOutput.exitCode != null) return currentTranscript
             if (!snapshot.running) {
-                throw IllegalStateException("终端进程在命令完成前已退出（exit=${snapshot.exitCode ?: "unknown"}）")
+                throw IllegalStateException(t("终端进程在命令完成前已退出（exit=${snapshot.exitCode ?: "unknown"}）", "The terminal process exited before the command finished (exit=${snapshot.exitCode ?: "unknown"})"))
             }
             // Coalesce bursts without scanning the entire transcript during silence.
             delay(150)
@@ -1082,7 +1083,7 @@ object EmbeddedTerminalRuntime {
             output = cleanedOutput,
             transcript = snapshot.transcript,
             currentDirectory = snapshot.currentDirectory,
-            errorMessage = if (parsed.exitCode == 0) null else "终端会话命令执行失败（exit=${parsed.exitCode})"
+            errorMessage = if (parsed.exitCode == 0) null else t("终端会话命令执行失败（exit=${parsed.exitCode})", "The terminal session command failed (exit=${parsed.exitCode})")
         )
     }
 
@@ -1164,7 +1165,7 @@ object EmbeddedTerminalRuntime {
         environment: Map<String, String>
     ): String = withContext(Dispatchers.IO) {
         val normalizedCommand = command.replace("\r\n", "\n").replace("\r", "\n").trim()
-        require(normalizedCommand.isNotEmpty()) { "command 不能为空" }
+        require(normalizedCommand.isNotEmpty()) { t("command 不能为空", "command cannot be empty") }
         val scriptId = UUID.randomUUID().toString().replace("-", "")
         val normalizedWorkingDirectory = workingDirectory?.trim().orEmpty()
         val serviceScript = writeSessionTempScript(
@@ -1587,7 +1588,7 @@ object EmbeddedTerminalRuntime {
                 else -> "未知错误"
             }
             return BasePackageProbeResult(
-                errorMessage = "基础 Agent CLI 包检查失败：$details"
+                errorMessage = t("基础 Agent CLI 包检查失败：$details", "The base Agent CLI package check failed: ${details}")
             )
         }
 
@@ -1648,7 +1649,7 @@ object EmbeddedTerminalRuntime {
             )
         }
         return BasePackageProbeResult(
-            errorMessage = "基础 Agent CLI 包检查失败：探测结果无法解析。",
+            errorMessage = t("基础 Agent CLI 包检查失败：探测结果无法解析。", "The base Agent CLI package check failed: cannot parse the probe result."),
             nodeReady = nodeReady,
             nodeVersion = nodeVersion,
             nodeMajor = nodeMajor,
@@ -1772,3 +1773,5 @@ object EmbeddedTerminalRuntime {
         return dropped.trim('\n', '\r')
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

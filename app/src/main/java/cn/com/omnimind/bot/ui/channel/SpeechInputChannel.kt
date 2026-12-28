@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.ui.channel
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -29,7 +30,7 @@ internal class SpeechInputChannel(private val activity: Activity) {
     private val input = SpeechInputController(scope, resolveProvider = {
         val providerId = SceneVoiceConfigStore.getConfig().speechRecognitionProviderId.orEmpty()
         SpeechProviders.find(providerId)?.recognition
-            ?: throw SpeechProviderException("configuration", "请先配置语音输入")
+            ?: throw SpeechProviderException("configuration", t("请先配置语音输入", "Configure voice input first"))
     })
     private var requestingPermission = false
     private var foreground = false
@@ -104,7 +105,7 @@ internal class SpeechInputChannel(private val activity: Activity) {
             return
         }
         if (permissionStatus() != "granted") {
-            result.error("permission", "需要麦克风权限才能录音", null)
+            result.error("permission", t("需要麦克风权限才能录音", "Microphone permission is required to record"), null)
             return
         }
         scope.launch {
@@ -116,8 +117,10 @@ internal class SpeechInputChannel(private val activity: Activity) {
             } catch (error: SpeechProviderException) {
                 result.error(error.code, error.message, null)
             } catch (_: Exception) {
-                result.error("speech_input_failed", "语音转写失败，请重试", null)
+                result.error("speech_input_failed", t("语音转写失败，请重试", "Speech transcription failed. Try again"), null)
             }
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:ui/features/home/pages/authorize/authorize_page_args.dart';
 import 'package:ui/features/home/pages/chat/chat_page_models.dart';
 import 'package:ui/features/home/pages/chat/services/chat_conversation_runtime_coordinator.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/models/chat_message_model.dart';
 import 'package:ui/services/agent_stream_meta.dart';
 import 'package:ui/services/agent_diff_parser.dart';
@@ -304,7 +305,9 @@ class AgentEventReducer {
           handled: true,
           method: method,
           compatibilityWarning: shouldWarnUser
-              ? 'ACP 事件缺少 turnId，已隔离本轮事件。请更新 Harness 后重试。'
+              ? LegacyTextLocalizer.localize(
+                  'ACP 事件缺少 turnId，已隔离本轮事件。请更新 Harness 后重试。',
+                )
               : null,
         );
       }
@@ -323,7 +326,7 @@ class AgentEventReducer {
         );
       }
       if (sessionUpdate == 'available_commands_update' && update != null) {
-        runtime.availableAcpCommands = _acpAvailableCommands(
+        runtime.availableAcpCommands = acpAvailableCommands(
           update['availableCommands'],
         );
         return AgentReduceResult(
@@ -453,7 +456,9 @@ class AgentEventReducer {
         method: method,
         threadId: threadId,
         compatibilityWarning: shouldWarnUser
-            ? 'ACP 事件缺少 turnId，已隔离本轮事件。请更新 Harness 后重试。'
+            ? LegacyTextLocalizer.localize(
+                'ACP 事件缺少 turnId，已隔离本轮事件。请更新 Harness 后重试。',
+              )
             : null,
       );
     }
@@ -927,6 +932,7 @@ class AgentEventReducer {
           entryId: entryId,
           delta: delta,
           isFinal: false,
+          separateBlocks: params['turnScopedText'] == true,
         );
       }
       _applyAcpPresentation(
@@ -1301,6 +1307,10 @@ class AgentEventReducer {
           (schemaQuestion?.detail ?? title),
       ].join('\n');
       final cardId = '${requestId ?? itemId ?? parentTaskId}-agent-elicitation';
+      if (requestId != null &&
+          !runtime.messages.any((message) => message.id == cardId)) {
+        runtime.liveUserInputRequestIds.add(requestId.toString());
+      }
       _upsertAgentRequestCard(
         runtime,
         cardId: cardId,
@@ -1625,14 +1635,11 @@ class AgentEventReducer {
     final latestPromptTokens = _asInt(
       usage['latestPromptTokens'] ?? usage['promptTokens'],
     );
-    final promptTokenThreshold = _asInt(usage['promptTokenThreshold']);
-    if (conversation == null ||
-        (latestPromptTokens == null && promptTokenThreshold == null)) {
-      return;
-    }
+    // The reported capacity belongs to the Harness. The context limit is the
+    // user's own setting and only the user changes it.
+    if (conversation == null || latestPromptTokens == null) return;
     runtime.conversation = conversation.copyWith(
       latestPromptTokens: latestPromptTokens,
-      promptTokenThreshold: promptTokenThreshold,
       latestPromptTokensUpdatedAt: DateTime.now().millisecondsSinceEpoch,
     );
   }
@@ -1794,7 +1801,7 @@ class AgentEventReducer {
       'text': (content['text'] ?? '').toString(),
       'id': entryId,
       'agentRetrying': true,
-      'agentRetryStatusText': _extractText(retry['message']) ?? '正在重试…',
+      'agentRetryStatusText': _extractText(retry['message']) ?? LegacyTextLocalizer.localize('正在重试…'),
       if (_asInt(retry['count']) != null)
         'agentRetryCount': _asInt(retry['count']),
       if (_asInt(retry['maxRetries']) != null)
@@ -1902,6 +1909,7 @@ class AgentEventReducer {
     required String delta,
     required bool isFinal,
     bool replace = false,
+    bool separateBlocks = false,
   }) {
     final messageId = entryId;
     final index = runtime.messages.indexWhere(
@@ -1923,7 +1931,21 @@ class AgentEventReducer {
       return;
     }
     _touchActiveTurn(runtime, parentTaskId);
-    final next = replace ? effectiveDelta : previous + effectiveDelta;
+    final boundaryCard = _newestExecutionCardId(runtime, before: index);
+    final startsNewBlock =
+        separateBlocks &&
+        !replace &&
+        cachedText != null &&
+        runtime.agentTextBoundaryCards.containsKey(messageId) &&
+        runtime.agentTextBoundaryCards[messageId] != boundaryCard;
+    final next = replace
+        ? effectiveDelta
+        : startsNewBlock
+        ? _joinTextBlocks(previous, effectiveDelta)
+        : previous + effectiveDelta;
+    if (effectiveDelta.isNotEmpty) {
+      runtime.agentTextBoundaryCards[messageId] = boundaryCard;
+    }
     runtime.agentReplayDeltaOffsets.remove(messageId);
     runtime.currentAiMessages[messageId] = next;
     if (next.isEmpty && index == -1) {
@@ -1973,6 +1995,60 @@ class AgentEventReducer {
     );
   }
 
+  /// Newest tool or reasoning card above the text at [before] (messages run
+  /// newest first), or null while the text itself is the newest entry.
+  String? _newestExecutionCardId(
+    ChatConversationRuntimeState runtime, {
+    required int before,
+  }) {
+    for (var i = 0; i < before; i++) {
+      final message = runtime.messages[i];
+      final type = message.cardData?['type'];
+      if (type == 'agent_tool_summary' || type == 'deep_thinking') {
+        return message.id;
+      }
+    }
+    return null;
+  }
+
+  static const _textBlockBreak = '\n\n';
+
+  /// Some Harnesses send no message identity, so a whole turn streams
+  /// into one entry. The text before and after a tool call are then separate
+  /// blocks that no delimiter separates: "Checking:" + "The file...".
+  String _joinTextBlocks(String previous, String delta) {
+    if (previous.isEmpty ||
+        delta.isEmpty ||
+        previous.trimRight() != previous ||
+        delta.trimLeft() != delta) {
+      return previous + delta;
+    }
+    return '$previous$_textBlockBreak$delta';
+  }
+
+  /// Walks [stored] from [from] and [incoming] together, skipping the breaks
+  /// that only the stored text holds, until one of them ends. Null when they
+  /// differ before that.
+  ({int stored, int incoming})? _matchStoredText(
+    String stored,
+    int from,
+    String incoming,
+  ) {
+    var i = from;
+    var j = 0;
+    while (i < stored.length && j < incoming.length) {
+      if (stored.codeUnitAt(i) == incoming.codeUnitAt(j)) {
+        i += 1;
+        j += 1;
+      } else if (i > 0 && stored.startsWith(_textBlockBreak, i)) {
+        i += _textBlockBreak.length;
+      } else {
+        return null;
+      }
+    }
+    return (stored: i, incoming: j);
+  }
+
   void _upsertAcpAssistantMedia(
     ChatConversationRuntimeState runtime, {
     required String parentTaskId,
@@ -1995,15 +2071,15 @@ class AgentEventReducer {
           cardId: cardId,
           taskId: parentTaskId,
           toolType: 'audio',
-          title: _string(item['title']) ?? '音频',
+          title: _string(item['title']) ?? LegacyTextLocalizer.localize('音频'),
           status: 'success',
-          summary: _string(item['title']) ?? '音频',
+          summary: _string(item['title']) ?? LegacyTextLocalizer.localize('音频'),
           progress: '',
           raw: <String, dynamic>{
             'type': 'acp_audio',
             'toolType': 'audio',
             'toolName': 'assistant_media',
-            'title': _string(item['title']) ?? '音频',
+            'title': _string(item['title']) ?? LegacyTextLocalizer.localize('音频'),
             if (audioDataUrl != null) 'audioDataUrl': audioDataUrl,
             if (audioUrl != null) 'audioUrl': audioUrl,
             if (item['mimeType'] != null) 'mimeType': item['mimeType'],
@@ -2026,15 +2102,15 @@ class AgentEventReducer {
         cardId: cardId,
         taskId: parentTaskId,
         toolType: 'image',
-        title: _string(item['title']) ?? '图片',
+        title: _string(item['title']) ?? LegacyTextLocalizer.localize('图片'),
         status: 'success',
-        summary: _string(item['title']) ?? '图片',
+        summary: _string(item['title']) ?? LegacyTextLocalizer.localize('图片'),
         progress: '',
         raw: <String, dynamic>{
           'type': 'image',
           'toolType': 'image',
           'toolName': 'assistant_media',
-          'title': _string(item['title']) ?? '图片',
+          'title': _string(item['title']) ?? LegacyTextLocalizer.localize('图片'),
           if (imageDataUrl != null) 'imageDataUrl': imageDataUrl,
           if (imageUrl != null) 'imageUrl': imageUrl,
           if (item['mimeType'] != null) 'mimeType': item['mimeType'],
@@ -2282,7 +2358,7 @@ class AgentEventReducer {
       taskId: taskId,
       toolType: (presentation['toolType'] ?? existing?['toolType'] ?? 'tool')
           .toString(),
-      title: (existing?['toolTitle'] ?? existing?['displayName'] ?? '工具')
+      title: (existing?['toolTitle'] ?? existing?['displayName'] ?? LegacyTextLocalizer.localize('工具'))
           .toString(),
       status: existingStatus,
       summary: textDelta,
@@ -3026,23 +3102,23 @@ class AgentEventReducer {
       // again, or a provider can send a cumulative block for the same
       // messageId. Keep the live stream idempotent without changing the ACP
       // envelope or inventing a second event protocol.
-      if (delta == existingText) {
-        return null;
-      }
-      if (delta.startsWith(existingText)) {
-        return delta.substring(existingText.length);
+      final match = _matchStoredText(existingText, 0, delta);
+      if (match != null && match.stored == existingText.length) {
+        return match.incoming == delta.length
+            ? null
+            : delta.substring(match.incoming);
       }
       runtime.agentReplayDeltaOffsets.remove(entryId);
       return delta;
     }
     final previousOffset = runtime.agentReplayDeltaOffsets[entryId] ?? 0;
     final safeOffset = previousOffset.clamp(0, existingText.length).toInt();
-    final remaining = existingText.substring(safeOffset);
-    if (!remaining.startsWith(delta)) {
+    final match = _matchStoredText(existingText, safeOffset, delta);
+    if (match == null || match.incoming < delta.length) {
       runtime.agentReplayDeltaOffsets[entryId] = existingText.length;
       return delta;
     }
-    final nextOffset = safeOffset + delta.length;
+    final nextOffset = match.stored;
     if (nextOffset >= existingText.length) {
       runtime.agentReplayDeltaOffsets.remove(entryId);
     } else {
@@ -3529,7 +3605,7 @@ class AgentEventReducer {
         runtime,
         parentTaskId: ownerTaskId,
         entryId: '$ownerTaskId-cancelled',
-        delta: '任务已取消',
+        delta: LegacyTextLocalizer.localize('任务已取消'),
         isFinal: true,
         replace: true,
       );
@@ -3673,7 +3749,7 @@ class AgentEventReducer {
       cardId: cardId,
       taskId: taskId,
       toolType: 'status',
-      title: '本轮执行失败',
+      title: LegacyTextLocalizer.localize('本轮执行失败'),
       status: 'error',
       summary: detail,
       progress: detail,
@@ -4979,12 +5055,14 @@ class AgentEventReducer {
       detail:
           [
             if (detail != null) detail,
-            if (choices.isNotEmpty) '可选：${choices.join('、')}',
+            if (choices.isNotEmpty)
+              LegacyTextLocalizer.localize('可选：${choices.join('、')}'),
           ].join('\n').trim().isEmpty
           ? title ?? 'Agent needs input'
           : [
               if (detail != null) detail,
-              if (choices.isNotEmpty) '可选：${choices.join('、')}',
+              if (choices.isNotEmpty)
+                LegacyTextLocalizer.localize('可选：${choices.join('、')}'),
             ].join('\n'),
     );
   }
@@ -5185,6 +5263,9 @@ Map<String, dynamic>? _projectAcpSessionUpdate({
           // scoped. Both forms need a turn-scoped host entry id.
           'itemId': scopedMessageId,
           if (scopedEntryId != null) 'entryId': scopedEntryId,
+          // One host-made id then covers every text block of the turn.
+          if (messageIdentity == null && scopedEntryId == null)
+            'turnScopedText': true,
           // ACP ContentBlock.Text is a map (`{type: text, text: ...}`). The
           // generic extractor trims map values because it is also used for
           // ids and statuses. Streaming text must instead preserve every
@@ -5617,7 +5698,7 @@ List<Map<String, dynamic>> _acpAssistantMedia(Object? value) {
         else
           'imageUrl': normalizedImage,
         'mimeType': _string(block['mimeType']) ?? 'image/png',
-        'title': _string(block['title']) ?? _string(block['name']) ?? '图片',
+        'title': _string(block['title']) ?? _string(block['name']) ?? LegacyTextLocalizer.localize('图片'),
       });
       return;
     }
@@ -5629,7 +5710,10 @@ List<Map<String, dynamic>> _acpAssistantMedia(Object? value) {
         else
           'audioUrl': normalizedAudio,
         'mimeType': _string(block['mimeType']) ?? 'audio/mpeg',
-        'title': _string(block['title']) ?? _string(block['name']) ?? '音频',
+        'title':
+            _string(block['title']) ??
+            _string(block['name']) ??
+            LegacyTextLocalizer.localize('音频'),
       });
       return;
     }
@@ -5662,7 +5746,7 @@ List<Map<String, dynamic>> _acpAssistantMedia(Object? value) {
       'title':
           _string(block['title']) ??
           _string(block['name']) ??
-          (isAudio ? '音频' : '图片'),
+          (isAudio ? LegacyTextLocalizer.localize('音频') : LegacyTextLocalizer.localize('图片')),
     });
   }
 
@@ -5951,11 +6035,10 @@ bool acpEventCarriesFinalTurnUsage(Map<String, dynamic> event) {
 Map<String, dynamic> _acpStandardUsage(Map<String, dynamic> update) {
   return <String, dynamic>{
     if (update['used'] != null) 'latestPromptTokens': update['used'],
-    if (update['size'] != null) 'promptTokenThreshold': update['size'],
   };
 }
 
-List<Map<String, dynamic>> _acpAvailableCommands(Object? value) {
+List<Map<String, dynamic>> acpAvailableCommands(Object? value) {
   if (value is! List) return const <Map<String, dynamic>>[];
   final commands = <Map<String, dynamic>>[];
   final seen = <String>{};
@@ -6145,7 +6228,7 @@ String _acpReasoningText(
   }
   final memoryItems = _acpStringList(memoryActions);
   if (memoryItems.isNotEmpty) {
-    lines.add('记忆：${memoryItems.join('、')}');
+    lines.add(LegacyTextLocalizer.localize('记忆：${memoryItems.join('、')}'));
   }
   return lines.isEmpty
       ? (metadataText?.isNotEmpty == true ? metadataText! : fallback)
@@ -6564,7 +6647,7 @@ class AcpLegacyEventAdapter {
               if (source['retryCount'] != null) 'count': source['retryCount'],
               if (source['maxRetries'] != null)
                 'maxRetries': source['maxRetries'],
-              'message': source['message'] ?? '正在重试…',
+              'message': source['message'] ?? LegacyTextLocalizer.localize('正在重试…'),
               if (source['reason'] != null) 'reason': source['reason'],
             },
           },

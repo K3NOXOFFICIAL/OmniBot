@@ -200,7 +200,7 @@ mixin _ChatInputAreaComposerMixin on _ChatInputAreaStateBase {
         _buildModelPickerButton(compact: false),
         const SizedBox(width: 4),
       ],
-      if (_shouldShowAgentPermissionSelector) ...[
+      if (_rowOffersPermissions) ...[
         SizedBox(
           width: 28,
           height: 28,
@@ -343,7 +343,7 @@ mixin _ChatInputAreaComposerMixin on _ChatInputAreaStateBase {
       padding: EdgeInsets.zero,
       iconSize: iconSize,
       icon: _commandSvg,
-      tooltip: '命令',
+      tooltip: context.trLegacy('命令'),
       onPressed: widget.onTriggerSlashCommand == null
           ? null
           : () {
@@ -613,7 +613,7 @@ mixin _ChatInputAreaComposerMixin on _ChatInputAreaStateBase {
           _buildModelPickerButton(compact: true),
           const SizedBox(width: 2),
         ],
-        if (_shouldShowAgentPermissionSelector) ...[
+        if (_rowOffersPermissions) ...[
           SizedBox(
             width: 24,
             height: 24,

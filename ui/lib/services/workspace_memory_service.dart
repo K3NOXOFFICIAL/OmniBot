@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:ui/services/agent_personalization.dart';
 
 class WorkspaceMemoryEmbeddingConfig {
   final bool enabled;
@@ -124,6 +125,24 @@ class WorkspaceMemoryService {
       {'content': content},
     );
     return (result?['content'] ?? '').toString();
+  }
+
+  static Future<AgentPersonalization> getAgentPersonalization() async {
+    final result = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+      'getAgentPersonalization',
+    );
+    return AgentPersonalization.decode((result?['content'] ?? '').toString());
+  }
+
+  /// Returns the value as the native side validated and stored it.
+  static Future<AgentPersonalization> saveAgentPersonalization(
+    AgentPersonalization value,
+  ) async {
+    final result = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+      'saveAgentPersonalization',
+      {'content': value.encode()},
+    );
+    return AgentPersonalization.decode((result?['content'] ?? '').toString());
   }
 
   static Future<String> saveChatPromptSetting(String content) async {

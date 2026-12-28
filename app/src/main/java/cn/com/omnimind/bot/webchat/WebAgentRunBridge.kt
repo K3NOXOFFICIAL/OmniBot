@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.webchat
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.bot.agent.AgentConversationHistoryRepository
 import cn.com.omnimind.bot.agent.AgentTextSanitizer
@@ -7,6 +8,7 @@ import cn.com.omnimind.bot.agent.resolveAgentToolPayloadStatus
 import cn.com.omnimind.bot.agent.runtime.AgentRuntimeManager
 import cn.com.omnimind.bot.agent.runtime.REQUIRE_APPROVAL_ARG
 import cn.com.omnimind.bot.agent.runtime.NaConversationAccess
+import cn.com.omnimind.bot.task.watchdog.AUTO_RESUME_ARG
 import cn.com.omnimind.bot.util.ScheduledTaskNotifier
 import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
@@ -42,7 +44,11 @@ internal data class WebAgentEventUpdate(
     val parentTaskId: String? = null,
     val tool: WebAgentToolUpdate? = null,
     val terminalKind: String? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    /** The context that ACP `usage_update` reports. */
+    val contextTokens: Long? = null,
+    /** The whole turn, from the usage of the PromptResponse. */
+    val turnTokens: Long? = null
 )
 
 private const val WEB_AGENT_MODE_STORAGE_VALUE = "agent"
@@ -79,6 +85,8 @@ private data class WebAgentRunState(
     var agentId: String? = null,
     var agentName: String? = null,
     var sequence: Long = 0,
+    var contextTokens: Long? = null,
+    var turnTokens: Long? = null,
     val assistantEntries: LinkedHashMap<String, WebAgentTextEntryState> = linkedMapOf(),
     val reasoningEntries: LinkedHashMap<String, WebAgentTextEntryState> = linkedMapOf(),
     val toolEntries: LinkedHashMap<String, WebAgentToolEntryState> = linkedMapOf()
@@ -170,6 +178,9 @@ internal class WebAgentRunBridge(
         userMessageCreatedAt: Long? = null,
         approval: WebAgentRunApproval = WebAgentRunApproval.ALLOW_WITHOUT_PROMPT,
         approvalNotificationTitle: String? = null,
+        autoResume: Boolean = true,
+        /** Replaces every option above that belongs to the prompt, the approval included. */
+        promptOptions: Map<String, Any?>? = null,
         onOutcome: WebAgentRunOutcomeListener? = null
     ): Map<String, Any?> {
         val state = WebAgentRunState(
@@ -188,7 +199,7 @@ internal class WebAgentRunBridge(
         runAdmissionMutex.withLock {
             val existing = runsByConversationId[conversationId]
             check(existing == null || existing.finished.get()) {
-                "该 Agent 会话已有运行中的任务"
+                t("该 Agent 会话已有运行中的任务", "A task is already running in this Agent conversation")
             }
             if (existing != null) {
                 removeState(existing)
@@ -212,7 +223,14 @@ internal class WebAgentRunBridge(
             )
             // The persisted Conversation owns this request. Parallel WebChat
             // conversations carry their own Agent identity into session/prompt.
-            val arguments = buildWebAgentTurnArguments(
+            val arguments = promptOptions?.plus(
+                mapOf(
+                    "conversationId" to conversationId,
+                    "text" to userMessage,
+                    "attachments" to attachments,
+                    "conversationMode" to state.conversationMode,
+                )
+            ) ?: buildWebAgentTurnArguments(
                 conversationId = conversationId,
                 userMessage = userMessage,
                 attachments = attachments,
@@ -224,7 +242,10 @@ internal class WebAgentRunBridge(
                 approval = approval
             )
             val response = normalizeMap(
-                manager.handleMethod("session/prompt", arguments)
+                manager.handleMethod(
+                    "session/prompt",
+                    if (autoResume) arguments else arguments + (AUTO_RESUME_ARG to false)
+                )
             )
             bindServerIds(
                 state = state,
@@ -243,7 +264,7 @@ internal class WebAgentRunBridge(
             finishWithError(
                 state,
                 error.message?.trim().takeUnless { it.isNullOrEmpty() }
-                    ?: "Agent 启动失败",
+                    ?: t("Agent 启动失败", "The Agent failed to start"),
                 cancelled = error is CancellationException && error !is TimeoutCancellationException
             )
             throw error
@@ -288,6 +309,8 @@ internal class WebAgentRunBridge(
         }
 
         val update = parseWebAgentEvent(event)
+        state.contextTokens = update.contextTokens ?: state.contextTokens
+        state.turnTokens = update.turnTokens ?: state.turnTokens
         var changed = false
         val parentTaskId = update.parentTaskId
             ?.takeIf(String::isNotBlank)
@@ -372,7 +395,7 @@ internal class WebAgentRunBridge(
             }
             "error" -> finishWithError(
                 state,
-                update.errorMessage ?: "Agent 任务执行失败"
+                update.errorMessage ?: t("Agent 任务执行失败", "The Agent task failed")
             )
         }
     }
@@ -668,6 +691,7 @@ internal class WebAgentRunBridge(
                 "conversationMode" to state.conversationMode,
                 "threadId" to state.threadId,
                 "turnId" to state.turnId,
+                "tokens" to (state.turnTokens ?: state.contextTokens),
                 "error" to error
             ).filterValues { it != null },
             isVisible = { historyAccess.canRead(state.conversationId, owner) },
@@ -751,7 +775,8 @@ internal fun parseWebAgentEvent(event: Map<String, Any?>): WebAgentEventUpdate {
         val updateKind = normalizeAgentEventToken(
             update["sessionUpdate"]?.toString().orEmpty()
         )
-        val modelReplay = normalizeMap(normalizeMap(normalizeMap(update["_meta"])["cn.com.omnimind.agent"])["modelReplay"]).takeIf { it.isNotEmpty() }
+        val agentMeta = normalizeMap(normalizeMap(update["_meta"])["cn.com.omnimind.agent"])
+        val modelReplay = normalizeMap(agentMeta["modelReplay"]).takeIf { it.isNotEmpty() }
         val updateId = resolveAgentItemId(update, update)
         val updateParent = firstNonBlank(
             turnId,
@@ -771,7 +796,8 @@ internal fun parseWebAgentEvent(event: Map<String, Any?>): WebAgentEventUpdate {
                 assistantEntryId = messageEntryId,
                 assistantDelta = extractAgentText(update["content"]),
                 modelReplay = modelReplay,
-                parentTaskId = updateParent
+                parentTaskId = updateParent,
+                turnTokens = normalizeMap(normalizeMap(agentMeta["usage"])["turnUsage"]).readLong("totalTokens")
             )
             "agent_thought_chunk" -> WebAgentEventUpdate(
                 reasoningEntryId = reasoningEntryId,
@@ -794,6 +820,10 @@ internal fun parseWebAgentEvent(event: Map<String, Any?>): WebAgentEventUpdate {
                     }
                 )
             )
+            "usage_update" -> WebAgentEventUpdate(
+                parentTaskId = updateParent,
+                contextTokens = update.readLong("used")?.takeIf { it > 0 }
+            )
             else -> WebAgentEventUpdate(parentTaskId = updateParent)
         }
     }
@@ -813,7 +843,7 @@ internal fun parseWebAgentEvent(event: Map<String, Any?>): WebAgentEventUpdate {
             terminalKind = "error",
             errorMessage = extractAgentText(params["error"])
                 .ifEmpty { extractAgentText(params["message"]) }
-                .ifEmpty { "Agent 任务执行失败" }
+                .ifEmpty { t("Agent 任务执行失败", "The Agent task failed") }
         )
     }
 
@@ -893,7 +923,7 @@ internal fun parseWebAgentEvent(event: Map<String, Any?>): WebAgentEventUpdate {
                 parentTaskId = protocolParent,
                 terminalKind = "error",
                 errorMessage = extractAgentText(protocol).ifEmpty {
-                    "Agent 任务执行失败"
+                    t("Agent 任务执行失败", "The Agent task failed")
                 }
             )
             isAgentToolEventType(protocolType) -> WebAgentEventUpdate(
@@ -1158,12 +1188,12 @@ private fun agentToolCardSuffix(itemType: String, toolType: String): String {
 
 private fun defaultToolTitle(toolType: String): String {
     return when (toolType) {
-        "terminal" -> "运行命令"
-        "file" -> "处理文件"
-        "search" -> "搜索"
-        "browser" -> "浏览网页"
-        "image" -> "处理图片"
-        "subagent" -> "运行子任务"
+        "terminal" -> t("运行命令", "Run command")
+        "file" -> t("处理文件", "Process file")
+        "search" -> t("搜索", "Search")
+        "browser" -> t("浏览网页", "Browse the web")
+        "image" -> t("处理图片", "Process image")
+        "subagent" -> t("运行子任务", "Run subtask")
         else -> "工具调用"
     }
 }
@@ -1250,3 +1280,5 @@ private fun Map<String, Any?>.readLong(key: String): Long? {
         else -> null
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

@@ -1,6 +1,6 @@
 # Pi ACP for OmniBot
 
-This adapter exposes Pi's official **1.4.0 SDK** through ACP v1 over stdio. It
+This adapter exposes Pi's official **1.11.0 SDK** through ACP v1 over stdio. It
 runs in the existing Android terminal environment (Node **22.19+**, bash and
 ripgrep). The ACP TypeScript SDK is pinned to **2.0.0**, using its v1 entrypoint;
 the package version does not select ACP v2.
@@ -168,6 +168,6 @@ message identities, cancellation (including a running bash child) and clean shut
 live model service or grant phone-operation permissions. It removes its test
 files and port mappings when finished.
 
-References: [Pi SDK](https://github.com/earendil-works/pi/blob/v1.4.0/packages/coding-agent/docs/sdk.md),
-[MCP](https://github.com/earendil-works/pi/blob/v1.4.0/packages/coding-agent/docs/mcp.md),
+References: [Pi SDK](https://github.com/earendil-works/pi/blob/v1.11.0/packages/coding-agent/docs/sdk.md),
+[MCP](https://github.com/earendil-works/pi/blob/v1.11.0/packages/coding-agent/docs/mcp.md),
 [ACP](https://agentclientprotocol.com/).

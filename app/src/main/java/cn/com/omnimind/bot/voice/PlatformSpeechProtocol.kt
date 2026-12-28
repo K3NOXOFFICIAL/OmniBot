@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.voice
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.llm.SceneVoiceConfig
 import cn.com.omnimind.baselib.llm.SceneVoiceConfigStore
 import kotlinx.serialization.json.buildJsonObject
@@ -44,11 +45,11 @@ internal object PlatformSpeechProtocol {
     fun buildInstructions(config: SceneVoiceConfig): String = buildString {
         val preset = config.stylePreset.trim()
         if (preset.isNotEmpty() && preset != SceneVoiceConfigStore.STYLE_DEFAULT) {
-            append(preset)
+            append(SceneVoiceConfigStore.stylePresetPromptText(preset))
         }
         val custom = config.customStyle.trim()
         if (custom.isNotEmpty()) {
-            if (isNotEmpty()) append('，')
+            if (isNotEmpty()) append(if (AppLocaleManager.isEnglish()) ", " else "，")
             append(custom)
         }
     }

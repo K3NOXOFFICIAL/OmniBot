@@ -161,7 +161,7 @@ class NaPersonalApiTest {
         val message = naPersonalPublicError(400, "参数无效 https://example.test/callback?token=private Bearer private-token api_key=private-key sk_examplelongsecret", false)
         assertTrue(message.contains("参数无效"))
         for (secret in listOf("https://", "private-token", "private-key", "sk_examplelongsecret")) assertFalse(message.contains(secret))
-        assertEquals("登录已失效，请重新登录。", naPersonalPublicError(401, "private detail", true))
+        assertEquals("Your sign-in has expired. Sign in again.", naPersonalPublicError(401, "private detail", true))
         assertTrue(naPersonalPublicError(400, "x".repeat(2000), false).length <= 500)
     }
 

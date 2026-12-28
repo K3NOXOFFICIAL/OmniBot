@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:ui/features/home/pages/chat/services/agent_question_sheet_controller.dart';
+import 'package:ui/l10n/l10n.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/models/conversation_model.dart';
 import 'package:ui/services/agent_runtime_service.dart';
 import 'package:ui/services/conversation_history_service.dart';
@@ -62,13 +65,13 @@ class _AgentRequestNoticeState extends State<AgentRequestNotice> {
     // Render the saved outcome even when a historical request has no live id.
     // This is presentation only: never reconstruct or resend an ACP request.
     final outcomeLabel = switch (status) {
-      'accepted' => '已允许',
-      'declined' => '已拒绝',
-      'submitted' => '已提交',
-      'ignored' => '已忽略',
-      'cancelled' => '已取消',
-      'failed' => '处理失败',
-      'expired' => '已过期',
+      'accepted' => LegacyTextLocalizer.localize('已允许'),
+      'declined' => LegacyTextLocalizer.localize('已拒绝'),
+      'submitted' => LegacyTextLocalizer.localize('已提交'),
+      'ignored' => LegacyTextLocalizer.localize('已忽略'),
+      'cancelled' => LegacyTextLocalizer.localize('已取消'),
+      'failed' => LegacyTextLocalizer.localize('处理失败'),
+      'expired' => LegacyTextLocalizer.localize('已过期'),
       _ => null,
     };
     final unavailable =
@@ -81,9 +84,12 @@ class _AgentRequestNoticeState extends State<AgentRequestNotice> {
         (unavailable
             ? (widget.cardData['interactionUnavailableReason'] ==
                       'session_ended'
-                  ? '历史请求，无法继续操作'
-                  : '该请求当前无法操作')
+                  ? LegacyTextLocalizer.localize('历史请求，无法继续操作')
+                  : LegacyTextLocalizer.localize('该请求当前无法操作'))
             : null);
+    final questions = AgentQuestionSheetController.isAnswerable(widget.cardData)
+        ? AgentQuestionScope.maybeOf(context)
+        : null;
 
     return Container(
       width: double.infinity,
@@ -130,10 +136,24 @@ class _AgentRequestNoticeState extends State<AgentRequestNotice> {
                     ),
                   ),
                 ],
-                if (kind == 'user_input' && pending && !unavailable) ...[
+                if (questions != null && pending) ...[
+                  const SizedBox(height: 6),
+                  FilledButton(
+                    key: const ValueKey('agent-question-answer'),
+                    onPressed: () =>
+                        questions.openSheet(context, widget.cardData),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: palette.accentPrimary,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                    ),
+                    child: Text(context.l10n.agentQuestionAnswer),
+                  ),
+                ] else if (kind == 'user_input' &&
+                    pending &&
+                    !unavailable) ...[
                   const SizedBox(height: 2),
                   Text(
-                    '请直接在下方输入回复',
+                    LegacyTextLocalizer.localize('请直接在下方输入回复'),
                     style: TextStyle(
                       color: palette.textSecondary,
                       fontSize: 12,
@@ -152,7 +172,7 @@ class _AgentRequestNoticeState extends State<AgentRequestNotice> {
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
-                        child: const Text('允许'),
+                        child: Text(LegacyTextLocalizer.localize('允许')),
                       ),
                       TextButton(
                         onPressed: _submitting ? null : () => _respond(false),
@@ -161,7 +181,7 @@ class _AgentRequestNoticeState extends State<AgentRequestNotice> {
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
-                        child: const Text('拒绝'),
+                        child: Text(LegacyTextLocalizer.localize('拒绝')),
                       ),
                     ],
                   ),
@@ -248,10 +268,11 @@ class _AgentRequestNoticeState extends State<AgentRequestNotice> {
       detail = fieldDetail;
     }
     final choices = _compactSchemaChoices(field);
-    if (choices.isNotEmpty && !detail.contains('可选：')) {
-      detail = detail.isEmpty
-          ? '可选：${choices.join('、')}'
-          : '$detail\n可选：${choices.join('、')}';
+    final optionLine = LegacyTextLocalizer.localize('可选：${choices.join('、')}');
+    if (choices.isNotEmpty &&
+        !detail.contains('可选：') &&
+        !detail.contains(optionLine)) {
+      detail = detail.isEmpty ? optionLine : '$detail\n$optionLine';
     }
   }
   return (title: title, detail: detail);

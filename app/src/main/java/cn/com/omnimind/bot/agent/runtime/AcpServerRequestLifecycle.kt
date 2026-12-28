@@ -16,6 +16,8 @@ import java.util.concurrent.ConcurrentHashMap
 internal data class AcpServerRequestOwner(
     val agentId: String,
     val sessionId: String?,
+    /** The process of [agentId] that waits for the reply. */
+    val processKey: String = agentId,
 )
 
 internal class AcpServerRequestOwnerRegistry {
@@ -26,13 +28,14 @@ internal class AcpServerRequestOwnerRegistry {
      */
     private val owners = ConcurrentHashMap<String, MutableSet<AcpServerRequestOwner>>()
 
-    fun register(requestId: Any?, agentId: String, sessionId: String?) {
+    fun register(requestId: Any?, agentId: String, sessionId: String?, processKey: String = agentId) {
         val key = requestId.keyOrNull() ?: return
         val normalizedAgentId = agentId.trim()
         if (normalizedAgentId.isEmpty()) return
         val owner = AcpServerRequestOwner(
             agentId = normalizedAgentId,
             sessionId = sessionId?.trim()?.takeIf(String::isNotEmpty),
+            processKey = processKey.trim(),
         )
         owners.compute(key) { _, current ->
             (current ?: ConcurrentHashMap.newKeySet()).apply { add(owner) }
@@ -87,14 +90,17 @@ internal class AcpServerRequestOwnerRegistry {
         requestId: Any?,
         agentId: String? = null,
         sessionId: String? = null,
+        processKey: String? = null,
     ) {
         val key = requestId.keyOrNull() ?: return
         val current = owners[key] ?: return
         val normalizedAgentId = agentId.normalizedOrNull()
         val normalizedSessionId = sessionId.normalizedOrNull()
+        val normalizedProcessKey = processKey.normalizedOrNull()
         val target = synchronized(current) {
             val candidates = current.filter { owner ->
                 (normalizedAgentId == null || owner.agentId == normalizedAgentId) &&
+                    (normalizedProcessKey == null || owner.processKey == normalizedProcessKey) &&
                     (normalizedSessionId == null ||
                         owner.sessionId == null ||
                         owner.sessionId == normalizedSessionId)

@@ -582,7 +582,7 @@ class _ConversationModelSelectorContentState
               OmniMenuItem(
                 onTap: () => _loadProvider(profile),
                 leading: const Icon(Icons.refresh_rounded),
-                label: '模型加载失败，重试',
+                label: LegacyTextLocalizer.localize('模型加载失败，重试'),
               ),
             if (_failedProviders.contains(profile.id))
               _buildMutedMessage(_providerErrors[profile.id]),
@@ -658,7 +658,7 @@ class _ConversationModelSelectorContentState
                   OmniMenuItem(
                     onTap: _loadProfiles,
                     leading: const Icon(Icons.refresh_rounded),
-                    label: '服务商加载失败，重试',
+                    label: LegacyTextLocalizer.localize('服务商加载失败，重试'),
                   ),
                 if (choices != null)
                   Flexible(
@@ -669,7 +669,7 @@ class _ConversationModelSelectorContentState
                       itemCount: choices.isEmpty ? 1 : choices.length,
                       itemBuilder: (context, index) => choices.isEmpty
                           ? _buildMutedMessage(
-                              widget.emptyMatchesLabel ?? '没有匹配的选项',
+                              widget.emptyMatchesLabel ?? LegacyTextLocalizer.localize('没有匹配的选项'),
                             )
                           : _buildModelRow(model: choices[index]),
                     ),

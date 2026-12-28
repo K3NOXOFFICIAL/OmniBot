@@ -134,4 +134,32 @@ void main() {
       );
     }
   }
+
+
+  testWidgets('a long title stays centred beside the back button', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: Size(360, 640),
+            textScaler: TextScaler.linear(1.3),
+          ),
+          child: Scaffold(
+            appBar: CommonAppBar(title: 'Personality & more', primary: true),
+          ),
+        ),
+      ),
+    );
+
+    final title = tester.getRect(find.text('Personality & more'));
+    expect(title.center.dx, closeTo(180, 1));
+    expect(title.left, greaterThanOrEqualTo(72));
+    expect(tester.takeException(), isNull);
+  });
 }

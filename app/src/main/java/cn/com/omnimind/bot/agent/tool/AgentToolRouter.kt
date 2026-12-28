@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.bot.agent.tool.handlers.FileToolHandler
 import android.content.Context
 import cn.com.omnimind.bot.agent.tool.AgentCapabilityModule
 import cn.com.omnimind.bot.agent.tool.BuiltInAgentCapabilityModule
@@ -72,6 +73,9 @@ class AgentToolRouter(
         }
     }
 
+    override fun writeTarget(toolName: String, args: JsonObject, env: AgentExecutionEnvironment): String? =
+        (handlerMap[toolName] as? FileToolHandler)?.writeTarget(args, env.workspaceDescriptor)
+
     override suspend fun execute(
         toolCall: cn.com.omnimind.baselib.llm.AssistantToolCall,
         args: JsonObject,
@@ -115,9 +119,11 @@ class AgentToolRouter(
             if (AgentToolApprovalPolicy.readsPersonalData(runtimeDescriptor, toolName, args)) {
                 personalDataRead.set()
             }
-            val result = if (runtimeDescriptor.supportsParallel) {
-                // File reads must yield the prompt dispatcher while the shared
-                // loop runs another independent read. ACP callbacks serialize
+            val result = if (runtimeDescriptor.supportsParallel ||
+                AgentToolExecutionPolicy.supportsParallelWrite(runtimeDescriptor)
+            ) {
+                // File access must yield the prompt dispatcher while the shared
+                // loop runs another independent call. ACP callbacks serialize
                 // their own projection; request history remains loop-owned.
                 withContext(Dispatchers.IO) {
                     handler.execute(toolCall, args, runtimeDescriptor, env, toolCallback, toolHandle)

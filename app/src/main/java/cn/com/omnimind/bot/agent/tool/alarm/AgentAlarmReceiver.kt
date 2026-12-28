@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -31,7 +32,15 @@ class AgentAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_ALARM_MESSAGE = "extra_alarm_message"
 
         private const val PRE_ALERT_CHANNEL_ID = "agent_alarm_pre_alert_channel"
-        private const val PRE_ALERT_CHANNEL_NAME = "闹钟提醒"
+        internal val PRE_ALERT_CHANNEL_NAME: String get() = t("闹钟提醒", "Alarm reminders")
+        internal val CLOSE_ACTION_TITLE: String get() = t("关闭", "Close")
+
+        /** Chinese default title that older builds stored for untitled alarms. */
+        private const val LEGACY_DEFAULT_TITLE = "提醒"
+
+        /** Stored titles stay as written; an empty or legacy default title shows the localized default. */
+        internal fun displayTitle(stored: String?): String = stored?.trim().orEmpty()
+            .takeUnless { it.isEmpty() || it == LEGACY_DEFAULT_TITLE } ?: t("提醒", "Reminder")
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
@@ -54,7 +63,7 @@ class AgentAlarmReceiver : BroadcastReceiver() {
                 val closed = toolService.closeExactReminder(alarmId)
                 showToast(
                     context,
-                    if (closed) "闹钟已关闭" else "关闭闹钟失败"
+                    if (closed) t("闹钟已关闭", "Alarm turned off") else t("关闭闹钟失败", "Failed to turn off the alarm")
                 )
             }
 
@@ -65,10 +74,10 @@ class AgentAlarmReceiver : BroadcastReceiver() {
                     val summary = payload["summary"]?.toString().orEmpty()
                     showToast(
                         context,
-                        summary.ifBlank { "已延后 5 分钟提醒" }
+                        summary.ifBlank { t("已延后 5 分钟提醒", "Snoozed for 5 minutes") }
                     )
                 }.onFailure {
-                    showToast(context, "稍后提醒失败")
+                    showToast(context, t("稍后提醒失败", "Failed to snooze"))
                 }
             }
         }
@@ -94,8 +103,8 @@ class AgentAlarmReceiver : BroadcastReceiver() {
         alarmId: String
     ) {
         val record = toolService.markRingingState(alarmId) ?: return
-        val title = record["title"]?.toString().orEmpty().ifBlank { "提醒" }
-        val message = record["message"]?.toString().orEmpty().ifBlank { "闹钟响了" }
+        val title = displayTitle(record["title"]?.toString())
+        val message = record["message"]?.toString().orEmpty().ifBlank { t("闹钟响了", "Alarm ringing") }
         AgentAlarmRingingService.start(
             context = context,
             alarmId = alarmId,
@@ -111,8 +120,8 @@ class AgentAlarmReceiver : BroadcastReceiver() {
         val alarmId = record["alarmId"]?.toString().orEmpty()
         if (alarmId.isBlank()) return
 
-        val title = record["title"]?.toString().orEmpty().ifBlank { "提醒" }
-        val message = record["message"]?.toString().orEmpty().ifBlank { "闹钟即将响铃" }
+        val title = displayTitle(record["title"]?.toString())
+        val message = record["message"]?.toString().orEmpty().ifBlank { t("闹钟即将响铃", "Alarm will ring soon") }
         val triggerAtMillis = (record["triggerAtMillis"] as? Number)?.toLong() ?: 0L
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -145,15 +154,15 @@ class AgentAlarmReceiver : BroadcastReceiver() {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(message)
-            .setSubText("闹钟即将开始")
+            .setSubText(t("闹钟即将开始", "Alarm starts soon"))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(false)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openAppPendingIntent)
-            .addAction(0, "关闭", closePendingIntent)
-            .addAction(0, "5分钟后再提醒", snoozePendingIntent)
+            .addAction(0, CLOSE_ACTION_TITLE, closePendingIntent)
+            .addAction(0, t("5分钟后再提醒", "Remind me in 5 minutes"), snoozePendingIntent)
 
         if (triggerAtMillis > System.currentTimeMillis()) {
             val remainingMillis = triggerAtMillis - System.currentTimeMillis()
@@ -175,7 +184,7 @@ class AgentAlarmReceiver : BroadcastReceiver() {
             PRE_ALERT_CHANNEL_NAME,
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "闹钟提前提醒与倒计时"
+            description = t("闹钟提前提醒与倒计时", "Advance alarm reminders and countdown")
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
@@ -212,3 +221,5 @@ class AgentAlarmReceiver : BroadcastReceiver() {
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

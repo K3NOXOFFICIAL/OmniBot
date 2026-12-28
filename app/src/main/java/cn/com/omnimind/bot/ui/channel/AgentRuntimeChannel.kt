@@ -82,7 +82,13 @@ class AgentRuntimeChannel {
                 val detail = AgentRuntimeErrorSupport.safeDiagnosticMessage(error)
                 val diagnostic = AgentRuntimeErrorSupport.boundaryFailureDetails(call.method, error)
                 if (error !is CancellationException) {
-                    OmniLog.e("AgentRuntimeChannel", diagnostic.entries.joinToString(" ") { "${it.key}=${it.value}" })
+                    val summary = diagnostic.entries.joinToString(" ") { "${it.key}=${it.value}" }
+                    // Reopening a chat probes for a restore; an agent without one answers this way.
+                    if (error is UnsupportedOperationException && call.method == "session/load") {
+                        OmniLog.i("AgentRuntimeChannel", summary)
+                    } else {
+                        OmniLog.e("AgentRuntimeChannel", summary)
+                    }
                 }
                 result.error(
                     "AGENT_RUNTIME_CALL_FAILED",

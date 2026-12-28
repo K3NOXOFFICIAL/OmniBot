@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.tool.handlers
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.bot.agent.*
 import cn.com.omnimind.bot.agent.AgentCallback
 import cn.com.omnimind.bot.agent.AgentExecutionEnvironment
@@ -57,7 +58,7 @@ class ContextToolHandler(
         val payloadJson = helper.encodeLocalizedPayload(payload)
         return ToolExecutionResult.ContextResult(
             toolName = toolName,
-            summaryText = helper.localized("已查询设备当前精确时间。"),
+            summaryText = helper.localized(t("已查询设备当前精确时间。", "Read the exact current time of the device.")),
             previewJson = payloadJson,
             rawResultJson = payloadJson,
             success = true
@@ -99,7 +100,7 @@ class ContextToolHandler(
                 summaryText = helper.localized(if (items.isEmpty()) {
                     "未找到匹配的已安装应用。"
                 } else {
-                    "找到 ${items.size} 个已安装应用。"
+                    t("找到 ${items.size} 个已安装应用。", "Found ${items.size} installed apps.")
                 }),
                 previewJson = payloadJson,
                 rawResultJson = payloadJson,
@@ -112,3 +113,5 @@ class ContextToolHandler(
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

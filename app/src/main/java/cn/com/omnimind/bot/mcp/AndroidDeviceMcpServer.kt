@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.mcp
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.baselib.i18n.PromptLocale
 import cn.com.omnimind.bot.agent.personal.PersonalContextTools
@@ -397,9 +398,9 @@ internal object AndroidDeviceMcpServer {
         if (isEnabled()) return
         val status = inspect()
         val guidance = if (status?.installed == true) {
-            "手机操作未启用。请打开插件市场 → OmniFlow → 启用插件，确认无障碍服务已开启，并在模型场景中配置 Agent Provider/模型后重试。"
+            t("手机操作未启用。请打开插件市场 → OmniFlow → 启用插件，确认无障碍服务已开启，并在模型场景中配置 Agent Provider/模型后重试。", "Phone control is not enabled. Open Plugin Market → OmniFlow → Enable plugin, make sure the accessibility service is on, and configure the Agent provider/model in the model scenes. Then try again.")
         } else {
-            "手机操作未启用。请打开插件市场 → OmniFlow → 安装并启用插件，确认无障碍服务已开启，并在模型场景中配置 Agent Provider/模型后重试。"
+            t("手机操作未启用。请打开插件市场 → OmniFlow → 安装并启用插件，确认无障碍服务已开启，并在模型场景中配置 Agent Provider/模型后重试。", "Phone control is not enabled. Open Plugin Market → OmniFlow → Install and enable the plugin, make sure the accessibility service is on, and configure the Agent provider/model in the model scenes. Then try again.")
         }
         throw IllegalStateException(guidance)
     }
@@ -559,3 +560,5 @@ internal object AndroidDeviceMcpServer {
     }
 
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

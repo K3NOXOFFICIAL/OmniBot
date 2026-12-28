@@ -1,6 +1,7 @@
 @file:OptIn(com.agentclientprotocol.annotations.UnstableApi::class)
 package cn.com.omnimind.bot.agent.runtime
 
+import cn.com.omnimind.bot.agent.AgentRuntimeErrorSupport
 import com.agentclientprotocol.agent.AgentSession
 import com.agentclientprotocol.model.*
 import java.util.concurrent.atomic.AtomicBoolean
@@ -70,7 +71,7 @@ class XiaowanSessionAdmissionTest {
         fixture.mutex.lock()
         try {
             val error = runCatching { fixture.configure() }.exceptionOrNull()
-            assertTrue("Expected idle gate, got $error", error is IllegalStateException && error.message.orEmpty().contains("idle"))
+            assertTrue("Expected idle gate, got $error", error != null && AgentRuntimeErrorSupport.isAcpSessionBusy(error) && error.message.orEmpty().contains("idle"))
         } finally { fixture.mutex.unlock() }
     }
 
@@ -89,7 +90,7 @@ class XiaowanSessionAdmissionTest {
             assertFalse(job.isActive)
             assertFalse(job.isCompleted)
             val error = runCatching { fixture.configure() }.exceptionOrNull()
-            assertTrue("Expected idle gate, got $error", error is IllegalStateException && error.message.orEmpty().contains("idle"))
+            assertTrue("Expected idle gate, got $error", error != null && AgentRuntimeErrorSupport.isAcpSessionBusy(error) && error.message.orEmpty().contains("idle"))
         } finally { fixture.mutex.unlock(); finish.complete(Unit); job.join() }
     }
 
@@ -131,7 +132,7 @@ class XiaowanSessionAdmissionTest {
         try {
             val error = withTimeout(5000) { runCatching { fixture.configure() }.exceptionOrNull() }
             assertTrue("Next configuration could not reach the existing idle gate: $error",
-                error is IllegalStateException && error.message.orEmpty().contains("idle"))
+                error != null && AgentRuntimeErrorSupport.isAcpSessionBusy(error) && error.message.orEmpty().contains("idle"))
             assertFalse(fixture.closing.isLocked)
         } finally { fixture.mutex.unlock() }
     }

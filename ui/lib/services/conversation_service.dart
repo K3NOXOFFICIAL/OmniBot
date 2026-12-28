@@ -184,6 +184,27 @@ class ConversationService {
     }
   }
 
+  /// Copies the history up to and including [throughMessageId] into a new
+  /// conversation. The original stays unchanged.
+  static Future<ConversationModel> branchConversation({
+    required int conversationId,
+    required ConversationMode mode,
+    required String throughMessageId,
+  }) async {
+    final result = await _assistCore.invokeMethod<Map<dynamic, dynamic>>(
+      'branchConversation',
+      {
+        'conversationId': conversationId,
+        'mode': mode.canonicalStorageValue,
+        'throughMessageId': throughMessageId,
+      },
+    );
+    if (result?['id'] is! num) {
+      throw StateError('Native returned no branch');
+    }
+    return ConversationModel.fromJson(Map<String, dynamic>.from(result!));
+  }
+
   static Future<bool> updateConversation(
     ConversationModel conversation, {
     bool preserveLatestMetadata = false,
@@ -203,6 +224,21 @@ class ConversationService {
     } catch (e) {
       debugPrint('更新对话失败: $e');
       return false;
+    }
+  }
+
+  /// The stored limit, which a new or recovered in-memory conversation may lack.
+  static Future<int?> getConversationPromptTokenThreshold(
+    int conversationId,
+  ) async {
+    try {
+      return await _assistCore.invokeMethod<int>(
+        'getConversationPromptTokenThreshold',
+        {'conversationId': conversationId},
+      );
+    } catch (e) {
+      debugPrint('读取对话压缩阈值失败: $e');
+      return null;
     }
   }
 

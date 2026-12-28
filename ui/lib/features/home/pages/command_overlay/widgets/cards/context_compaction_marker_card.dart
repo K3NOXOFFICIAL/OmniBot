@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/theme/theme_context.dart';
 
 class ContextCompactionMarkerCard extends StatelessWidget {
@@ -72,10 +73,10 @@ class ContextCompactionMarkerCard extends StatelessWidget {
 
   String _fallbackLabel(String status) {
     return switch (status) {
-      'compressing' => '正在压缩',
-      'noop' => '无需压缩',
-      'failed' => '压缩失败',
-      _ => '已压缩',
+      'compressing' => LegacyTextLocalizer.localize('正在压缩'),
+      'noop' => LegacyTextLocalizer.localize('无需压缩'),
+      'failed' => LegacyTextLocalizer.localize('压缩失败'),
+      _ => LegacyTextLocalizer.localize('已压缩'),
     };
   }
 }

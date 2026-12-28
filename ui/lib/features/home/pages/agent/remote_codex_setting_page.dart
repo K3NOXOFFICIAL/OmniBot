@@ -1,3 +1,4 @@
+import 'package:ui/l10n/l10n.dart';
 import 'package:ui/widgets/navigation/page_route.dart';
 import 'package:ui/widgets/omni_adaptive_layout.dart';
 
@@ -140,7 +141,7 @@ class _RemoteCodexSettingPageState extends State<RemoteCodexSettingPage> {
             )
           : _signature == _lastSavedSignature
           ? _text('已自动保存。', 'Autosaved.')
-          : _text('即将自动保存…', 'Autosave pending…');
+          : _text(context.trLegacy('即将自动保存…'), 'Autosave pending…');
     });
     if (_complete && _signature != _lastSavedSignature) {
       _saveDebounce = Timer(_autoSaveDelay, () => unawaited(_save()));
@@ -182,7 +183,7 @@ class _RemoteCodexSettingPageState extends State<RemoteCodexSettingPage> {
         ].join('\n');
         _status = _signature == _lastSavedSignature
             ? _text('已自动保存。', 'Autosaved.')
-            : _text('即将自动保存…', 'Autosave pending…');
+            : _text(context.trLegacy('即将自动保存…'), 'Autosave pending…');
       });
       return true;
     } catch (error) {

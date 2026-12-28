@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/theme/theme_context.dart';
 
 /// Renders the official ACP Audio content block in the shared card route.
@@ -87,7 +88,7 @@ class _AcpAudioCardState extends State<AcpAudioCard> {
   @override
   Widget build(BuildContext context) {
     final palette = context.omniPalette;
-    final title = (widget.cardData['title'] ?? '音频').toString();
+    final title = (widget.cardData['title'] ?? LegacyTextLocalizer.localize('音频')).toString();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
@@ -104,7 +105,7 @@ class _AcpAudioCardState extends State<AcpAudioCard> {
       child: Row(
         children: [
           IconButton(
-            tooltip: '播放音频',
+            tooltip: LegacyTextLocalizer.localize('播放音频'),
             onPressed: _ready ? _toggle : null,
             icon: StreamBuilder<PlayerState>(
               stream: _player.playerStateStream,
@@ -117,7 +118,7 @@ class _AcpAudioCardState extends State<AcpAudioCard> {
           ),
           Expanded(
             child: Text(
-              _error == null ? title : '$title（无法播放）',
+              _error == null ? title : LegacyTextLocalizer.localize('$title（无法播放）'),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: palette.textPrimary),

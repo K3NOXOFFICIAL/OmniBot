@@ -247,6 +247,7 @@ extension ChatRuntimeSnapshotSupport on ChatConversationRuntimeCoordinator {
     ConversationModel? conversation,
     bool allowHistoryRemoval = false,
     List<String>? removedMessageIds,
+    bool forgetAgentContext = false,
   }) async {
     if (_hiddenNaHistoryViews.contains(conversationId)) return;
     if (allowHistoryRemoval && removedMessageIds == null) {
@@ -289,6 +290,7 @@ extension ChatRuntimeSnapshotSupport on ChatConversationRuntimeCoordinator {
       allowEphemeralPersistence: true,
       allowHistoryRemoval: allowHistoryRemoval,
       removedMessageIds: removedMessageIds,
+      forgetAgentContext: forgetAgentContext,
     );
   }
 

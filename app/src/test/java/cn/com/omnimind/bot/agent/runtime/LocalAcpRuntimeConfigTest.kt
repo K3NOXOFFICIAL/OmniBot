@@ -53,7 +53,7 @@ class LocalAcpRuntimeConfigTest {
             context, scope, mock(AgentSessionBindingRepository::class.java),
             AcpAgentProfileStore(context), ownerAgentId = AcpAgentProfileStore.XIAOWAN_AGENT_ID,
             currentDistribution = { TerminalDistribution.alpine },
-            prepareLaunchEnvironment = { _, _ -> PreparedAcpLaunch(emptyMap()) },
+            prepareLaunchEnvironment = { _, _, _ -> PreparedAcpLaunch(emptyMap()) },
             buildHandoffContext = { _, _ -> null },
             scheduleToolBridge = mock(AgentScheduleToolBridge::class.java), onMessage = {},
         )
@@ -156,7 +156,7 @@ class LocalAcpRuntimeConfigTest {
             profileStore = store,
             ownerAgentId = original.id,
             currentDistribution = { TerminalDistribution.alpine },
-            prepareLaunchEnvironment = { profile, _ ->
+            prepareLaunchEnvironment = { profile, _, _ ->
                 launches.add(profile)
                 throw stopBeforeProcessLaunch
             },

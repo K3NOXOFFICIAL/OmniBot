@@ -1,5 +1,6 @@
 package cn.com.omnimind.baselib.llm
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.util.OmniLog
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -18,7 +19,8 @@ object SceneModelBindingStore {
         "scene.vlm.operation.primary",
         "scene.compactor.context.chat",
         "scene.memory.embedding",
-        "scene.memory.rollup"
+        "scene.memory.rollup",
+        SceneVoiceConfigStore.SCENE_ID
     )
 
     fun getBindingEntries(): List<SceneModelBindingEntry> {
@@ -38,9 +40,9 @@ object SceneModelBindingStore {
     }
 
     fun saveBinding(sceneId: String, providerProfileId: String, modelId: String) {
-        require(isValidSceneId(sceneId)) { "不支持的 sceneId: $sceneId" }
+        require(isValidSceneId(sceneId)) { t("不支持的 sceneId: $sceneId", "Unsupported sceneId: ${sceneId}") }
         require(providerProfileId.trim().isNotEmpty()) { "providerProfileId is empty" }
-        require(isValidModelName(modelId)) { "非法模型名: $modelId" }
+        require(isValidModelName(modelId)) { t("非法模型名: $modelId", "Invalid model name: ${modelId}") }
         val mmkv = MMKV.defaultMMKV() ?: return
         val current = readBindingMap(mmkv).toMutableMap()
         current[sceneId.trim()] = SceneModelBindingEntry(
@@ -188,3 +190,5 @@ object SceneModelBindingStore {
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

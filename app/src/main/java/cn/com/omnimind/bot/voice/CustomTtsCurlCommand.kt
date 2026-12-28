@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.voice
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.llm.SceneVoiceConfigStore
 
 /**
@@ -87,7 +88,7 @@ object CustomTtsCurlCommand {
         }
 
         val resolvedUrl = url?.trim()?.takeIf { it.isNotEmpty() }
-            ?: throw IllegalArgumentException("curl 命令中未找到请求地址（URL）")
+            ?: throw IllegalArgumentException(t("curl 命令中未找到请求地址（URL）", "No request address (URL) found in the curl command"))
         val body = if (bodyParts.isEmpty()) null else bodyParts.joinToString(separator = "&")
         val resolvedMethod = method?.takeIf { it.isNotBlank() }
             ?: if (body != null) "POST" else "GET"
@@ -241,3 +242,5 @@ object CustomTtsCurlCommand {
         return sb.toString()
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

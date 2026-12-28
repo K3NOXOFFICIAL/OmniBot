@@ -1,3 +1,4 @@
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'dart:convert';
 
 import 'agent_tool_call_parser.dart';
@@ -98,8 +99,8 @@ class AgentAcpCardNormalizer {
     card['uiStyle'] ??= 'agent_tool';
     card['toolType'] = 'plan';
     card['toolName'] ??= 'plan';
-    card['toolTitle'] ??= '任务计划';
-    card['displayName'] ??= '任务计划';
+    card['toolTitle'] ??= LegacyTextLocalizer.localize('任务计划');
+    card['displayName'] ??= LegacyTextLocalizer.localize('任务计划');
     card['summary'] = effectivePlanText;
     card['progress'] = effectivePlanText;
     card['status'] ??= terminal ? 'success' : 'running';
@@ -117,7 +118,7 @@ class AgentAcpCardNormalizer {
     card['uiStyle'] ??= 'agent_tool';
     card['toolCallId'] ??= card['tool_call_id'] ?? card['callId'];
     card['toolName'] ??= card['name'] ?? card['title'] ?? type;
-    card['toolTitle'] ??= card['title'] ?? card['name'] ?? '工具调用';
+    card['toolTitle'] ??= card['title'] ?? card['name'] ?? LegacyTextLocalizer.localize('工具调用');
     card['displayName'] ??= card['toolTitle'];
     card['toolType'] ??= _toolType(type);
     card['status'] = normalizeAgentToolStatus(
@@ -165,13 +166,13 @@ class AgentAcpCardNormalizer {
         values.subTasks
             .asMap()
             .entries
-            .map((entry) => '任务${entry.key + 1}: ${entry.value}')
+            .map((entry) => LegacyTextLocalizer.localize('任务${entry.key + 1}: ${entry.value}'))
             .join('\n'),
       );
     }
     if (values.preparation.isNotEmpty) parts.add(values.preparation);
     if (values.memoryActions.isNotEmpty) {
-      parts.add('记忆：${values.memoryActions.join('、')}');
+      parts.add(LegacyTextLocalizer.localize('记忆：${values.memoryActions.join('、')}'));
     }
     return parts.join('\n\n');
   }

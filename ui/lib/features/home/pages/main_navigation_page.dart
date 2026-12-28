@@ -37,6 +37,13 @@ class MainNavigationPage extends StatefulWidget {
 
 class _MainNavigationPageState extends State<MainNavigationPage> {
   late int _index = widget.initialTab.index;
+  final _dragPosition = ValueNotifier<double?>(null);
+
+  @override
+  void dispose() {
+    _dragPosition.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(covariant MainNavigationPage oldWidget) {
@@ -144,6 +151,8 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
                         selectedIndex: _index,
                         itemCount: MainNavigationTab.values.length,
                         builder: _page,
+                        onDragSelected: _select,
+                        dragPosition: _dragPosition,
                       ),
                     ),
                   ),
@@ -167,6 +176,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
                       bottom: 0,
                       child: FlClashNavigationDock(
                         key: const ValueKey('main-navigation-dock'),
+                        dragPosition: _dragPosition,
                         selectedIndex: _index,
                         onDestinationSelected: _select,
                         destinations: destinations,

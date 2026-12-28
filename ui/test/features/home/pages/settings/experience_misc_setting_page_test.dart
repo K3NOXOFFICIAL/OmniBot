@@ -16,6 +16,10 @@ void main() {
 
   const assistChannel = MethodChannel('cn.com.omnimind.bot/AssistCoreEvent');
 
+  const permissionChannel = MethodChannel(
+    'cn.com.omnimind.bot/SpecialPermissionEvent',
+  );
+
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await StorageService.init();
@@ -31,6 +35,8 @@ void main() {
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(assistChannel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(permissionChannel, null);
   });
 
   testWidgets(
@@ -107,6 +113,57 @@ void main() {
     expect(tester.widget<OmniSettingsSwitch>(toggle).value, isTrue);
   });
 
+  testWidgets(
+    'default assistant entry opens settings and refreshes on resume',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 1600);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      var selected = false;
+      var opened = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(permissionChannel, (call) async {
+            if (call.method == 'isDefaultAssistant') return selected;
+            if (call.method == 'openAssistantSettings') opened++;
+            return true;
+          });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            locale: const Locale('en'),
+            theme: AppTheme.lightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const ExperienceMiscSettingPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Default digital assistant'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Not selected'), findsOneWidget);
+      expect(
+        find.textContaining('SMS and call log permissions'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Default digital assistant'));
+      await tester.pumpAndSettle();
+      expect(opened, 1);
+
+      selected = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Selected'), findsOneWidget);
+    },
+  );
+
   testWidgets('send behavior has a default and per-agent overrides', (
     tester,
   ) async {
@@ -160,7 +217,7 @@ void main() {
     ]) {
       expect(find.text(explanation), findsWidgets);
     }
-    await tester.tap(find.text('Add to current task').last);
+    await tester.tap(find.text('Steer').last);
     await tester.pumpAndSettle();
     expect(
       ChatSendBehaviorSettings.defaultBehavior,

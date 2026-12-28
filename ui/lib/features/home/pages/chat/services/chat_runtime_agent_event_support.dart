@@ -53,6 +53,11 @@ extension _ChatRuntimeAgentEventSupport on ChatConversationRuntimeCoordinator {
             event: event,
             mode: mode,
           );
+    // A session created only for configuration has no conversation yet, so its
+    // catalog reaches no runtime. A rejected (stale) session stays ignored.
+    if (conversationId == null || result.handled) {
+      _rememberAdvertisedCommands(event, params);
+    }
     _latestAgentEventProjection = ChatAgentEventProjection(
       event: Map<String, dynamic>.unmodifiable(event),
       conversationId: conversationId,
@@ -62,6 +67,25 @@ extension _ChatRuntimeAgentEventSupport on ChatConversationRuntimeCoordinator {
     // Publish once, after both identity attribution and item reduction. The
     // same notification updates Home's running dots and the visible chat.
     _notifyRuntimeListeners();
+  }
+
+  void _rememberAdvertisedCommands(
+    Map<String, dynamic> event,
+    Map<String, dynamic>? params,
+  ) {
+    final agentId = _agentEventString(event['agentId']);
+    final update = _agentEventMap(params?['update']);
+    if (agentId == null ||
+        event['method'] != 'session/update' ||
+        update?['sessionUpdate'] != 'available_commands_update') {
+      return;
+    }
+    unawaited(
+      AgentCommandMemory.remember(
+        agentId,
+        acpAvailableCommands(update?['availableCommands']),
+      ),
+    );
   }
 
   String _modeForAgentRuntimeEvent({

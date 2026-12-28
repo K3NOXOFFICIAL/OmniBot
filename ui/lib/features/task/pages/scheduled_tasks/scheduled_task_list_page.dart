@@ -523,6 +523,7 @@ class _ScheduledTaskListPageState extends State<ScheduledTaskListPage> {
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 12),
             child: OmniCircleButton(
+              size: 40,
               key: const ValueKey('scheduled-task-create'),
               tooltip: context.l10n.scheduleTaskCreate,
               icon: LucideIcons.plus,

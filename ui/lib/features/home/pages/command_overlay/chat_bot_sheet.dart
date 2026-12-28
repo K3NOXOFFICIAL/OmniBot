@@ -253,7 +253,7 @@ class _ChatBotSheetState extends State<ChatBotSheet>
     messenger?.hideCurrentSnackBar();
     messenger?.showSnackBar(
       SnackBar(
-        content: Text(message),
+        content: Text(LegacyTextLocalizer.localize(message)),
         duration: const Duration(milliseconds: 1200),
         behavior: SnackBarBehavior.floating,
       ),
@@ -1227,11 +1227,11 @@ class _ChatBotSheetState extends State<ChatBotSheet>
   String _manualRecordingResultText(Map<String, dynamic> result) {
     if (result['success'] == true) {
       return hasOmniFlowRegisteredFunction(result)
-          ? '手动录制完成，复用指令已保存'
-          : '手动录制完成，RunLog 已保存；复用指令生成失败';
+          ? LegacyTextLocalizer.localize('手动录制完成，复用指令已保存')
+          : LegacyTextLocalizer.localize('手动录制完成，RunLog 已保存；复用指令生成失败');
     }
     final error = result['error_message']?.toString().trim() ?? '';
-    return error.isEmpty ? '手动录制失败' : '手动录制失败：$error';
+    return error.isEmpty ? LegacyTextLocalizer.localize('手动录制失败') : LegacyTextLocalizer.localize('手动录制失败：$error');
   }
 
   ({String userMessageId, String aiMessageId}) _addUserMessage(
@@ -1530,7 +1530,7 @@ class _ChatBotSheetState extends State<ChatBotSheet>
         .map((name) => name.trim())
         .toList();
     if (names.isEmpty) return text;
-    final attachmentHint = '已附加附件：${names.join('、')}';
+    final attachmentHint = LegacyTextLocalizer.localize('已附加附件：${names.join('、')}');
     if (text.trim().isEmpty) return attachmentHint;
     return '$text\n$attachmentHint';
   }
@@ -1556,7 +1556,7 @@ class _ChatBotSheetState extends State<ChatBotSheet>
         .where((line) => line.isNotEmpty)
         .toList();
     if (lines.isEmpty) return '';
-    return '已添加到 workspace，可通过以下路径读取：\n${lines.join('\n')}';
+    return LegacyTextLocalizer.localize('已添加到 workspace，可通过以下路径读取：\n${lines.join('\n')}');
   }
 
   String _resolveAttachmentName(Map<String, dynamic> attachment) {
@@ -2087,7 +2087,7 @@ class _ChatBotSheetState extends State<ChatBotSheet>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'OpenClaw 配置',
+                          LegacyTextLocalizer.localize('OpenClaw 配置'),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,

@@ -6,7 +6,7 @@ import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 
 export const VERSION = "0.1.0";
-export const PI_VERSION = "1.4.0";
+export const PI_VERSION = "1.11.0";
 export const PROVIDER_ID = "omnibot";
 
 export interface LaunchConfig {

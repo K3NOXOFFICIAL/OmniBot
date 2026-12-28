@@ -25,4 +25,24 @@ class PermissionRequestTest {
             assertNotNull(permission, PermissionRequest.getPurposeForPermission(permission))
         }
     }
+
+    @org.junit.Test
+    fun `permission purposes follow the app language`() {
+        val original = java.util.Locale.getDefault()
+        val permission = android.Manifest.permission.POST_NOTIFICATIONS
+        try {
+            java.util.Locale.setDefault(java.util.Locale.US)
+            org.junit.Assert.assertEquals(
+                "To show you message notifications promptly",
+                PermissionRequest.getPurposeForPermission(permission)
+            )
+            java.util.Locale.setDefault(java.util.Locale.SIMPLIFIED_CHINESE)
+            org.junit.Assert.assertEquals(
+                "为及时向您推送消息通知",
+                PermissionRequest.getPurposeForPermission(permission)
+            )
+        } finally {
+            java.util.Locale.setDefault(original)
+        }
+    }
 }

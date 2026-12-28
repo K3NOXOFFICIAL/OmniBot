@@ -1,5 +1,6 @@
 package cn.com.omnimind.baselib.http
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.annotation.SuppressLint
 import android.util.Log
 import androidx.annotation.VisibleForTesting
@@ -207,7 +208,7 @@ object OkHttpManager {
 
             override fun onResponse(call: Call, response: Response) {
                 if (response.code == 429) {
-                    continuation.resumeWithException(Http429Exception("小万忙不过来了，等会儿再试试吧!"))
+                    continuation.resumeWithException(Http429Exception(t("小万忙不过来了，等会儿再试试吧!", "Omnibot is busy right now. Try again in a moment!")))
                     return
                 }
                 if (continuation.isCancelled) return
@@ -582,3 +583,5 @@ object OkHttpManager {
 }
 
 class Http429Exception(override val message: String) : Exception(message)
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

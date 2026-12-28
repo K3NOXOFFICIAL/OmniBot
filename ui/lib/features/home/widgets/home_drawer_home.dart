@@ -21,6 +21,19 @@ class _HomeConversationFilter {
     name: '小万',
   );
 
+  /// The user's default agent. The catalog replaces it once it is loaded.
+  static _HomeConversationFilter get preferred {
+    final id = DefaultAgentSettings.id;
+    if (id == chat.id) return chat;
+    if (id == xiaowan.id) return xiaowan;
+    final name = DefaultAgentSettings.name?.trim() ?? '';
+    return _HomeConversationFilter(
+      id: id,
+      agentId: id,
+      name: name.isEmpty ? id : name,
+    );
+  }
+
   final String id;
   final String? agentId;
   final String? name;
@@ -30,6 +43,11 @@ class _HomeConversationFilter {
 extension _HomeDrawerHome on HomeDrawerState {
   Future<void> _loadHomeAgentCatalog() =>
       runPageLoad(#homeAgentCatalog, _readHomeAgentCatalog, revalidate: true);
+
+  void _followDefaultAgent() {
+    if (!mounted || widget.conversationSidebar) return;
+    setState(() => _homeFilter = _HomeConversationFilter.preferred);
+  }
 
   Future<void> _readHomeAgentCatalog() async {
     final request = ++_homeCatalogRequest;
@@ -108,9 +126,9 @@ extension _HomeDrawerHome on HomeDrawerState {
     final palette = context.omniPalette;
     // Assign before lazy rows build, across date/pinned/scheduled boundaries.
     // Busy rows still occupy space and must participate in neighbor avoidance.
-    _homeAvatarColorIndices = HomeConversationAvatarColors.assign(
-      _visibleConversationRows.keys,
-    );
+    final visibleKeys = _visibleConversationRows.keys;
+    _homeSwipeHintKey = visibleKeys.firstOrNull;
+    _homeAvatarColorIndices = HomeConversationAvatarColors.assign(visibleKeys);
     final floatHeader = !widget.conversationSidebar && !_isSelectingConversations;
     final headerWidget = LayoutBuilder(
       builder: (context, constraints) {
@@ -337,7 +355,7 @@ extension _HomeDrawerHome on HomeDrawerState {
     return switch (filter.id) {
       'all' => english ? 'All' : '全部',
       'chat' => english ? 'Chat' : '纯聊天',
-      'xiaowan-acp' => english ? 'Xiaowan' : '小万',
+      'xiaowan-acp' => english ? 'Omnibot' : '小万',
       _ => filter.name ?? filter.id,
     };
   }

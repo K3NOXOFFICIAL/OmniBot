@@ -6,6 +6,9 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import java.util.Locale
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import cn.com.omnimind.bot.agent.tool.handlers.decodeImageWriteContentForFileName
 import cn.com.omnimind.bot.agent.tool.handlers.ImageGenerationToolHandler
@@ -14,6 +17,14 @@ import java.io.File
 import java.nio.file.Files
 
 class SkillRuntimeBehaviorTest {
+    private val originalLocale = Locale.getDefault()
+
+    @Before
+    fun useEnglish() = Locale.setDefault(Locale.US)
+
+    @After
+    fun restoreLocale() = Locale.setDefault(originalLocale)
+
     private fun entry(
         id: String,
         description: String,
@@ -387,7 +398,7 @@ class SkillRuntimeBehaviorTest {
         assertEquals(2, second.occurrences)
         assertTrue(second.reusedEntry)
         assertEquals(1, Regex("^## \\[", RegexOption.MULTILINE).findAll(pendingContent).count())
-        assertTrue(pendingContent.contains("- 出现次数: 2"))
+        assertTrue(pendingContent.contains("- Occurrences: 2"))
         assertFalse(pendingContent.contains("privatecredential"))
         assertFalse(pendingContent.contains("anotherprivate"))
 
@@ -408,9 +419,9 @@ class SkillRuntimeBehaviorTest {
         assertNotNull(resolution)
         assertTrue(resolution!!.shouldPromoteDaily)
         val resolvedContent = first.logFile.readText()
-        assertTrue(resolvedContent.contains("**状态**: resolved"))
+        assertTrue(resolvedContent.contains("**Status**: resolved"))
         assertTrue(resolvedContent.contains("same_run_verified_success"))
-        assertTrue(resolvedContent.contains("涉及字段：apiKey, action, url"))
+        assertTrue(resolvedContent.contains("(fields: apiKey, action, url)"))
     }
 
     @Test
@@ -452,6 +463,6 @@ class SkillRuntimeBehaviorTest {
         )
 
         assertNull(resolution)
-        assertTrue(captured.logFile.readText().contains("**状态**: pending"))
+        assertTrue(captured.logFile.readText().contains("**Status**: pending"))
     }
 }

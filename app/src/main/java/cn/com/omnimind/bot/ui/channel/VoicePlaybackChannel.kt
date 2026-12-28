@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.ui.channel
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -48,7 +49,7 @@ class VoicePlaybackChannel : EventChannel.StreamHandler {
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         val current = manager
         if (current == null) {
-            result.error("VOICE_UNAVAILABLE", "语音服务尚未初始化", null)
+            result.error("VOICE_UNAVAILABLE", t("语音服务尚未初始化", "The voice service is not initialized yet"), null)
             return
         }
         val messageId = call.argument<String>("messageId")?.trim().orEmpty()
@@ -71,7 +72,7 @@ class VoicePlaybackChannel : EventChannel.StreamHandler {
                 else -> result.notImplemented()
             }
         } catch (error: Throwable) {
-            result.error("VOICE_REQUEST_FAILED", error.message ?: "语音请求失败", null)
+            result.error("VOICE_REQUEST_FAILED", error.message ?: t("语音请求失败", "Voice request failed"), null)
         }
     }
 
@@ -94,3 +95,5 @@ class VoicePlaybackChannel : EventChannel.StreamHandler {
         manager = null
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

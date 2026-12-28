@@ -2,6 +2,9 @@
 
 package cn.com.omnimind.bot.agent.runtime
 
+import cn.com.omnimind.bot.agent.runtime.AgentDispatchConfiguration
+import cn.com.omnimind.bot.agent.runtime.AgentModelSelection
+import cn.com.omnimind.bot.agent.runtime.ConversationModelSelections
 import cn.com.omnimind.bot.agent.AgentWorkspaceAttachmentSupport
 import android.util.Log
 import android.content.Context
@@ -249,18 +252,7 @@ internal class XiaowanAcpConnection(
                             "detail" to detail.ifBlank { title },
                         ),
                     ),
-                    "options" to listOf(
-                        mapOf(
-                            "optionId" to "allow_once",
-                            "name" to "允许一次",
-                            "kind" to "allow_once",
-                        ),
-                        mapOf(
-                            "optionId" to "reject_once",
-                            "name" to "拒绝",
-                            "kind" to "reject_once",
-                        ),
-                    ),
+                    "options" to xiaowanPermissionOptions(),
                 )
             ),
             SessionId(sessionId),
@@ -272,6 +264,32 @@ internal class XiaowanAcpConnection(
         private const val TAG = "XiaowanAcpConnection"
     }
 }
+
+internal fun xiaowanPermissionOptions(): List<Map<String, String>> = listOf(
+    mapOf(
+        "optionId" to "allow_once",
+        "name" to t("允许一次", "Allow once"),
+        "kind" to "allow_once",
+    ),
+    mapOf(
+        "optionId" to "reject_once",
+        "name" to t("拒绝", "Reject"),
+        "kind" to "reject_once",
+    ),
+)
+
+internal fun xiaowanImplementation(): Implementation = Implementation(
+    name = "xiaowan",
+    version = BuildConfig.VERSION_NAME,
+    title = AppLocaleManager.brandName(),
+)
+
+internal fun xiaowanEmptyReplyFallbackText(context: Context): String =
+    if (AppLocaleManager.isEnglish(context)) {
+        "Cannot generate a reply right now. Please try again."
+    } else {
+        "暂时无法生成回复，请重试。"
+    }
 
 /**
  * ACP reports both a terminal outcome and the selected option. `selected`
@@ -338,11 +356,7 @@ private class XiaowanAgentSupport(
                 protocolVersion = 1,
                 capabilities = xiaowanAgentCapabilities(),
             authMethods = emptyList(),
-            implementation = Implementation(
-                name = "xiaowan",
-                version = BuildConfig.VERSION_NAME,
-                title = "小万",
-            ),
+            implementation = xiaowanImplementation(),
             _meta = buildJsonObject {
                 put("steering", buildJsonObject { put("supported", true) })
             },
@@ -380,10 +394,11 @@ private class XiaowanAgentSupport(
                 "Xiaowan ACP session does not exist: ${sessionId.value}"
             }
         }
-        val models = loadXiaowanModels()
+        val chosen = conversationIdProvider(sessionId.value)?.let { ConversationModelSelections.read(context, it) }
+        val models = loadXiaowanModels(chosen)
         val saved = profileStore.sessionConfiguration(sessionId.value)
         val selectedModel = saved["model"]
-            ?.takeIf { saved["providerProfileId"] == models.providerProfileId }
+            ?.takeIf { chosen == null && saved["providerProfileId"] == models.providerProfileId }
             ?: models.configuredModelId
         val mcpSession = XiaowanMcpSession.open(
             context = context,
@@ -402,6 +417,7 @@ private class XiaowanAgentSupport(
                 .distinctBy { it.modelId },
             configuredModelId = selectedModel,
             providerProfile = models.providerProfile,
+            loadModels = ::loadXiaowanModels,
             sessionId = sessionId,
             requestPermission = requestPermission,
             mcpSession = mcpSession,
@@ -532,8 +548,16 @@ private class XiaowanAgentSupport(
         return normalized.trimEnd('/').ifEmpty { "/" }
     }
 
-    private suspend fun loadXiaowanModels(): XiaowanModels {
-        var existingBinding = SceneModelBindingStore.getBinding("scene.dispatch.model")
+    /** [chosen]: the conversation's own Provider and model; null uses the Dispatch model. */
+    private suspend fun loadXiaowanModels(chosen: AgentModelSelection? = null): XiaowanModels {
+        val chosenBinding = chosen?.let {
+            SceneModelBindingEntry(
+                sceneId = "scene.dispatch.model",
+                providerProfileId = it.providerProfileId,
+                modelId = it.modelId,
+            )
+        }?.takeIf(::hasUsableSharedProviderBinding)
+        var existingBinding = chosenBinding ?: SceneModelBindingStore.getBinding("scene.dispatch.model")
         if (!hasUsableSharedProviderBinding(existingBinding)) {
             // The in-process Xiaowan adapter does not run the external
             // Harness preparation callback. Re-read the persisted binding at
@@ -694,7 +718,8 @@ private class XiaowanAgentSession(
     private val conversationIdProvider: suspend (String) -> Long?,
     override var availableModels: List<ModelInfo>,
     private val configuredModelId: String,
-    private val providerProfile: ModelProviderProfile,
+    private var providerProfile: ModelProviderProfile,
+    private val loadModels: suspend (AgentModelSelection) -> XiaowanModels,
     override val sessionId: SessionId,
     private val requestPermission: suspend (String, String, String, String) -> Boolean,
     private val mcpSession: XiaowanMcpSession,
@@ -809,6 +834,7 @@ private class XiaowanAgentSession(
             "Xiaowan ACP prompt is empty"
         }
         val conversationId = conversationIdProvider(sessionId.value)
+        followConversationModel(conversationId)
         val streamBridge = XiaowanAcpEventBridge(
             context
         ) { update ->
@@ -872,8 +898,8 @@ private class XiaowanAgentSession(
                 "Context compaction failed: ${outcome.reason}"
             }
             streamBridge.emitAssistantSnapshot(
-                if (outcome.compacted) "上下文已压缩，聊天记录已保留。"
-                else "当前暂无可压缩的上下文。",
+                if (outcome.compacted) t("上下文已压缩，聊天记录已保留。", "The context was compacted. The chat history is kept.")
+                else t("当前暂无可压缩的上下文。", "There is no context to compact right now."),
             )
             send(Event.PromptResponseEvent(PromptResponse(stopReason = StopReason.END_TURN)))
             return@runXiaowanPromptWorker
@@ -887,6 +913,7 @@ private class XiaowanAgentSession(
                 trySend(Event.SessionUpdateEvent(xiaowanSteeringUserUpdate(entry))).getOrThrow()
             },
         ).also { activePromptInbox = it }
+        val approvalMutex = Mutex()
         val result = executor.processUserMessage(
             userMessage = text,
             conversationHistory = emptyList(),
@@ -900,8 +927,11 @@ private class XiaowanAgentSession(
             callback = streamBridge,
             runControl = NoOpAgentRunControl,
             permissionRequester = AgentPermissionRequester { toolCallId, title, detail ->
-                streamBridge.emitToolPending(toolCallId, title, detail)
-                requestPermission(sessionId.value, toolCallId, title, detail)
+                // Parallel calls and subagents ask one after the other.
+                approvalMutex.withLock {
+                    streamBridge.emitToolPending(toolCallId, title, detail)
+                    requestPermission(sessionId.value, toolCallId, title, detail)
+                }
             },
             historyMessagesOverride = messages.toList().takeIf { conversationId == null },
             acpSessionId = sessionId.value,
@@ -1082,7 +1112,9 @@ private class XiaowanAgentSession(
             check(!closed.get()) { "Xiaowan ACP session is closed: ${sessionId.value}" }
             // The prompt reservation owns admission through cancellation cleanup;
             // Job.isActive becomes false before that cleanup has completed.
-            check(promptMutex.tryLock()) { "Session configuration can only change while idle" }
+            if (!promptMutex.tryLock()) {
+                throw cn.com.omnimind.bot.agent.AgentRuntimeErrorSupport.acpSessionBusy("Session configuration can only change while idle")
+            }
             try {
                 if (configId.value == "model" &&
                     value is com.agentclientprotocol.model.SessionConfigOptionValue.StringValue &&
@@ -1110,6 +1142,26 @@ private class XiaowanAgentSession(
                 promptMutex.unlock()
             }
         }
+    }
+
+    /** The Dispatch model for a session without a choice of its own, in this chat or in this session. */
+    private fun defaultToFollow(): AgentModelSelection? {
+        val dispatch = AgentDispatchConfiguration.selection() ?: return null
+        val choseModel = AcpAgentProfileStore(context).sessionConfiguration(sessionId.value)["model"] != null
+        return dispatch.takeUnless { choseModel && it.providerProfileId == providerProfile.id }
+    }
+
+    /** Gives this session the Provider and model that its own conversation chose. Call with [promptMutex] held. */
+    private suspend fun followConversationModel(conversationId: Long?) {
+        val chosen = ConversationModelSelections.read(context, conversationId) ?: defaultToFollow() ?: return
+        if (chosen.providerProfileId == providerProfile.id && chosen.modelId == selectedModelId) return
+        val models = loadModels(chosen)
+        // A choice whose Provider is gone falls back to the default, which must not replace a valid session.
+        if (models.providerProfileId != chosen.providerProfileId) return
+        providerProfile = models.providerProfile
+        availableModels = models.available
+        sessionConfig.replaceModels(models.available)
+        sessionConfig.set("model", com.agentclientprotocol.model.SessionConfigOptionValue.StringValue(chosen.modelId))
     }
 
     private fun selectedModelOverride(): cn.com.omnimind.bot.agent.AgentModelOverride? {
@@ -1909,7 +1961,7 @@ internal class XiaowanAcpEventBridge(
                 responseText.isEmpty() &&
                 assistantSnapshot.isEmpty()
             ) {
-                "暂时无法生成回复，请重试。"
+                xiaowanEmptyReplyFallbackText(context)
             } else {
                 responseText
             }
@@ -2517,3 +2569,5 @@ private class LoopbackTransport : BaseTransport() {
         fireClose()
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

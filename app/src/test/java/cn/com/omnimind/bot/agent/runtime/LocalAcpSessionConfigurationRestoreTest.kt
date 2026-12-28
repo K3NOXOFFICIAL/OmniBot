@@ -221,7 +221,36 @@ class LocalAcpSessionConfigurationRestoreTest {
         }
     }
 
-    private suspend fun withRuntime(block: suspend (LocalAcpRuntime, AcpAgentProfileStore) -> Unit) {
+    @Test
+    fun `a chat opens in the process of another Provider and its prompt sets or reports the model`() = runBlocking {
+        withRuntime(hostSetsModel = true) { runtime, store ->
+            store.saveSessionConfiguration("selected", mapOf("acp.config:model" to "\"other-model\""))
+            val (session, state) = session("selected",
+                select("model", SessionConfigOptionCategory.MODEL, "current-model", listOf("current-model")),
+            )
+            val failure = IllegalArgumentException("unknown model")
+            `when`(session.setConfigOption(SessionConfigId("model"), SessionConfigOptionValue.StringValue("other-model")))
+                .thenThrow(failure)
+            runtime.registerForTest(session)
+            assertSame(session, runtime.sessions()["selected"])
+
+            suspend fun prompt(model: String, isLaunch: Boolean) = runCatching {
+                runtime.applyConversationModel(session, mapOf(
+                    CONVERSATION_MODEL_ARG to model, CONVERSATION_MODEL_IS_LAUNCH_ARG to isLaunch,
+                ))
+            }.exceptionOrNull()
+            assertSame(failure, prompt("other-model", isLaunch = false))
+            // The Agent knows its launch model by an alias only.
+            assertEquals(null, prompt("launch-model", isLaunch = true))
+            assertEquals(null, prompt("current-model", isLaunch = false))
+            assertEquals("current-model", (state.value.single() as SessionConfigOption.Select).currentValue.value)
+        }
+    }
+
+    private suspend fun withRuntime(
+        hostSetsModel: Boolean = false,
+        block: suspend (LocalAcpRuntime, AcpAgentProfileStore) -> Unit,
+    ) {
         val context = acpProfileStoreTestContext(temporaryFolder.root)
         val store = AcpAgentProfileStore(context)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -229,7 +258,8 @@ class LocalAcpSessionConfigurationRestoreTest {
             context, scope, mock(AgentSessionBindingRepository::class.java), store,
             ownerAgentId = AcpAgentProfileStore.XIAOWAN_AGENT_ID,
             currentDistribution = { TerminalDistribution.alpine },
-            prepareLaunchEnvironment = { _, _ -> PreparedAcpLaunch(emptyMap()) },
+            prepareLaunchEnvironment = { _, _, _ -> PreparedAcpLaunch(emptyMap()) },
+            hostSetsModelBeforePrompt = { hostSetsModel },
             buildHandoffContext = { _, _ -> null },
             scheduleToolBridge = mock(AgentScheduleToolBridge::class.java),
             onMessage = {},

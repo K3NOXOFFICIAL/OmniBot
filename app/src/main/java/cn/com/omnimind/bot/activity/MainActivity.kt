@@ -23,6 +23,7 @@ import cn.com.omnimind.bot.terminal.EmbeddedTerminalInitCoordinator
 import cn.com.omnimind.bot.terminal.EmbeddedTerminalInstallService
 import cn.com.omnimind.bot.quicklog.QuickLogWidgetActionRouter
 import cn.com.omnimind.bot.ui.channel.ChannelManager
+import cn.com.omnimind.bot.ui.channel.AttachmentSourceChannel
 import cn.com.omnimind.bot.ui.channel.FileSaveChannel
 import cn.com.omnimind.bot.ui.channel.SpeechInputChannel
 import cn.com.omnimind.bot.ui.platformview.AgentBrowserPlatformViewFactory
@@ -210,6 +211,9 @@ class MainActivity : FlutterActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (FileSaveChannel.onActivityResult(this, requestCode, resultCode, data)) {
+            return
+        }
+        if (AttachmentSourceChannel.onActivityResult(requestCode, resultCode, data)) {
             return
         }
         super.onActivityResult(requestCode, resultCode, data)

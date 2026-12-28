@@ -30,7 +30,7 @@ internal class SceneVoiceForegroundLeases(
         owners[owner]?.let { return it }
         val first = owners.isEmpty()
         if (first) {
-            check(canStart()) { "请打开应用后开始朗读 / Open the app to start reading aloud" }
+            check(canStart()) { localizedSpeechMessage("请打开应用后开始朗读 / Open the app to start reading aloud", "Open the app to start reading aloud") }
             generation++
             foreground = false
         }

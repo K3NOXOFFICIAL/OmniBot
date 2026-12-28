@@ -35,7 +35,47 @@ extension _ChatInputBusySendMenu on _ChatInputAreaStateBase {
     );
   }
 
-  Future<void> _openBusySendMenu(BuildContext anchorContext) async {
+  /// Names what send does while a reply runs. A tap changes it, also before
+  /// there is a draft; the send button then applies it.
+  Widget _buildBusySendSelector(ChatBusySendControl control) {
+    final l10n = context.l10n;
+    return Builder(
+      builder: (anchorContext) => Tooltip(
+        message: l10n.settingsBusySendTitle,
+        child: TextButton(
+          key: const ValueKey('chat-input-busy-send-selector'),
+          onPressed: () =>
+              unawaited(_openBusySendMenu(anchorContext, chooseOnly: true)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(switch (control.selected) {
+                ChatBusySendBehavior.queue => LucideIcons.listPlus,
+                ChatBusySendBehavior.steer => LucideIcons.cornerDownRight,
+                ChatBusySendBehavior.stopAndSend => LucideIcons.circleStop,
+              }, size: 15),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  control.selected.label(l10n),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(LucideIcons.chevronsUpDown, size: 13),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// With [chooseOnly] the choice becomes the default and nothing is sent.
+  Future<void> _openBusySendMenu(
+    BuildContext anchorContext, {
+    bool chooseOnly = false,
+  }) async {
     final control = widget.busySend!;
     final anchor = glassPopupAnchorFromContext(anchorContext);
     if (anchor == null) return;
@@ -48,7 +88,12 @@ extension _ChatInputBusySendMenu on _ChatInputAreaStateBase {
         anchor: anchor,
         preferBelow: false,
         requestFocus: false,
-        items: [_BusySendMenuEntry(selected: control.selected)],
+        items: [
+          _BusySendMenuEntry(
+            selected: control.selected,
+            offerDefault: !chooseOnly,
+          ),
+        ],
       );
     } finally {
       if (mounted) {
@@ -57,7 +102,8 @@ extension _ChatInputBusySendMenu on _ChatInputAreaStateBase {
       }
     }
     if (!mounted || choice == null) return;
-    if (choice.setDefault) control.onSetDefault(choice.behavior);
+    if (choice.setDefault || chooseOnly) control.onSetDefault(choice.behavior);
+    if (chooseOnly) return;
     if (_queuesOnSend) {
       widget.busySend?.onSend(choice.behavior);
     } else if (!widget.isProcessing) {
@@ -68,13 +114,20 @@ extension _ChatInputBusySendMenu on _ChatInputAreaStateBase {
 }
 
 class _BusySendMenuEntry extends PopupMenuEntry<_BusySendChoice> {
-  const _BusySendMenuEntry({required this.selected});
+  const _BusySendMenuEntry({
+    required this.selected,
+    required this.offerDefault,
+  });
 
   final ChatBusySendBehavior selected;
 
+  /// Shows the "Set as default" check beside a choice for one message.
+  final bool offerDefault;
+
   @override
   double get height =>
-      OmniMenuStyle.minHeight * (ChatBusySendBehavior.values.length + 1);
+      OmniMenuStyle.minHeight *
+      (ChatBusySendBehavior.values.length + (offerDefault ? 1 : 0));
 
   @override
   bool represents(_BusySendChoice? value) => false;
@@ -107,17 +160,18 @@ class _BusySendMenuEntryState extends State<_BusySendMenuEntry> {
                   Navigator.of(context)
                       .pop((behavior: behavior, setDefault: _setDefault)),
             ),
-          Semantics(
-            checked: _setDefault,
-            child: OmniMenuItem(
-              key: const ValueKey('chat-busy-send-set-default'),
-              label: l10n.chatBusySendSetDefault,
-              trailing: Icon(
-                _setDefault ? LucideIcons.squareCheck : LucideIcons.square,
+          if (widget.offerDefault)
+            Semantics(
+              checked: _setDefault,
+              child: OmniMenuItem(
+                key: const ValueKey('chat-busy-send-set-default'),
+                label: l10n.chatBusySendSetDefault,
+                trailing: Icon(
+                  _setDefault ? LucideIcons.squareCheck : LucideIcons.square,
+                ),
+                onTap: () => setState(() => _setDefault = !_setDefault),
               ),
-              onTap: () => setState(() => _setDefault = !_setDefault),
             ),
-          ),
         ],
       ),
     );

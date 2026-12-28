@@ -3,12 +3,321 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/features/home/pages/chat/widgets/acp_config_button.dart';
+import 'package:ui/features/home/pages/chat/widgets/acp_host_settings.dart';
+import 'package:ui/features/home/pages/command_overlay/widgets/chat_input_area.dart';
 import 'package:ui/widgets/conversation_model_selector.dart';
 import 'package:ui/widgets/provider_vendor_icon.dart';
 import 'package:ui/widgets/settings_ui.dart';
 
 void main() {
+  setUp(() => LegacyTextLocalizer.setResolvedLocale(const Locale('zh')));
+  tearDown(LegacyTextLocalizer.clearResolvedLocale);
+
+  Future<void> pumpHostPanel(
+    WidgetTester tester, {
+    List<Map<String, dynamic>> options = const [],
+    bool readOnly = false,
+    bool withSelector = true,
+    ValueChanged<AgentPermissionMode>? onPermission,
+    ValueChanged<String>? onOpen,
+    Size? size,
+    double keyboard = 0,
+  }) async {
+    if (size != null) {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+    }
+    Future<void> open(String id) async => onOpen?.call(id);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(viewInsets: EdgeInsets.only(bottom: keyboard)),
+          child: child!,
+        ),
+        home: Scaffold(
+          resizeToAvoidBottomInset: false,
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: AcpConfigPanel(
+              load: () async => {'sessionId': 's', 'configOptions': options},
+              write: (_, _, _) async => {},
+              readOnly: readOnly,
+              configureModel: withSelector ? () => open('model') : null,
+              hostSettings: AcpHostSettings(
+                permissionMode: AgentPermissionMode.defaultMode,
+                onPermissionModeChanged: (mode) async =>
+                    onPermission?.call(mode),
+                loadEnabledMcpCount: () async => 2,
+                openContextLimit: () => open('context'),
+                openMcpServers: () => open('mcp'),
+                openProviders: () => open('providers'),
+                openAgentSettings: () => open('agent'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder hostRow(String id) => find.byKey(ValueKey('acp-host-$id'));
+
+  Map<String, dynamic> select(
+    String id,
+    String? category,
+    List<String> values,
+  ) => {
+    'id': id,
+    'name': 'Declared $id',
+    'type': 'select',
+    'category': ?category,
+    'currentValue': values.first,
+    'options': [
+      for (final value in values) {'value': value, 'name': value},
+    ],
+  };
+
+  Map<String, dynamic> effortResponse(String value) => {
+    'sessionId': 's',
+    'configOptions': [
+      select('reasoning_effort', 'thought_level', ['low', 'high'])
+        ..['currentValue'] = value,
+    ],
+  };
+
+  Future<StateSetter> pumpEffortButton(
+    WidgetTester tester, {
+    required bool Function() running,
+    required Future<Map<String, dynamic>> Function() load,
+    required AcpConfigWriter write,
+    Map<String, String> Function()? pending,
+  }) async {
+    LegacyTextLocalizer.setResolvedLocale(const Locale('en'));
+    late StateSetter update;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (_, setState) {
+              update = setState;
+              return AcpConfigButton(
+                isRunning: running(),
+                pendingValues: pending?.call() ?? const {},
+                load: load,
+                refresh: () async => throw StateError('refused while running'),
+                write: write,
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('chat-acp-config-button')));
+    await tester.pumpAndSettle();
+    return update;
+  }
+
+  for (final (meta, note) in [
+    (null, 'Applies from the next turn'),
+    ({'omnibot/appliesFrom': 'next_step'}, 'Applies from the next step'),
+  ]) {
+    testWidgets('effort changes during a reply and says: $note', (
+      tester,
+    ) async {
+      var running = true;
+      var effort = 'low';
+      var loads = 0;
+      final update = await pumpEffortButton(
+        tester,
+        running: () => running,
+        load: () async {
+          loads++;
+          return effortResponse(effort);
+        },
+        write: (_, id, value) async {
+          expect(id, 'reasoning_effort');
+          effort = value as String;
+          return {...effortResponse(effort), '_meta': ?meta};
+        },
+      );
+      final row = find.byKey(const ValueKey('acp-config-reasoning_effort'));
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('acp-config-reasoning_effort-value-high')),
+      );
+      await tester.pumpAndSettle();
+      expect(effort, 'high');
+      expect(find.descendant(of: row, matching: find.text('high')), findsOne);
+      expect(find.text(note), findsOne);
+
+      // The end of the reply keeps the popup open and reads the state again.
+      update(() => running = false);
+      await tester.pumpAndSettle();
+      expect(find.byType(AcpConfigPanel), findsOne);
+      expect(loads, 2);
+      expect(find.text(note), findsNothing);
+      expect(find.text('Running'), findsNothing);
+    });
+  }
+
+  testWidgets('a waiting choice is shown until the reply ends', (tester) async {
+    var pending = <String, String>{};
+    late StateSetter update;
+    update = await pumpEffortButton(
+      tester,
+      running: () => true,
+      pending: () => pending,
+      load: () async => effortResponse('low'),
+      write: (_, id, value) async {
+        update(() => pending = {id: value as String});
+        return {'sessionId': 's'};
+      },
+    );
+    final row = find.byKey(const ValueKey('acp-config-reasoning_effort'));
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('acp-config-reasoning_effort-value-high')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: row, matching: find.text('high')), findsOne);
+    expect(find.text('Applies after this reply'), findsOne);
+  });
+
+  testWidgets('a failed read offers Reload and claims no effort default', (
+    tester,
+  ) async {
+    LegacyTextLocalizer.setResolvedLocale(const Locale('en'));
+    var fail = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AcpConfigPanel(
+            load: () async =>
+                fail ? throw StateError('offline') : effortResponse('high'),
+            write: (_, _, _) async => {},
+            hostSettings: const AcpHostSettings(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(hostRow('effort'), findsNothing);
+    fail = false;
+    await tester.tap(find.text('Reload'));
+    await tester.pumpAndSettle();
+    expect(find.text('high'), findsOne);
+  });
+
+  testWidgets('an Agent without options still gets every host setting', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    await pumpHostPanel(tester, onOpen: opened.add);
+    expect(
+      find.text('This Agent exposes no configurable options'),
+      findsNothing,
+    );
+    expect(find.text('Model default'), findsOneWidget);
+    expect(find.text('Workspace write'), findsOneWidget);
+    expect(find.text('2 enabled'), findsOneWidget);
+    for (final id in ['model', 'context', 'mcp', 'providers']) {
+      await tester.ensureVisible(hostRow(id));
+      await tester.tap(hostRow(id));
+    }
+    await tester.ensureVisible(hostRow('agent-settings'));
+    await tester.tap(hostRow('agent-settings'));
+    expect(opened, ['model', 'context', 'mcp', 'providers', 'agent']);
+  });
+
+  testWidgets('a declared option replaces the host row of the same role', (
+    tester,
+  ) async {
+    await pumpHostPanel(
+      tester,
+      options: [
+        select('model', 'model', ['m1']),
+        select('reasoning_effort', 'thought_level', ['low', 'high']),
+        select('mode', 'mode', ['read_only', 'fullAccess']),
+        select('context_window', null, ['200k']),
+        select('custom', null, ['x']),
+      ],
+    );
+    for (final id in ['model', 'effort', 'permissions', 'context']) {
+      expect(hostRow(id), findsNothing, reason: id);
+    }
+    for (final id in ['mode', 'context_window', 'custom']) {
+      expect(find.text('Declared $id'), findsOneWidget);
+    }
+  });
+
+  testWidgets('build/plan modes keep the host permission row', (tester) async {
+    await pumpHostPanel(
+      tester,
+      options: [
+        select('mode', 'mode', ['build', 'plan']),
+      ],
+    );
+    expect(find.text('Declared mode'), findsOneWidget);
+    expect(hostRow('permissions'), findsOneWidget);
+  });
+
+  testWidgets('full access needs a second, explicit confirmation', (
+    tester,
+  ) async {
+    final selected = <AgentPermissionMode>[];
+    await pumpHostPanel(tester, onPermission: selected.add);
+    await tester.tap(hostRow('permissions'));
+    await tester.pumpAndSettle();
+    expect(find.text('Runs everything without asking'), findsOneWidget);
+    await tester.tap(hostRow('permission-fullAccess'));
+    await tester.pumpAndSettle();
+    expect(selected, isEmpty);
+    await tester.tap(find.text('Allow full access'));
+    await tester.pumpAndSettle();
+    expect(selected, [AgentPermissionMode.fullAccess]);
+    expect(find.text('Full access'), findsOneWidget);
+  });
+
+  testWidgets('permissions and model stay editable during a turn', (
+    tester,
+  ) async {
+    final selected = <AgentPermissionMode>[];
+    final opened = <String>[];
+    await pumpHostPanel(
+      tester,
+      readOnly: true,
+      onPermission: selected.add,
+      onOpen: opened.add,
+    );
+    expect(find.text('Applies from the next turn'), findsNWidgets(2));
+    await tester.tap(hostRow('model'));
+    expect(opened, ['model']);
+    await tester.tap(hostRow('permissions'));
+    await tester.pumpAndSettle();
+    await tester.tap(hostRow('permission-readOnly'));
+    await tester.pumpAndSettle();
+    expect(selected, [AgentPermissionMode.readOnly]);
+  });
+
+  testWidgets('the menu scrolls above the keyboard on a phone', (tester) async {
+    await pumpHostPanel(tester, size: const Size(360, 640), keyboard: 300);
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.byType(AcpConfigPanel)).height,
+      lessThanOrEqualTo(340),
+    );
+    await tester.ensureVisible(hostRow('agent-settings'));
+    await tester.pumpAndSettle();
+    expect(hostRow('agent-settings').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('ACP model handoff waits for source return and runs only once', (
     tester,
   ) async {
@@ -237,7 +546,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('acp-config-model')));
         await tester.pumpAndSettle();
-        expect(opened, readOnly ? 0 : 1);
+        expect(opened, 1);
         expect(refreshed, 0);
         expect(tester.takeException(), isNull);
       },
@@ -639,63 +948,67 @@ void main() {
     },
   );
 
-  testWidgets(
-    'opening model choices refreshes every time and running users can inspect effort',
-    (tester) async {
-      var refreshes = 0;
-      final model = <String, dynamic>{
-        'id': 'model',
-        'name': 'Model',
-        'category': 'model',
-        'type': 'select',
-        'currentValue': 'old',
-        'options': [
-          {'value': 'old', 'name': 'Old'},
-        ],
-      };
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: AcpConfigPanel(
-              load: () async => {
-                'sessionId': 's',
-                'configOptions': [model, effort],
-              },
-              refresh: () async {
-                refreshes++;
-                return {
+  for (final running in [false, true]) {
+    testWidgets(
+      'opening model choices refreshes only while idle, effort stays readable (running=$running)',
+      (tester) async {
+        var refreshes = 0;
+        final model = <String, dynamic>{
+          'id': 'model',
+          'name': 'Model',
+          'category': 'model',
+          'type': 'select',
+          'currentValue': 'old',
+          'options': [
+            {'value': 'old', 'name': 'Old'},
+          ],
+        };
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: AcpConfigPanel(
+                load: () async => {
                   'sessionId': 's',
-                  'configOptions': [
-                    {
-                      ...model,
-                      'options': [
-                        {'value': 'fresh', 'name': 'Fresh'},
-                      ],
-                    },
-                    effort,
-                  ],
-                };
-              },
-              write: (_, _, _) async => throw StateError('must not write'),
-              readOnly: true,
+                  'configOptions': [model, effort],
+                },
+                refresh: () async {
+                  refreshes++;
+                  return {
+                    'sessionId': 's',
+                    'configOptions': [
+                      {
+                        ...model,
+                        'options': [
+                          {'value': 'fresh', 'name': 'Fresh'},
+                        ],
+                      },
+                      effort,
+                    ],
+                  };
+                },
+                write: (_, _, _) async => throw StateError('must not write'),
+                readOnly: running,
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      for (var i = 0; i < 2; i++) {
-        await tester.tap(find.byKey(const ValueKey('acp-config-model')));
+        );
         await tester.pumpAndSettle();
-        expect(find.text('Fresh'), findsOneWidget);
-        await tester.tap(find.byKey(const ValueKey('acp-config-back')));
+        for (var i = 0; i < 2; i++) {
+          await tester.tap(find.byKey(const ValueKey('acp-config-model')));
+          await tester.pumpAndSettle();
+          expect(find.text('Fresh'), running ? findsNothing : findsOneWidget);
+          await tester.tap(find.byKey(const ValueKey('acp-config-back')));
+          await tester.pumpAndSettle();
+        }
+        expect(refreshes, running ? 0 : 2);
+        await tester.tap(
+          find.byKey(const ValueKey('acp-config-vendor_thought')),
+        );
         await tester.pumpAndSettle();
-      }
-      expect(refreshes, 2);
-      await tester.tap(find.byKey(const ValueKey('acp-config-vendor_thought')));
-      await tester.pumpAndSettle();
-      expect(find.text('high'), findsOneWidget);
-    },
-  );
+        expect(find.text('high'), findsOneWidget);
+      },
+    );
+  }
 
   testWidgets('select rejection restores the official value', (tester) async {
     await tester.pumpWidget(

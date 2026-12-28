@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.omniflow
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.androidgui.AndroidGuiEnvironment
 import cn.com.omnimind.assists.HumanTrajectoryLearningResult
@@ -89,7 +90,7 @@ class OmniFlowToolChannel(context: Context) {
         result: MethodChannel.Result,
     ) {
         val arguments = call.arguments.asStringMap()
-        val name = arguments.text("name").ifBlank { "手动录制" }
+        val name = arguments.text("name").ifBlank { t("手动录制", "Manual recording") }
         val description = arguments.text("description").ifBlank { name }
         val enableDebugScreenshots = arguments.bool("enable_debug_screenshots")
 
@@ -101,7 +102,7 @@ class OmniFlowToolChannel(context: Context) {
                         "success" to false,
                         "phase" to "failed",
                         "error_code" to "OOB_ACCESSIBILITY_REQUIRED",
-                        "error_message" to "无障碍服务未就绪，无法开始手动录制",
+                        "error_message" to t("无障碍服务未就绪，无法开始手动录制", "The accessibility service is not ready. Cannot start the manual recording"),
                     )
                 }
                 val learningResult = HumanTrajectoryLearningSession.start(
@@ -118,7 +119,7 @@ class OmniFlowToolChannel(context: Context) {
                 if (!HumanTrajectoryLearningSession.pauseActive()) {
                     HumanTrajectoryLearningSession.cancelActive(
                         expectedRunId = runId,
-                        message = "无法进入手动录制待机状态",
+                        message = t("无法进入手动录制待机状态", "Cannot enter manual recording standby"),
                     )
                     return@runCatching finalizedPayload(learningResult.await(), "failed")
                 }
@@ -134,7 +135,7 @@ class OmniFlowToolChannel(context: Context) {
                 if (!overlayShown) {
                     HumanTrajectoryLearningSession.cancelActive(
                         expectedRunId = runId,
-                        message = "悬浮窗无法显示，手动录制已取消",
+                        message = t("悬浮窗无法显示，手动录制已取消", "The overlay cannot be shown. The manual recording was canceled"),
                     )
                 }
                 finalizedPayload(
@@ -241,3 +242,5 @@ class OmniFlowToolChannel(context: Context) {
         const val TOOL_SAVE_FUNCTION = "save_function"
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

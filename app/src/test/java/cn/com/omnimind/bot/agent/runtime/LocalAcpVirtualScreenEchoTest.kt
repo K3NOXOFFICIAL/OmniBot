@@ -48,7 +48,7 @@ class LocalAcpVirtualScreenEchoTest {
             context, scope, mock(AgentSessionBindingRepository::class.java), AcpAgentProfileStore(context),
             ownerAgentId = "external-acp",
             currentDistribution = { TerminalDistribution.alpine },
-            prepareLaunchEnvironment = { _, _ -> PreparedAcpLaunch(emptyMap()) },
+            prepareLaunchEnvironment = { _, _, _ -> PreparedAcpLaunch(emptyMap()) },
             buildHandoffContext = { _, _ -> null },
             scheduleToolBridge = mock(AgentScheduleToolBridge::class.java),
             serverRequestOwners = AcpServerRequestOwnerRegistry(),

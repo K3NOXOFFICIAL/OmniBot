@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.runtime
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.baselib.account.OmniAccount
 import cn.com.omnimind.baselib.database.DatabaseHelper
@@ -54,9 +55,11 @@ internal class NaConversationAccess(
 
     suspend fun <T> read(conversationId: Long, operation: suspend () -> T): T {
         val owner = captureOwner()
-        check(canRead(conversationId, owner)) { "请登录此云端会话所属的账号。" }
+        check(canRead(conversationId, owner)) { t("请登录此云端会话所属的账号。", "Sign in to the account that owns this cloud conversation.") }
         val result = operation()
-        check(canRead(conversationId, owner)) { "账号已切换，请重新打开会话。" }
+        check(canRead(conversationId, owner)) { t("账号已切换，请重新打开会话。", "The account changed. Open the conversation again.") }
         return result
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

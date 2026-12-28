@@ -33,8 +33,8 @@ object TaskRuntime {
             return false
         }
         val newlyActive = activeTaskIds.add(normalizedTaskId)
+        // A refused start keeps the id: the task runs anyway, and ensureService() asks again.
         return sendStartCommand(context).also { started ->
-            if (!started && newlyActive) activeTaskIds.remove(normalizedTaskId)
             if (started && newlyActive) taskStartedListeners.forEach { it() }
         }
     }
@@ -48,6 +48,11 @@ object TaskRuntime {
         activeTaskIds.remove(normalizedTaskId)
         TaskRuntimeService.stopIfIdle()
         return true
+    }
+
+    /** Asks again for a service that Android refused or ended while a task runs. */
+    internal fun ensureService(context: Context) {
+        if (!isIdle() && !TaskRuntimeService.isRunning) sendStartCommand(context)
     }
 
     internal fun isIdle(): Boolean = activeTaskIds.isEmpty()

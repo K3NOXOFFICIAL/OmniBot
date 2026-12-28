@@ -64,6 +64,10 @@ extension _HomeDrawerActions on HomeDrawerState {
   }
 
   void _openNewConversation() {
+    if (widget.homePage && _homeFilter.id == _HomeConversationFilter.all.id) {
+      _openThreadTarget(DefaultAgentSettings.newConversationTarget());
+      return;
+    }
     // `subagent` 模式是"计划任务执行体"的内部语义,从 HomeDrawer 加号按钮新建的对话
     // 永远不应继承它(否则 subagent_dispatch / schedule_* / alarm_* / calendar_*
     // 都会被 AgentConversationModePolicy 过滤掉)。chatOnly 保持继承,因为那是用户

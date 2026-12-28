@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -168,7 +169,7 @@ internal class HistoryMessageJsonReader(source: Reader, private val context: Cor
         private const val VALUE_CHARS = 8192
         private const val PAYLOAD_BYTES = 64 * 1024
         private const val IDENTITY_BYTES = 32 * 1024
-        private const val NOTICE = "\n…（完整内容见附件）"
+        private val NOTICE: String get() = t("\n…（完整内容见附件）", "\n… (see the attachment for the full content)")
         private val TEXT_FIELDS = setOf("text", "thinkingContent", "reasoning_content", "reasoningContent", "summary")
         private val IDENTITY_FIELDS = setOf(
             "id", "dbId", "type", "user", "agentId", "toolCallId", "sessionId", "turnId", "taskId", "taskID",
@@ -177,3 +178,5 @@ internal class HistoryMessageJsonReader(source: Reader, private val context: Cor
         )
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

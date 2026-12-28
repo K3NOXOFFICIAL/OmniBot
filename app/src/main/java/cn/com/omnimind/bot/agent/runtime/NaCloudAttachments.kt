@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.runtime
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -36,16 +37,16 @@ internal suspend fun <T> naSubmitWithAttachments(
 ): T = withContext(Dispatchers.IO) {
     checkActive()
     if (attachments.isEmpty()) return@withContext submit(text)
-    require(attachments.size <= 20) { "一次最多上传 20 个附件。" }
+    require(attachments.size <= 20) { t("一次最多上传 20 个附件。", "You can upload up to 20 attachments at a time.") }
     val paths = attachments.mapIndexed { index, attachment ->
         val size = (attachment["size"] as? Number)?.toLong()
-        require(size == null || size <= NA_ATTACHMENT_MAX_BYTES) { "附件不能超过 10 MiB，请重新选择。" }
+        require(size == null || size <= NA_ATTACHMENT_MAX_BYTES) { t("附件不能超过 10 MiB，请重新选择。", "Attachments cannot be larger than 10 MiB. Select another file.") }
         val name = naAttachmentFilename((attachment["name"] ?: attachment["fileName"])?.toString().orEmpty())
         "attachment-${UUID.nameUUIDFromBytes("$reservation/$index".toByteArray(Charsets.UTF_8))}-$name"
     }
     // Match Na's existing web attachment contract; never send phone-local paths.
     val message = (listOf(text.trim()).filter { it.isNotEmpty() } + paths.map { "[附件] $it" }).joinToString("\n\n")
-    require(message.length <= 16000) { "消息和附件名称过长，请减少附件或缩短消息。" }
+    require(message.length <= 16000) { t("消息和附件名称过长，请减少附件或缩短消息。", "The message and attachment names are too long. Use fewer attachments or a shorter message.") }
     val staged = mutableListOf<File>()
     try {
         attachments.forEach { attachment ->
@@ -61,7 +62,7 @@ internal suspend fun <T> naSubmitWithAttachments(
                         val count = source.read(buffer)
                         if (count < 0) break
                         total += count
-                        require(total <= NA_ATTACHMENT_MAX_BYTES) { "附件不能超过 10 MiB，请重新选择。" }
+                        require(total <= NA_ATTACHMENT_MAX_BYTES) { t("附件不能超过 10 MiB，请重新选择。", "Attachments cannot be larger than 10 MiB. Select another file.") }
                         output.write(buffer, 0, count)
                     }
                 }
@@ -128,13 +129,15 @@ internal suspend fun naUploadAttachment(
     connection.execute(client, Request.Builder().url(url).put(body).build()) { response ->
         check(response.isSuccessful) {
             when (response.code) {
-                413 -> "附件不能超过 10 MiB，请重新选择。"
-                507 -> "云端空间不足，请清理文件后再试。"
-                else -> "附件上传失败（HTTP ${response.code}），消息尚未发送，请重试。"
+                413 -> t("附件不能超过 10 MiB，请重新选择。", "Attachments cannot be larger than 10 MiB. Select another file.")
+                507 -> t("云端空间不足，请清理文件后再试。", "Not enough cloud space. Delete some files and try again.")
+                else -> t("附件上传失败（HTTP ${response.code}），消息尚未发送，请重试。", "The attachment upload failed (HTTP ${response.code}). The message was not sent. Try again.")
             }
         }
         val result = runCatching { Gson().fromJson(response.body.string(), Map::class.java) }.getOrNull()
-        check(result?.get("saved") == true) { "未能确认附件上传成功，消息尚未发送，请重试。" }
+        check(result?.get("saved") == true) { t("未能确认附件上传成功，消息尚未发送，请重试。", "Cannot confirm that the attachment was uploaded. The message was not sent. Try again.") }
     }
     checkActive()
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

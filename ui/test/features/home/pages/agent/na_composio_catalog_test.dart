@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui/features/home/pages/agent/na_composio_catalog.dart';
 import 'package:ui/l10n/generated/app_localizations.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/theme/app_theme.dart';
 
 Map<String, dynamic> card(String slug, String label, {bool noAuth = false}) => {
@@ -24,6 +25,12 @@ Map<String, dynamic> page(List<Map<String, dynamic>> cards, {String? cursor}) =>
     };
 
 void main() {
+  // These tests check the Chinese text.
+  setUp(
+    () => LegacyTextLocalizer.setResolvedLocale(const Locale('zh')),
+  );
+  tearDown(LegacyTextLocalizer.clearResolvedLocale);
+
   Future<void> pump(WidgetTester tester, NaComposioRequest request) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;

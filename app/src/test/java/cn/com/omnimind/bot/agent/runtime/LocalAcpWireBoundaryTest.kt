@@ -132,7 +132,7 @@ class LocalAcpWireBoundaryTest {
             context, scope, mock(AgentSessionBindingRepository::class.java), AcpAgentProfileStore(context),
             ownerAgentId = AcpAgentProfileStore.XIAOWAN_AGENT_ID,
             currentDistribution = { TerminalDistribution.alpine },
-            prepareLaunchEnvironment = { _, _ -> onPrepare(); error("Wire tests must not prepare a process") },
+            prepareLaunchEnvironment = { _, _, _ -> onPrepare(); error("Wire tests must not prepare a process") },
             buildHandoffContext = { _, _ -> null },
             scheduleToolBridge = mock(AgentScheduleToolBridge::class.java),
             onMessage = { error("Wire requests must not create an Agent lifecycle event") },

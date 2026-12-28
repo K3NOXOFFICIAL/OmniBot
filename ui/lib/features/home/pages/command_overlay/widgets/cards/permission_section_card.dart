@@ -3,6 +3,7 @@ import 'package:ui/features/home/pages/authorize/authorize_page_args.dart';
 import 'package:ui/features/home/pages/authorize/widgets/permission_section.dart';
 import 'package:ui/services/permission_service.dart';
 import 'package:ui/theme/theme_context.dart';
+import 'package:ui/l10n/l10n.dart';
 
 class PermissionSectionCard extends StatefulWidget {
   final Map<String, dynamic> cardData;
@@ -85,8 +86,8 @@ class _PermissionSectionCardState extends State<PermissionSectionCard> {
                 borderRadius: BorderRadius.circular(14),
               ),
             ),
-            child: const Text(
-              '前往开启',
+            child: Text(
+              context.trLegacy('前往开启'),
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
           ),

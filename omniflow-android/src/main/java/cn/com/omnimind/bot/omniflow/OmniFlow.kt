@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.omniflow
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -303,10 +304,10 @@ object OmniFlow {
     }
 
     private fun completionMessage(result: Map<String, Any?>?, stopped: Boolean): String = when {
-        stopped -> "任务已停止"
-        result?.get("done_reason") == "waiting_input" -> "任务等待输入"
-        result?.get("success") == true -> "任务已完成"
-        else -> "任务执行失败"
+        stopped -> t("任务已停止", "Task stopped")
+        result?.get("done_reason") == "waiting_input" -> t("任务等待输入", "Waiting for input")
+        result?.get("success") == true -> t("任务已完成", "Task completed")
+        else -> t("任务执行失败", "Task failed")
     }
 
     private val NON_INTERACTIVE_TOOL_NAMES = setOf(
@@ -981,3 +982,5 @@ internal fun plannerRunLogDiagnostics(
         .takeIf(String::isNotEmpty)
         ?.let { put("function_id", it) }
 }.takeIf(Map<String, Any?>::isNotEmpty)
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

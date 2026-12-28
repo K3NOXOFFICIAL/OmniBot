@@ -1,10 +1,25 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/services/agent_runtime_service.dart';
 
 void main() {
+  setUp(() => LegacyTextLocalizer.setResolvedLocale(const Locale('zh')));
+  tearDown(LegacyTextLocalizer.clearResolvedLocale);
+
+  test('errors follow the app language unless the caller names one', () {
+    LegacyTextLocalizer.setResolvedLocale(const Locale('en'));
+    const english = 'The assistant could not complete this action. Please try again.';
+    expect(formatAgentRuntimeErrorForUser('boom'), english);
+    // A message stored in the other language is shown in this one.
+    final stored = formatAgentRuntimeErrorForUser('boom', english: false);
+    expect(stored, isNot(english));
+    expect(formatAgentRuntimeErrorForUser(stored), english);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const channel = MethodChannel('cn.com.omnimind.bot/AgentRuntime');
@@ -1786,4 +1801,39 @@ void main() {
       expect((calls[3].arguments as Map)['destinationPath'], '/repo/b.dart');
     },
   );
+
+  test('agent start failures show the redacted cause below the fallback', () {
+    expect(
+      formatAgentRuntimeErrorForUser(
+        'Failed to initialize ACP agent example: ACP process exited with code 1',
+        english: true,
+        fallback: 'Could not start.',
+      ),
+      'Could not start.\nACP process exited with code 1',
+    );
+    expect(
+      formatAgentRuntimeErrorForUser('raw server payload', english: true, fallback: 'x'),
+      'x',
+    );
+
+    const start = 'Failed to initialize ACP agent example: exited with code 1';
+    for (final (details, expected) in [
+      ({'message': start}, 'x\nexited with code 1'),
+      (<String, String>{}, 'x'),
+      (null, 'x'),
+    ]) {
+      expect(
+        formatAgentRuntimeErrorForUser(
+          PlatformException(
+            code: 'AGENT_RUNTIME_CALL_FAILED',
+            message: 'session/new: $start; raw cause plainpass',
+            details: details,
+          ),
+          english: true,
+          fallback: 'x',
+        ),
+        expected,
+      );
+    }
+  });
 }

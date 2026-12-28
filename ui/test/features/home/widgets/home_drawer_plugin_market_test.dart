@@ -60,7 +60,7 @@ void main() {
         .setMockMethodCallHandler(agentEventsChannel, null);
   });
 
-  testWidgets('keeps only five primary drawer shortcuts', (tester) async {
+  testWidgets('keeps only six primary drawer shortcuts', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
@@ -88,5 +88,6 @@ void main() {
     expect(find.byTooltip('RunLog'), findsNothing);
     expect(find.byTooltip('技能仓库'), findsOneWidget);
     expect(find.byTooltip('定时'), findsOneWidget);
+    expect(find.byTooltip('群聊'), findsOneWidget);
   });
 }

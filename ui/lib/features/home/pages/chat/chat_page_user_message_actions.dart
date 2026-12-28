@@ -2,8 +2,30 @@ part of 'chat_page.dart';
 
 extension _ChatPageUserMessageActions on _ChatPageStateBase {
   Future<void> _handleContextUsageRingLongPress() async {
-    final conversation = _currentConversation;
+    var conversation = _currentConversation;
     if (conversation == null || conversation.id <= 0) {
+      await _editDefaultContextThreshold();
+      return;
+    }
+
+    final conversationMode = _activeMode;
+    final storedThreshold =
+        await ConversationService.getConversationPromptTokenThreshold(
+          conversation.id,
+        );
+    if (!mounted || _currentConversation?.id != conversation.id) return;
+    conversation = _currentConversation!.copyWith(
+      promptTokenThreshold: storedThreshold,
+    );
+    await _showContextThresholdSheet(conversation, conversationMode);
+  }
+
+  /// A chat without a conversation starts with the default limit of its model.
+  Future<void> _editDefaultContextThreshold() async {
+    final threshold =
+        await ConversationService.getConversationPromptTokenThreshold(0);
+    if (!mounted) return;
+    if (threshold == null) {
       _showSnackBar(
         LegacyTextLocalizer.isEnglish
             ? 'No adjustable context threshold for this conversation'
@@ -11,8 +33,27 @@ extension _ChatPageUserMessageActions on _ChatPageStateBase {
       );
       return;
     }
+    await showOmniGlassBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: false,
+      backgroundColor: Colors.transparent,
+      builder: (_) => ContextThresholdSheet(
+        initialThreshold: threshold,
+        currentUsageTokens: null,
+        onThresholdSaved: (nextThreshold) =>
+            ConversationService.updateConversationPromptTokenThreshold(
+              conversationId: 0,
+              promptTokenThreshold: nextThreshold,
+            ),
+      ),
+    );
+  }
 
-    final conversationMode = _activeMode;
+  Future<void> _showContextThresholdSheet(
+    ConversationModel conversation,
+    ChatPageMode conversationMode,
+  ) async {
     await showOmniGlassBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -37,7 +78,8 @@ extension _ChatPageUserMessageActions on _ChatPageStateBase {
           } else {
             latestConversation = conversation;
           }
-          if (nextThreshold == latestConversation.promptTokenThreshold) {
+          if (nextThreshold == latestConversation.promptTokenThreshold &&
+              nextThreshold == conversation.promptTokenThreshold) {
             return true;
           }
 
@@ -98,6 +140,7 @@ extension _ChatPageUserMessageActions on _ChatPageStateBase {
       showEditAction: allowConversationActions && _canEditUserMessage(message),
       showRetryAction:
           allowConversationActions && _canRetryUserMessage(message),
+      showDeleteAction: allowConversationActions && _canEditHistory,
     );
     if (!mounted || action == null) return;
 
@@ -120,6 +163,9 @@ extension _ChatPageUserMessageActions on _ChatPageStateBase {
       case _UserMessageQuickAction.retry:
         await _retryUserMessage(message);
         return;
+      case _UserMessageQuickAction.delete:
+        await _deleteMessage(message);
+        return;
     }
   }
 
@@ -127,6 +173,7 @@ extension _ChatPageUserMessageActions on _ChatPageStateBase {
     Offset globalPosition, {
     required bool showEditAction,
     required bool showRetryAction,
+    required bool showDeleteAction,
   }) {
     final anchor = glassPopupAnchorFromGlobalPosition(context, globalPosition);
     if (anchor == null) {
@@ -143,6 +190,7 @@ extension _ChatPageUserMessageActions on _ChatPageStateBase {
         width: 188,
         showEditAction: showEditAction,
         showRetryAction: showRetryAction,
+        showDeleteAction: showDeleteAction,
       ),
     );
   }
@@ -282,7 +330,12 @@ extension _ChatPageUserMessageActions on _ChatPageStateBase {
     if (requestId == null) {
       return false;
     }
-    if (_pendingAgentInputResponseInFlight) {
+    if (_pendingAgentInputResponseInFlight || _agentQuestions.isSending(card)) {
+      return true;
+    }
+    if (_needsQuestionSheet(card)) {
+      // One line cannot answer several questions; keep the typed text.
+      unawaited(_agentQuestions.openSheet(context, card));
       return true;
     }
     final responseRuntime = _activeRuntime;
@@ -350,6 +403,10 @@ extension _ChatPageUserMessageActions on _ChatPageStateBase {
     Map<String, dynamic> card,
     String text,
   ) {
+    final question = AgentQuestionForm.fromCard(card)?.questions;
+    if (question?.length == 1 && question!.single.customName != null) {
+      return <String, dynamic>{question.single.customName!: text};
+    }
     Map<String, dynamic> raw = const <String, dynamic>{};
     final rawJson = card['rawParamsJson']?.toString().trim() ?? '';
     if (rawJson.isNotEmpty) {
@@ -435,11 +492,56 @@ extension _ChatPageUserMessageActions on _ChatPageStateBase {
     return <String, dynamic>{fieldName: value};
   }
 
+  bool _needsQuestionSheet(Map<String, dynamic> card) {
+    final questions = AgentQuestionForm.fromCard(card)?.questions;
+    return questions != null &&
+        questions.length > 1 &&
+        questions.where((question) => question.required).length != 1;
+  }
+
+  void _syncAgentQuestions() {
+    final runtime =
+        _activeMode == ChatPageMode.agent &&
+            _activeSurfaceMode == ChatSurfaceMode.normal
+        ? _activeRuntime
+        : null;
+    _agentQuestions.sync(
+      context,
+      scope: runtime,
+      cards: [
+        for (final message in runtime?.messages ?? const <ChatMessageModel>[])
+          if (isAgentRequestCardType(message.cardData?['type']))
+            message.cardData!,
+      ],
+      liveRequestIds: runtime?.liveUserInputRequestIds ?? const <String>{},
+    );
+  }
+
+  void _settleAgentQuestion(
+    Object? scope,
+    Map<String, dynamic> card,
+    String status,
+    List<String> answers,
+  ) {
+    final runtime = scope is ChatConversationRuntimeState
+        ? scope
+        : _activeRuntime;
+    if (runtime == null) return;
+    _markPendingAgentUserInputAnswered(
+      runtime,
+      card,
+      answers.join(', '),
+      status: status,
+    );
+    _handleRuntimeCoordinatorChanged();
+  }
+
   void _markPendingAgentUserInputAnswered(
     ChatConversationRuntimeState runtime,
     Map<String, dynamic> card,
-    String answer,
-  ) {
+    String answer, {
+    String status = 'submitted',
+  }) {
     final requestId = card['requestId']?.toString();
     final sessionId = card['sessionId']?.toString().trim();
     final agentId = card['agentId']?.toString().trim();
@@ -462,8 +564,8 @@ extension _ChatPageUserMessageActions on _ChatPageStateBase {
         continue;
       }
       final nextCard = Map<String, dynamic>.from(cardData)
-        ..['status'] = 'submitted'
-        ..['submittedAnswers'] = <String>[answer];
+        ..['status'] = status
+        ..['submittedAnswers'] = <String>[if (answer.isNotEmpty) answer];
       runtime.messages[index] = message.copyWith(
         content: <String, dynamic>{'cardData': nextCard, 'id': message.id},
       );
@@ -577,7 +679,20 @@ extension _ChatPageUserMessageActions on _ChatPageStateBase {
         .take(removeCount)
         .map((item) => item.id)
         .toList(growable: false);
-    final remainingMessages = _messages.skip(removeCount).toList();
+    return _removeMessages(
+      removedMessageIds,
+      failureText: (_) => LegacyTextLocalizer.isEnglish
+          ? 'Could not save the edit. Please try again.'
+          : '保存修改失败，请稍后重试',
+    );
+  }
+
+  /// Removes stored messages first and visible ones only after that succeeded.
+  Future<bool> _removeMessages(
+    List<String> removedMessageIds, {
+    required String Function(Object error) failureText,
+    bool forgetAgentContext = false,
+  }) async {
     final conversationId = _currentConversationId;
     final mode = _activeMode;
     final lifecycleToken = captureConversationLifecycleToken();
@@ -587,30 +702,30 @@ extension _ChatPageUserMessageActions on _ChatPageStateBase {
         await _runtimeCoordinator.persistConversationMessageSnapshot(
           allowHistoryRemoval: true,
           removedMessageIds: removedMessageIds,
+          forgetAgentContext: forgetAgentContext,
           conversationId: conversationId,
           mode: _modeKey(mode),
-          messages: remainingMessages,
+          messages: _messages
+              .where((item) => !removedMessageIds.contains(item.id))
+              .toList(),
           conversation: _currentConversation,
         );
       } catch (error) {
-        if (mounted) {
-          showToast(
-            LegacyTextLocalizer.isEnglish
-                ? 'Could not save the edit. Please try again.'
-                : '保存修改失败，请稍后重试',
-            type: ToastType.error,
-          );
-        }
+        if (mounted) showToast(failureText(error), type: ToastType.error);
         return false;
       }
     }
     if (!mounted ||
-        !isConversationLifecycleTokenCurrent(lifecycleToken) ||
         _currentConversationId != conversationId ||
         _activeMode != mode) {
       return false;
     }
-    final shouldClearEditState = _editingUserMessageId == message.id;
+    // A reload of the same chat may have restored the detached session.
+    if (forgetAgentContext) _dropCachedAgentSession(mode);
+    if (!isConversationLifecycleTokenCurrent(lifecycleToken)) return false;
+    final shouldClearEditState = removedMessageIds.contains(
+      _editingUserMessageId,
+    );
     setState(() {
       if (shouldClearEditState) _editingUserMessageId = null;
       _messages.removeWhere((item) => removedMessageIds.contains(item.id));
@@ -633,7 +748,10 @@ extension _ChatPageUserMessageActions on _ChatPageStateBase {
     );
   }
 
-  Future<void> _retryUserMessage(ChatMessageModel message) async {
+  Future<void> _retryUserMessage(
+    ChatMessageModel message, {
+    bool copyText = true,
+  }) async {
     if (message.isHistoryPayloadOffloaded) return;
     final text = (message.text ?? '').trim();
     final attachments = _extractRetryAttachments(message);
@@ -661,7 +779,7 @@ extension _ChatPageUserMessageActions on _ChatPageStateBase {
       return;
     }
 
-    if (text.isNotEmpty) {
+    if (copyText && text.isNotEmpty) {
       await AssistsMessageService.copyToClipboard(text);
       if (!mounted) return;
     }

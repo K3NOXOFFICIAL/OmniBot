@@ -1,5 +1,7 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
+
 internal object AgentAttachmentPromptSupport {
     fun buildUserMessageText(
         text: String,
@@ -27,7 +29,7 @@ internal object AgentAttachmentPromptSupport {
         if (names.isEmpty()) {
             return normalizedText
         }
-        val attachmentHint = "已附加附件：${names.joinToString("、")}"
+        val attachmentHint = t("已附加附件：", "Attached: ") + names.joinToString(t("、", ", "))
         return if (normalizedText.trim().isEmpty()) {
             attachmentHint
         } else {
@@ -50,17 +52,25 @@ internal object AgentAttachmentPromptSupport {
                 null
             } else {
                 val name = resolveAttachmentName(attachment)
-                if (name.isEmpty()) {
+                val line = if (name.isEmpty()) {
                     "- $promptPath"
                 } else {
                     "- $name: $promptPath"
                 }
+                line + folderFileList(attachment)
             }
         }
         if (lines.isEmpty()) {
             return ""
         }
-        return "已添加到 workspace，可通过以下路径读取：\n${lines.joinToString("\n")}"
+        return t("已添加到 workspace，可通过以下路径读取：", "Added to the workspace. Read it from these paths:") + "\n" + lines.joinToString("\n")
+    }
+
+    private fun folderFileList(attachment: Map<String, Any?>): String {
+        val files = (attachment["files"] as? List<*>)?.mapNotNull { it?.toString() }.orEmpty()
+        val fileCount = (attachment["fileCount"] as? Number)?.toInt() ?: files.size
+        val more = if (fileCount > files.size) listOf("… ($fileCount)") else emptyList()
+        return (files + more).joinToString("") { "\n  - $it" }
     }
 
     private fun resolveAttachmentPromptPath(attachment: Map<String, Any?>): String {
@@ -94,3 +104,5 @@ internal object AgentAttachmentPromptSupport {
         return path.replace('\\', '/').substringAfterLast('/')
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

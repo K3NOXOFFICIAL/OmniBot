@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:ui/constants/storage_keys.dart';
 import 'package:ui/core/router/go_router_manager.dart';
 import 'package:ui/features/my/pages/account/account_page.dart';
+import 'package:ui/l10n/l10n.dart';
 import 'package:ui/services/account_service.dart';
 import 'package:ui/services/app_update_service.dart';
 import 'package:ui/services/storage_service.dart';
@@ -283,7 +284,9 @@ class _StartupAccountSlogan extends StatelessWidget {
     final slogan = Semantics(
       header: true,
       child: Text(
-        '小万通灵，云启大千',
+        Localizations.localeOf(context).languageCode == 'zh'
+            ? '小万通灵，云启大千'
+            : 'Welcome to ${context.l10n.appName}',
         key: const ValueKey('startup-account-slogan'),
         maxLines: 1,
         overflow: TextOverflow.fade,

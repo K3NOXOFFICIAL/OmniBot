@@ -1,5 +1,6 @@
 package cn.com.omnimind.assists
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.content.Context
 import cn.com.omnimind.baselib.runlog.InternalRunLogStore
 import cn.com.omnimind.baselib.runlog.RunLogWriter
@@ -149,7 +150,7 @@ object HumanTrajectoryLearningSession {
         enableRawTouch: Boolean = false,
         enableDebugScreenshots: Boolean = false
     ): CompletableDeferred<HumanTrajectoryLearningResult> {
-        val normalizedName = name.trim().ifEmpty { "人工学习轨迹" }
+        val normalizedName = name.trim().ifEmpty { t("人工学习轨迹", "Manual learning trace") }
         val normalizedDescription = description.trim().ifEmpty { normalizedName }
         val appContext = context.applicationContext ?: context
         val runId = "human_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}"
@@ -175,7 +176,7 @@ object HumanTrajectoryLearningSession {
         synchronized(lock) {
             if (completingRunId != null) {
                 deferred.completeExceptionally(
-                    IllegalStateException("上一条人工轨迹仍在保存，请稍后再试"),
+                    IllegalStateException(t("上一条人工轨迹仍在保存，请稍后再试", "The previous manual trace is still being saved. Try again later")),
                 )
                 return deferred
             }
@@ -196,7 +197,7 @@ object HumanTrajectoryLearningSession {
                             description = stale.description,
                             actionCount = 0,
                             summary = "",
-                            errorMessage = "会话被新录制强制取消",
+                            errorMessage = t("会话被新录制强制取消", "The session was canceled by a new recording"),
                         )
                     )
                 }
@@ -219,10 +220,10 @@ object HumanTrajectoryLearningSession {
                     runId = runId,
                     success = false,
                     doneReason = "recorder_unavailable",
-                    errorMessage = "无障碍服务未就绪，无法学习轨迹"
+                    errorMessage = t("无障碍服务未就绪，无法学习轨迹", "The accessibility service is not ready. Cannot learn the trace")
                 )
                 deferred.completeExceptionally(
-                    IllegalStateException("无障碍服务未就绪，无法学习轨迹")
+                    IllegalStateException(t("无障碍服务未就绪，无法学习轨迹", "The accessibility service is not ready. Cannot learn the trace"))
                 )
                 return deferred
             }
@@ -412,9 +413,9 @@ object HumanTrajectoryLearningSession {
             else -> "empty_recording"
         }
         val errorMessage = when {
-            persisted.isFailure -> "RunLog 保存失败：${persisted.exceptionOrNull()?.message.orEmpty()}"
-            !actionsExecuted -> "部分手动操作执行失败，RunLog 已保留失败动作和原因"
-            !hasActions -> "未记录到可复用的人类操作"
+            persisted.isFailure -> t("RunLog 保存失败：${persisted.exceptionOrNull()?.message.orEmpty()}", "Failed to save the RunLog: ${persisted.exceptionOrNull()?.message.orEmpty()}")
+            !actionsExecuted -> t("部分手动操作执行失败，RunLog 已保留失败动作和原因", "Some manual actions failed. The RunLog keeps the failed actions and the reasons")
+            !hasActions -> t("未记录到可复用的人类操作", "No reusable human actions were recorded")
             else -> null
         }
         val finishStartedAtMs = System.currentTimeMillis()
@@ -499,7 +500,7 @@ object HumanTrajectoryLearningSession {
 
     fun cancelActive(
         expectedRunId: String,
-        message: String = "人工轨迹学习已取消"
+        message: String = t("人工轨迹学习已取消", "Manual trace learning canceled")
     ): Boolean {
         val session = synchronized(lock) {
             if (completingRunId == expectedRunId) return@synchronized null
@@ -638,3 +639,5 @@ private fun manualPlaceholderState(action: ManualRecordedAction, stage: String):
     displayHeight = action.displayHeight.coerceAtLeast(1),
     xml = "<hierarchy capture=\"unavailable\" stage=\"$stage\" />",
 )
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

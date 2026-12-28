@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.runlog
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.runlog.CanonicalRunLogRecord
 import cn.com.omnimind.baselib.runlog.InternalRunLogStore
 import cn.com.omnimind.baselib.runlog.OobActionSchema
@@ -42,7 +43,7 @@ object RunLogReusableFunctionCompiler {
         require(functionSteps.isNotEmpty()) { "run_log_no_replayable_steps" }
 
         val goal = record.goal.trim().ifEmpty {
-            record.operationDescription.trim().ifEmpty { "复用指令" }
+            record.operationDescription.trim().ifEmpty { t("复用指令", "Reusable command") }
         }
         val identity = compactGson.toJson(
             linkedMapOf(
@@ -86,3 +87,5 @@ object RunLogReusableFunctionCompiler {
 
     private val compactGson = GsonBuilder().disableHtmlEscaping().create()
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

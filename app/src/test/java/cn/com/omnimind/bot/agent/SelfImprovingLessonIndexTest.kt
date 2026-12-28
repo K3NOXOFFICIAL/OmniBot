@@ -1,5 +1,7 @@
 package cn.com.omnimind.bot.agent
 
+import java.util.Locale
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -60,5 +62,67 @@ class SelfImprovingLessonIndexTest {
     fun `missing errors file yields empty`() {
         val root = Files.createTempDirectory("sia-empty").toFile()
         assertTrue(SelfImprovingSkillFailureHook.collectSearchableLessons(root).isEmpty())
+    }
+
+    private val originalLocale = Locale.getDefault()
+
+    @After
+    fun restoreLocale() = Locale.setDefault(originalLocale)
+
+    private fun capture(root: File, message: String) = SelfImprovingSkillFailureHook.capture(
+        skillsRoot = root,
+        skill = ResolvedSkillContext(
+            skillId = SelfImprovingSkillFailureHook.SKILL_ID,
+            frontmatter = emptyMap(),
+            bodyMarkdown = "Check the cause",
+            triggerReason = "test",
+        ),
+        userMessage = "goal",
+        toolName = "file_read",
+        toolType = "builtin",
+        argumentsJson = """{"path":"a"}""",
+        result = ToolExecutionResult.Error("file_read", message),
+        agentRunId = "run-1",
+        failureStage = "argument_parse",
+    )!!
+
+    private fun resolve(root: File) = SelfImprovingSkillFailureHook.resolveAfterSuccess(
+        skillsRoot = root,
+        agentRunId = "run-1",
+        toolName = "file_read",
+        argumentsJson = """{"path":"a"}""",
+        result = ToolExecutionResult.ContextResult("file_read", "ok", "{}", "{}", true),
+    )
+
+    @Test
+    fun `an entry written in one language is read updated and resolved in the other`() {
+        val han = Regex("\\p{IsHan}")
+        listOf(Locale.SIMPLIFIED_CHINESE to Locale.US, Locale.US to Locale.SIMPLIFIED_CHINESE, Locale.US to Locale.US)
+            .forEach { (writer, reader) ->
+                val root = Files.createTempDirectory("errors-roundtrip").toFile()
+                val file = File(root, "${SelfImprovingSkillFailureHook.SKILL_ID}/data/ERRORS.md")
+                Locale.setDefault(writer)
+                val first = capture(root, "path is missing")
+                assertEquals(writer == Locale.SIMPLIFIED_CHINESE, han.containsMatchIn(file.readText()))
+
+                Locale.setDefault(reader)
+                assertEquals(
+                    listOf("[file_read] path is missing"),
+                    SelfImprovingSkillFailureHook.collectSearchableLessons(root),
+                )
+                val again = capture(root, "path is missing")
+                assertEquals(first.entryId, again.entryId)
+                assertEquals(2, again.occurrences)
+                assertEquals(writer == Locale.SIMPLIFIED_CHINESE, han.containsMatchIn(file.readText()))
+
+                val resolution = resolve(root)
+                assertEquals(first.entryId, resolution?.entryId)
+                assertEquals(
+                    listOf("[file_read] path is missing (×2) → ${resolution?.lesson}"),
+                    SelfImprovingSkillFailureHook.collectSearchableLessons(root),
+                )
+                assertEquals(null, resolve(root))
+                root.deleteRecursively()
+            }
     }
 }

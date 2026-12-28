@@ -280,12 +280,12 @@ class _TerminalEnvironmentEditorContentState
               mainAxisSize: MainAxisSize.min,
               children: [
                 _buildIconAction(
-                  tooltip: '保存',
+                  tooltip: LegacyTextLocalizer.localize('保存'),
                   icon: LucideIcons.check,
                   onPressed: _handleSaveEdit,
                 ),
                 _buildIconAction(
-                  tooltip: '取消',
+                  tooltip: LegacyTextLocalizer.localize('取消'),
                   icon: LucideIcons.x,
                   onPressed: _handleCancelEdit,
                 ),
@@ -293,12 +293,12 @@ class _TerminalEnvironmentEditorContentState
             )
           else ...[
             _buildIconAction(
-              tooltip: '编辑',
+              tooltip: LegacyTextLocalizer.localize('编辑'),
               icon: LucideIcons.pencil,
               onPressed: () => _handleEdit(item),
             ),
             _buildIconAction(
-              tooltip: '删除',
+              tooltip: LegacyTextLocalizer.localize('删除'),
               icon: LucideIcons.trash2,
               foregroundColor: Theme.of(context).colorScheme.error,
               onPressed: () => _handleDelete(item),

@@ -26,8 +26,15 @@ internal data class AcpAgentProfile(
     val environment: Map<String, String> = emptyMap(),
     val enabled: Boolean = true,
     val builtIn: Boolean = false,
+    /** Official Agent whose runtime and installation this duplicated setup shares. */
+    val baseHarnessId: String? = null,
+    /** The user signed in through the CLI itself, so the app's shared Provider is not used. */
+    val ownLogin: Boolean = false,
     @Transient val officialRuntime: AcpOfficialRuntime? = null,
 ) {
+    val installId: String get() = baseHarnessId ?: id
+
+
     fun toPayload(
         health: AcpAgentHealth = AcpAgentHealth()
     ): Map<String, Any?> {
@@ -59,6 +66,10 @@ internal data class AcpAgentProfile(
             ),
             "discoveryCommand" to runtime?.discoveryCommand,
             "managedAdapter" to (runtime?.isManagedAdapter == true),
+            "baseHarnessId" to baseHarnessId,
+            "duplicable" to supportsSetups,
+            "ownLogin" to (supportsOwnLogin && ownLogin),
+            "ownLoginAvailable" to supportsOwnLogin,
             "asksForApproval" to (acpAskingModes(this) != null),
             "uninstallable" to (builtIn && runtime?.managedUninstallStrategy != null),
         )
@@ -162,6 +173,9 @@ internal data class AcpOfficialRuntime(
  * official definitions always remain visible, while user overrides and
  * custom ACP commands are persisted separately from API credentials.
  */
+/** Working directory and accepted settings of an ACP session. */
+internal data class AgentSessionSettings(val cwd: String?, val configuration: Map<String, String>)
+
 internal class AcpAgentProfileStore(context: Context) {
     private val appContext = context.applicationContext
     private val localizedCatalogs = mutableMapOf<PromptLocale, AcpAgentCatalog.Catalog>()
@@ -255,6 +269,7 @@ internal class AcpAgentProfileStore(context: Context) {
                 arguments = override.arguments,
                 environment = override.environment,
                 enabled = override.enabled,
+                ownLogin = override.ownLogin,
                 officialRuntime = if (
                     (override.command == definition.command &&
                         override.arguments == definition.arguments)
@@ -304,6 +319,57 @@ internal class AcpAgentProfileStore(context: Context) {
         }
     }
 
+    /** Fingerprint of the personalization that this session already received, or null. */
+    fun deliveredPersonalization(sessionId: String): String? =
+        preferences.getString("session_personalization:$sessionId", null)
+
+    fun saveDeliveredPersonalization(sessionId: String, fingerprint: String?) {
+        preferences.edit().putString("session_personalization:$sessionId", fingerprint).apply()
+    }
+
+    /** What the next session of a conversation without one starts with. Null once it has a session. */
+    fun nextSessionSettings(conversationId: Long): AgentSessionSettings? {
+        val raw = preferences.getString("next_session:$conversationId", null) ?: return null
+        val values: Map<String, String> = gson.fromJson(raw, object : TypeToken<Map<String, String>>() {}.type)
+        return AgentSessionSettings(values["cwd"], values - "cwd")
+    }
+
+    fun saveNextSessionSettings(conversationId: Long, settings: AgentSessionSettings?) {
+        if (settings == null && !preferences.contains("next_session:$conversationId")) return
+        val values = settings?.let { it.configuration + listOfNotNull(it.cwd?.let { cwd -> "cwd" to cwd }) }
+        check(preferences.edit().putString("next_session:$conversationId", values?.let(gson::toJson)).commit()) {
+            "Failed to persist the settings of the next ACP session."
+        }
+    }
+
+    /**
+     * The conversation whose stored history the Agent still has to get in this session. On disk, because
+     * the app can stop between the start of the session and the first prompt that the Agent answers.
+     */
+    fun pendingHandoff(sessionId: String): Long? =
+        preferences.getString("pending_handoff:$sessionId", null)?.toLongOrNull()
+
+    fun savePendingHandoff(sessionId: String, conversationId: Long?) {
+        val key = "pending_handoff:$sessionId"
+        if (conversationId == null && !preferences.contains(key)) return
+        preferences.edit().apply {
+            if (conversationId == null) remove(key) else putString(key, conversationId.toString())
+        }.apply()
+    }
+
+    /**
+     * The Agent still knows deleted messages in this session, so no conversation may use it again. The
+     * owner stays, or listing the sessions of the Agent would import it as a new conversation.
+     */
+    fun forgetSession(sessionId: String) {
+        check(preferences.edit().putBoolean("session_forgotten:$sessionId", true).commit()) {
+            "Failed to persist the end of the ACP session."
+        }
+    }
+
+    fun isSessionForgotten(sessionId: String): Boolean =
+        preferences.getBoolean("session_forgotten:$sessionId", false)
+
     /**
      * Remove the durable owner of an ACP session after `session/delete`.
      *
@@ -317,7 +383,8 @@ internal class AcpAgentProfileStore(context: Context) {
         val normalizedSessionId = sessionId.trim()
         if (normalizedSessionId.isEmpty()) return
         val bindings = sessionBindings().toMutableMap()
-        preferences.edit().remove("session_config:$normalizedSessionId").apply()
+        preferences.edit().remove("session_config:$normalizedSessionId")
+            .remove("session_personalization:$normalizedSessionId").apply()
         if (bindings.remove(normalizedSessionId) != null) {
             preferences.edit()
                 .putString(KEY_SESSION_BINDINGS, gson.toJson(bindings))
@@ -377,7 +444,7 @@ internal class AcpAgentProfileStore(context: Context) {
     fun unbindConversation(conversationId: Long) {
         if (conversationId <= 0L) return
         val bindings = conversationBindings().toMutableMap()
-        preferences.edit().remove("na_owner:$conversationId").apply()
+        preferences.edit().remove("na_owner:$conversationId").remove("next_session:$conversationId").apply()
         if (bindings.remove(conversationId.toString()) != null) {
             preferences.edit()
                 .putString(KEY_CONVERSATION_BINDINGS, gson.toJson(bindings))
@@ -392,15 +459,24 @@ internal class AcpAgentProfileStore(context: Context) {
         val targetId = requestedId.ifBlank { UUID.randomUUID().toString() }
         requireSupportedAgent(targetId)
         val officialDefinition = catalog.definition(targetId)
+        val existing = current.firstOrNull { it.id == targetId }
+        // Editors do not send this flag; only setOwnLogin changes it.
+        val ownLogin = existing?.ownLogin == true
         val candidate = if (officialDefinition != null) {
             officialDefinition.copy(
                 command = raw.command,
                 arguments = raw.arguments,
                 environment = raw.environment,
-                enabled = raw.enabled
+                enabled = raw.enabled,
+                ownLogin = ownLogin,
             )
         } else {
-            raw.copy(id = targetId, builtIn = false)
+            raw.copy(
+                id = targetId,
+                builtIn = false,
+                baseHarnessId = existing?.baseHarnessId,
+                ownLogin = ownLogin,
+            )
         }
         val profile = normalize(candidate)
             ?: throw IllegalArgumentException("Agent name and command are required.")
@@ -411,6 +487,43 @@ internal class AcpAgentProfileStore(context: Context) {
         writeProfiles(stored)
         clearHealth(profile.id)
         return list().first { it.id == profile.id }
+    }
+
+    @Synchronized
+    fun setOwnLogin(id: String, enabled: Boolean): AcpAgentProfile {
+        val profile = requireProfile(id)
+        require(profile.supportsOwnLogin) { "${profile.name} does not support its own sign-in." }
+        writeProfiles(list().map { if (it.id == profile.id) it.copy(ownLogin = enabled) else it })
+        return requireProfile(profile.id)
+    }
+
+    /**
+     * Add a setup that shares the source's installation but owns its config
+     * home and login. Environment overrides are not copied: they can carry
+     * the source's credentials.
+     */
+    @Synchronized
+    fun duplicate(sourceId: String, name: String? = null): AcpAgentProfile {
+        val source = requireProfile(sourceId)
+        require(source.supportsSetups) { "${source.name} does not support multiple setups." }
+        val current = list()
+        val base = requireNotNull(catalog.definition(source.installId))
+        val names = current.map { it.name }
+        val setup = base.copy(
+            id = "setup-${UUID.randomUUID()}",
+            name = name?.trim()?.takeIf(String::isNotEmpty)
+                ?: generateSequence(2) { it + 1 }.map { "${base.name} $it" }.first { it !in names },
+            enabled = true,
+            builtIn = false,
+            baseHarnessId = base.id,
+        )
+        writeProfiles(current + setup)
+        val installed = health(base.id)
+        saveHealth(setup.id, AcpAgentHealth(
+            installed = installed.installed,
+            preparationRevision = installed.preparationRevision,
+        ))
+        return list().first { it.id == setup.id }
     }
 
     @Synchronized
@@ -589,7 +702,8 @@ internal class AcpAgentProfileStore(context: Context) {
         return profile.command != definition.command ||
             profile.arguments != definition.arguments ||
             profile.environment.isNotEmpty() ||
-            profile.enabled != definition.enabled
+            profile.enabled != definition.enabled ||
+            profile.ownLogin
     }
 
     private fun sessionBindings(): Map<String, String> = runCatching {
@@ -626,12 +740,14 @@ internal class AcpAgentProfileStore(context: Context) {
         if (id.isEmpty() || name.isEmpty() || command.isEmpty()) {
             return null
         }
+        // A setup always runs its base Harness; without it there is nothing to run.
+        val base = profile.baseHarnessId?.let { catalog.definition(it) ?: return null }
         return profile.copy(
             id = id,
             name = name,
             description = profile.description.trim(),
-            command = command,
-            arguments = profile.arguments.map(String::trim).filter(String::isNotEmpty),
+            command = base?.command ?: command,
+            arguments = base?.arguments ?: profile.arguments.map(String::trim).filter(String::isNotEmpty),
             environment = profile.environment.entries
                 .mapNotNull { (key, value) ->
                     key.trim()
@@ -640,7 +756,7 @@ internal class AcpAgentProfileStore(context: Context) {
                 }
                 .toMap(),
             builtIn = id in catalog.officialIds,
-            officialRuntime = catalog.definition(id)?.officialRuntime,
+            officialRuntime = (base ?: catalog.definition(id))?.officialRuntime,
         )
     }
 
@@ -659,7 +775,7 @@ internal class AcpAgentProfileStore(context: Context) {
             profile.officialRuntime
 
         fun usesSharedProvider(profile: AcpAgentProfile): Boolean =
-            profile.officialRuntime?.usesSharedProvider == true
+            profile.officialRuntime?.usesSharedProvider == true && !profile.ownLogin
 
         internal fun isLegacyXiaowanAlias(profile: AcpAgentProfile): Boolean {
             // Names and commands are user configuration, not identity.

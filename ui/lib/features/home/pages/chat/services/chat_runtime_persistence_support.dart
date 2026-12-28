@@ -10,6 +10,7 @@ extension ChatRuntimePersistenceSupport on ChatConversationRuntimeCoordinator {
     bool allowEphemeralPersistence = false,
     bool allowHistoryRemoval = false,
     List<String>? removedMessageIds,
+    bool forgetAgentContext = false,
   }) async {
     if (allowHistoryRemoval && removedMessageIds == null) {
       throw ArgumentError('History removal requires explicit message IDs');
@@ -27,7 +28,10 @@ extension ChatRuntimePersistenceSupport on ChatConversationRuntimeCoordinator {
       conversationId: conversationId,
       mode: mode,
     );
-    if (expectedRuntime == null) return;
+    if (expectedRuntime == null) {
+      if (forgetAgentContext) throw StateError('The chat was closed.');
+      return;
+    }
     final previous = _persistenceTails[key] ?? Future<void>.value();
     final operation = previous
         .catchError((Object _) {})
@@ -41,6 +45,7 @@ extension ChatRuntimePersistenceSupport on ChatConversationRuntimeCoordinator {
             preserveActivityTime: preserveActivityTime,
             allowHistoryRemoval: allowHistoryRemoval,
             removedMessageIds: removals,
+            forgetAgentContext: forgetAgentContext,
           ),
         );
     _persistenceTails[key] = operation;
@@ -70,6 +75,7 @@ extension ChatRuntimePersistenceSupport on ChatConversationRuntimeCoordinator {
     bool preserveActivityTime = false,
     bool allowHistoryRemoval = false,
     List<String>? removedMessageIds,
+    bool forgetAgentContext = false,
   }) async {
     final runtime =
         expectedRuntime ??
@@ -79,6 +85,8 @@ extension ChatRuntimePersistenceSupport on ChatConversationRuntimeCoordinator {
       runtimeFor(conversationId: conversationId, mode: mode),
       runtime,
     )) {
+      // The user must not believe that these messages are gone.
+      if (forgetAgentContext) throw StateError('The chat was reloaded.');
       return;
     }
     final persistenceGeneration = runtime.persistenceGeneration;
@@ -166,7 +174,11 @@ extension ChatRuntimePersistenceSupport on ChatConversationRuntimeCoordinator {
         mode: conversationMode,
         allowHistoryRemoval: allowHistoryRemoval,
         removedMessageIds: removedMessageIds,
+        forgetAgentContext: forgetAgentContext,
       );
+      if (forgetAgentContext) {
+        _forgetAcpSession(conversationId: conversationId, mode: mode);
+      }
     }
     // A page switch may dispose this runtime while the durable write is
     // awaiting the database. Do not mutate a replaced runtime when the old

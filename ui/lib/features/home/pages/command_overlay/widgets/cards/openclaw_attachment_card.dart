@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/services/omnibot_resource_service.dart';
 import 'package:ui/theme/theme_context.dart';
 import 'package:ui/widgets/image/cached_image.dart';
@@ -40,7 +41,7 @@ class _OpenClawAttachmentCardState extends State<OpenClawAttachmentCard> {
     final isImage = mimeType.startsWith('image/') || type == 'image';
     final sizeBytes = _parseSizeBytes(attachment['size']);
 
-    final name = fileName.isNotEmpty ? fileName : (isImage ? '图片附件' : '文件附件');
+    final name = fileName.isNotEmpty ? fileName : (isImage ? LegacyTextLocalizer.localize('图片附件') : LegacyTextLocalizer.localize('文件附件'));
     final size = sizeBytes != null ? _formatBytes(sizeBytes) : '';
     final hasUrl = url.isNotEmpty;
     final metaText = _buildMetaText(mimeType, size, path);
@@ -93,13 +94,13 @@ class _OpenClawAttachmentCardState extends State<OpenClawAttachmentCard> {
           if (_downloading) const SizedBox(height: 8),
           if (_downloading)
             Text(
-              '正在保存到本地…',
+              LegacyTextLocalizer.localize('正在保存到本地…'),
               style: TextStyle(fontSize: 12, color: palette.textSecondary),
             ),
           if (_saved) const SizedBox(height: 8),
           if (_saved)
-            const Text(
-              '已保存到本地',
+            Text(
+              LegacyTextLocalizer.localize('已保存到本地'),
               style: TextStyle(fontSize: 12, color: Color(0xFF2F7A4A)),
             ),
           if (_saved && _savedPath.isNotEmpty) const SizedBox(height: 4),
@@ -120,7 +121,7 @@ class _OpenClawAttachmentCardState extends State<OpenClawAttachmentCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '链接：',
+                  LegacyTextLocalizer.localize('链接：'),
                   style: TextStyle(fontSize: 12, color: palette.textTertiary),
                 ),
                 SelectableText(
@@ -149,10 +150,10 @@ class _OpenClawAttachmentCardState extends State<OpenClawAttachmentCard> {
                     ),
                     label: Text(
                       kIsWeb
-                          ? '打开链接'
+                          ? LegacyTextLocalizer.localize('打开链接')
                           : _saved
-                          ? '已保存'
-                          : (_downloading ? '保存中' : '下载保存'),
+                          ? LegacyTextLocalizer.localize('已保存')
+                          : (_downloading ? LegacyTextLocalizer.localize('保存中') : LegacyTextLocalizer.localize('下载保存')),
                     ),
                   ),
                 ],
@@ -230,7 +231,7 @@ class _OpenClawAttachmentCardState extends State<OpenClawAttachmentCard> {
       final normalized = _normalizeUrl(url);
       if (normalized.isEmpty) {
         setState(() {
-          _downloadError = '链接为空';
+          _downloadError = LegacyTextLocalizer.localize('链接为空');
         });
         return;
       }
@@ -249,7 +250,7 @@ class _OpenClawAttachmentCardState extends State<OpenClawAttachmentCard> {
       final bytes = downloadRes.data;
       if (bytes == null || bytes.isEmpty) {
         setState(() {
-          _downloadError = '下载失败：文件为空';
+          _downloadError = LegacyTextLocalizer.localize('下载失败：文件为空');
         });
         return;
       }
@@ -269,7 +270,7 @@ class _OpenClawAttachmentCardState extends State<OpenClawAttachmentCard> {
       );
       if (resultPath == null || resultPath.isEmpty) {
         setState(() {
-          _downloadError = '已取消保存';
+          _downloadError = LegacyTextLocalizer.localize('已取消保存');
         });
         return;
       }
@@ -282,12 +283,12 @@ class _OpenClawAttachmentCardState extends State<OpenClawAttachmentCard> {
     } on MissingPluginException catch (e) {
       if (!mounted) return;
       setState(() {
-        _downloadError = '系统保存面板不可用：${e.message ?? e.toString()}';
+        _downloadError = LegacyTextLocalizer.localize('系统保存面板不可用：${e.message ?? e.toString()}');
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _downloadError = '保存失败：$e';
+        _downloadError = LegacyTextLocalizer.localize('保存失败：$e');
       });
     } finally {
       if (tempPath != null) {

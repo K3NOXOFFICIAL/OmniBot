@@ -5,7 +5,10 @@ package cn.com.omnimind.bot.agent.runtime
 import com.rk.terminal.runtime.TerminalDistribution
 import cn.com.omnimind.baselib.database.AgentSessionBinding
 import cn.com.omnimind.baselib.database.TokenUsageRecord
+import cn.com.omnimind.bot.agent.AgentPersonalization
 import cn.com.omnimind.bot.agent.AgentScheduleToolBridge
+import cn.com.omnimind.bot.agent.PersonalizationProfile
+import cn.com.omnimind.bot.task.watchdog.TaskInterruption
 import com.agentclientprotocol.agent.AgentInfo
 import com.agentclientprotocol.client.ClientSession
 import com.agentclientprotocol.common.Event
@@ -19,6 +22,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.mockito.Mockito.*
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 
 class LocalAcpTokenUsageTest {
     @get:Rule val folder = TemporaryFolder()
@@ -87,7 +91,55 @@ class LocalAcpTokenUsageTest {
         } finally { fixture.scope.cancel() }
     }
 
+    @Test fun `a killed agent process is a failure and not a stop by the user`() = runBlocking {
+        for (exited in listOf(true, false)) {
+            val fixture = fixture()
+            val sent = CompletableDeferred<Unit>()
+            doReturn(flow<Event> { sent.complete(Unit); awaitCancellation() })
+                .`when`(fixture.session).prompt(anyNonNull(), any())
+            val connection = fixture.runtime.field("connection") as AcpRuntimeConnection
+            `when`(connection.exitDescription(any())).thenReturn("ACP process exited with code 137")
+            try {
+                val result = async(Dispatchers.Default) { fixture.prompt() }
+                withTimeout(10_000) { sent.await() }
+                if (exited) connection.exitSignal.complete(137) else fixture.runtime.disconnect()
+                val ended = withTimeout(10_000) { result.await() }
+                assertEquals(if (exited) "error" else "cancelled", ended["status"])
+                assertEquals(if (exited) "agent_process_exited" else null, ended["failureKind"])
+                assertTrue(TaskInterruption.isInterrupted(ended))
+            } finally { fixture.scope.cancel() }
+        }
+    }
+
+    @Test fun `the personalization is sent again until a prompt succeeds`() = runBlocking {
+        val settings = AgentPersonalization(PersonalizationProfile(instructions = "Say please."))
+        val fixture = fixture(personalization = settings)
+        val sent = mutableListOf<List<ContentBlock>>()
+        val outcomes = ArrayDeque(listOf(null, StopReason.CANCELLED, StopReason.END_TURN, StopReason.END_TURN))
+        doAnswer { call ->
+            sent += call.getArgument<List<ContentBlock>>(0)
+            val outcome = outcomes.removeFirst()
+            flow { emit(Event.PromptResponseEvent(PromptResponse(outcome ?: error("connection lost")))) }
+        }.`when`(fixture.session).prompt(anyNonNull(), any())
+        try {
+            repeat(4) { fixture.prompt("request-$it") }
+            assertEquals(listOf(2, 2, 2, 1), sent.map { it.size })
+            assertTrue((sent[1][1] as ContentBlock.Text).text.contains("Say please."))
+            // An automatic compaction shows only as a drop of the reported context.
+            for (used in listOf(100_000L, 9_000L)) fixture.runtime.update(SessionUpdate.UsageUpdate(used = used, size = 200_000L))
+            outcomes += StopReason.END_TURN
+            fixture.prompt("request-5")
+            assertEquals(2, sent.last().size)
+        } finally { fixture.scope.cancel() }
+    }
+
+    private suspend fun LocalAcpRuntime.update(update: SessionUpdate) {
+        val handle = javaClass.declaredMethods.single { it.name == "handleSessionUpdate" }.apply { isAccessible = true }
+        suspendCoroutineUninterceptedOrReturn<Any?> { handle.invoke(this, "session-usage", null, update, field("connection"), it) }
+    }
+
     private suspend fun fixture(
+        personalization: AgentPersonalization = AgentPersonalization(),
         agentId: String = "external-acp",
         usage: Usage? = reportedUsage(),
         writeFailure: Exception? = null,
@@ -103,8 +155,9 @@ class LocalAcpTokenUsageTest {
             context, scope, bindings, store,
             ownerAgentId = agentId,
             currentDistribution = { TerminalDistribution.alpine },
-            prepareLaunchEnvironment = { _, _ -> PreparedAcpLaunch(emptyMap()) },
+            prepareLaunchEnvironment = { _, _, _ -> PreparedAcpLaunch(emptyMap()) },
             buildHandoffContext = { _, _ -> null },
+            readPersonalization = { personalization },
             scheduleToolBridge = mock(AgentScheduleToolBridge::class.java),
             recordTokenUsage = { record ->
                 if (writeFailure != null) throw writeFailure
@@ -148,8 +201,8 @@ class LocalAcpTokenUsageTest {
     ) {
         var binding = AgentSessionBinding(42, "session-usage", "/workspace", 1, 1)
         var beforeResponse: () -> Unit = {}
-        suspend fun prompt() = runtime.handleMethod("session/prompt", mapOf(
-            "conversationId" to 42L, "requestId" to "usage-request", "text" to "hello",
+        suspend fun prompt(requestId: String = "usage-request") = runtime.handleMethod("session/prompt", mapOf(
+            "conversationId" to 42L, "requestId" to requestId, "text" to "hello",
         )) as Map<*, *>
     }
 
@@ -161,6 +214,8 @@ class LocalAcpTokenUsageTest {
         currentValue = SessionConfigValueId(model),
         options = SessionConfigSelectOptions.Flat(listOf(SessionConfigSelectOption(SessionConfigValueId(model), model))),
     ))
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> anyNonNull(): T = any<T>() as T
     private fun <T> eqNonNull(value: T): T = eq(value) ?: value
     private fun LocalAcpRuntime.field(name: String): Any? = javaClass.getDeclaredField(name)
         .apply { isAccessible = true }.get(this)

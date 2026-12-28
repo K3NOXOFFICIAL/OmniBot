@@ -193,7 +193,7 @@ object EmbeddedRuntimeInstaller {
         } else {
             emit(onProgress, "manifest", distribution, "正在获取 Ubuntu 下载信息")
             fetchManifestEntry(
-                requireHttpsUrl(manifestOverride, "终端运行时清单"),
+                requireHttpsUrl(manifestOverride, t("终端运行时清单", "Terminal runtime manifest")),
                 distribution.id
             )
         }
@@ -250,7 +250,7 @@ object EmbeddedRuntimeInstaller {
         if (legacyArchive.isFile && legacyArchive.length() > 0L) {
             return legacyArchive.inputStream()
         }
-        error("缺少内置终端运行资源：${assetCandidates.first()}。")
+        error(t("缺少内置终端运行资源：${assetCandidates.first()}。", "The built-in terminal runtime resource is missing: ${assetCandidates.first()}."))
     }
 
     @VisibleForTesting
@@ -262,7 +262,7 @@ object EmbeddedRuntimeInstaller {
         compressedSize = OFFICIAL_UBUNTU_COMPRESSED_SIZE,
         expandedSize = OFFICIAL_UBUNTU_EXPANDED_SIZE,
         sha256 = LEGACY_UBUNTU_SHA256,
-        downloadUrl = requireHttpsUrl(OFFICIAL_UBUNTU_URL, "Ubuntu 官方下载地址")
+        downloadUrl = requireHttpsUrl(OFFICIAL_UBUNTU_URL, t("Ubuntu 官方下载地址", "Official Ubuntu download address"))
     )
 
     private fun installCommonAssets(context: Context): MutableMap<String, File> {
@@ -380,8 +380,8 @@ object EmbeddedRuntimeInstaller {
             .get()
             .build()
         return executeHttps(request) { response ->
-            if (!response.isSuccessful) throw IOException("获取终端运行时清单失败（HTTP ${response.code}）。")
-            val body = response.body ?: throw IOException("终端运行时清单为空。")
+            if (!response.isSuccessful) throw IOException(t("获取终端运行时清单失败（HTTP ${response.code}）。", "Failed to get the terminal runtime manifest (HTTP ${response.code})."))
+            val body = response.body ?: throw IOException(t("终端运行时清单为空。", "The terminal runtime manifest is empty."))
             val bytes = readBoundedManifest(body.byteStream(), body.contentLength())
             parseManifest(String(bytes, Charsets.UTF_8), distributionId)
         }
@@ -392,7 +392,7 @@ object EmbeddedRuntimeInstaller {
         input: InputStream,
         declaredSize: Long = -1L
     ): ByteArray {
-        if (declaredSize > MAX_MANIFEST_BYTES) throw IOException("终端运行时清单过大。")
+        if (declaredSize > MAX_MANIFEST_BYTES) throw IOException(t("终端运行时清单过大。", "The terminal runtime manifest is too large."))
         val initialCapacity = declaredSize
             .takeIf { it in 1..MAX_MANIFEST_BYTES }
             ?.toInt()
@@ -405,7 +405,7 @@ object EmbeddedRuntimeInstaller {
             val read = input.read(buffer)
             if (read < 0) break
             total += read
-            if (total > MAX_MANIFEST_BYTES) throw IOException("终端运行时清单过大。")
+            if (total > MAX_MANIFEST_BYTES) throw IOException(t("终端运行时清单过大。", "The terminal runtime manifest is too large."))
             output.write(buffer, 0, read)
         }
         return output.toByteArray()
@@ -414,8 +414,8 @@ object EmbeddedRuntimeInstaller {
     @VisibleForTesting
     internal fun parseManifest(rawJson: String, distributionId: String): RuntimeManifestEntry {
         val payload = JSONObject(rawJson)
-        if (payload.optInt("schemaVersion", -1) != 1) throw IOException("不支持的终端运行时清单版本。")
-        val runtimes = payload.optJSONArray("runtimes") ?: throw IOException("终端运行时清单缺少 runtimes。")
+        if (payload.optInt("schemaVersion", -1) != 1) throw IOException(t("不支持的终端运行时清单版本。", "Unsupported terminal runtime manifest version."))
+        val runtimes = payload.optJSONArray("runtimes") ?: throw IOException(t("终端运行时清单缺少 runtimes。", "The terminal runtime manifest has no runtimes."))
         var match: JSONObject? = null
         for (index in 0 until runtimes.length()) {
             val item = runtimes.optJSONObject(index) ?: continue
@@ -424,7 +424,7 @@ object EmbeddedRuntimeInstaller {
                 break
             }
         }
-        val item = match ?: throw IOException("清单中没有适用于 arm64-v8a 的 $distributionId 运行时。")
+        val item = match ?: throw IOException(t("清单中没有适用于 arm64-v8a 的 $distributionId 运行时。", "The manifest has no ${distributionId} runtime for arm64-v8a."))
         val id = item.optString("id").trim()
         val version = item.optString("version").trim()
         val abi = item.optString("abi").trim()
@@ -432,15 +432,15 @@ object EmbeddedRuntimeInstaller {
         val compressedSize = item.optLong("compressedSize", -1L)
         val expandedSize = item.optLong("expandedSize", -1L)
         val digest = item.optString("sha256").trim().lowercase()
-        val downloadUrl = requireHttpsUrl(item.optString("downloadUrl"), "终端运行时下载地址")
-        if (id != TerminalDistribution.ubuntu.id || abi != "arm64-v8a") throw IOException("终端运行时标识无效。")
+        val downloadUrl = requireHttpsUrl(item.optString("downloadUrl"), t("终端运行时下载地址", "Terminal runtime download address"))
+        if (id != TerminalDistribution.ubuntu.id || abi != "arm64-v8a") throw IOException(t("终端运行时标识无效。", "Invalid terminal runtime ID."))
         if (version.isBlank() || !fileName.matches(Regex("^[A-Za-z0-9._-]+\\.tar\\.gz$"))) {
-            throw IOException("终端运行时文件信息无效。")
+            throw IOException(t("终端运行时文件信息无效。", "Invalid terminal runtime file information."))
         }
         if (compressedSize !in MIN_RUNTIME_BYTES..MAX_RUNTIME_BYTES || expandedSize < compressedSize) {
-            throw IOException("终端运行时大小信息无效。")
+            throw IOException(t("终端运行时大小信息无效。", "Invalid terminal runtime size information."))
         }
-        if (!digest.matches(Regex("^[a-f0-9]{64}$"))) throw IOException("终端运行时 SHA-256 无效。")
+        if (!digest.matches(Regex("^[a-f0-9]{64}$"))) throw IOException(t("终端运行时 SHA-256 无效。", "Invalid terminal runtime SHA-256."))
         return RuntimeManifestEntry(id, version, abi, fileName, compressedSize, expandedSize, digest, downloadUrl)
     }
 
@@ -543,7 +543,7 @@ object EmbeddedRuntimeInstaller {
     ): T {
         var request = initialRequest
         repeat(MAX_REDIRECTS + 1) { redirectCount ->
-            if (request.url.scheme != "https") throw IOException("终端运行时仅允许通过 HTTPS 下载。")
+            if (request.url.scheme != "https") throw IOException(t("终端运行时仅允许通过 HTTPS 下载。", "Terminal runtime downloads are allowed only over HTTPS."))
             when (
                 val result = executeCancellableCall(client.newCall(request)) { response ->
                     if (response.code !in 300..399) {
@@ -551,12 +551,12 @@ object EmbeddedRuntimeInstaller {
                     } else {
                         val location = response.header("Location")
                         if (redirectCount >= MAX_REDIRECTS || location.isNullOrBlank()) {
-                            throw IOException("终端运行时下载重定向无效。")
+                            throw IOException(t("终端运行时下载重定向无效。", "Invalid terminal runtime download redirect."))
                         }
                         val next = request.url.resolve(location)
-                            ?: throw IOException("终端运行时下载重定向无效。")
+                            ?: throw IOException(t("终端运行时下载重定向无效。", "Invalid terminal runtime download redirect."))
                         if (next.scheme != "https") {
-                            throw IOException("终端运行时下载拒绝非 HTTPS 重定向。")
+                            throw IOException(t("终端运行时下载拒绝非 HTTPS 重定向。", "The terminal runtime download rejected a non-HTTPS redirect."))
                         }
                         HttpsCallResult.Redirect(request.newBuilder().url(next).build())
                     }
@@ -566,7 +566,7 @@ object EmbeddedRuntimeInstaller {
                 is HttpsCallResult.Redirect -> request = result.request
             }
         }
-        throw IOException("终端运行时下载重定向过多。")
+        throw IOException(t("终端运行时下载重定向过多。", "Too many terminal runtime download redirects."))
     }
 
     @VisibleForTesting
@@ -602,8 +602,8 @@ object EmbeddedRuntimeInstaller {
     }
 
     private fun requireHttpsUrl(raw: String, label: String): HttpUrl {
-        val url = raw.trim().toHttpUrlOrNull() ?: throw IOException("$label 未配置或格式无效。")
-        if (url.scheme != "https" || url.host.isBlank()) throw IOException("$label 必须使用 HTTPS。")
+        val url = raw.trim().toHttpUrlOrNull() ?: throw IOException(t("$label 未配置或格式无效。", "${label} is not configured or has an invalid format."))
+        if (url.scheme != "https" || url.host.isBlank()) throw IOException(t("$label 必须使用 HTTPS。", "${label} must use HTTPS."))
         return url
     }
 
@@ -615,7 +615,7 @@ object EmbeddedRuntimeInstaller {
     ): Boolean {
         val assetName = candidates.firstOrNull { name ->
             runCatching { context.assets.open("$ASSET_ROOT/$name").close() }.isSuccess
-        } ?: error("缺少内置终端运行资源：${candidates.first()}。")
+        } ?: error(t("缺少内置终端运行资源：${candidates.first()}。", "The built-in terminal runtime resource is missing: ${candidates.first()}."))
         val assetPath = "$ASSET_ROOT/$assetName"
         val assetDigest = context.assets.open(assetPath).use(::sha256)
         val changed = sha256OrNull(target) != assetDigest
@@ -657,7 +657,7 @@ object EmbeddedRuntimeInstaller {
         try {
             Os.rename(source.absolutePath, target.absolutePath)
         } catch (error: ErrnoException) {
-            throw IOException("无法替换已校验的终端运行资源。", error)
+            throw IOException(t("无法替换已校验的终端运行资源。", "Cannot replace the verified terminal runtime resource."), error)
         }
     }
 
@@ -711,3 +711,5 @@ object EmbeddedRuntimeInstaller {
 
     private fun formatMiB(bytes: Long): String = "%.1f MB".format(bytes / 1024.0 / 1024.0)
 }
+
+private fun t(zh: String, en: String): String = if (java.util.Locale.getDefault().language == "zh") zh else en

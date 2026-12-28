@@ -1,3 +1,4 @@
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:flutter/services.dart';
 
 class OmnibotPdfPageInfo {
@@ -55,7 +56,7 @@ class OmnibotPdfPreviewService {
         <String, dynamic>{'path': key},
       );
       if (result == null) {
-        throw StateError('PDF 信息为空');
+        throw StateError(LegacyTextLocalizer.localize('PDF 信息为空'));
       }
       return OmnibotPdfDocumentInfo.fromMap(result);
     });
@@ -75,7 +76,7 @@ class OmnibotPdfPreviewService {
       },
     );
     if (result == null || result.isEmpty) {
-      throw StateError('PDF 页面渲染结果为空');
+      throw StateError(LegacyTextLocalizer.localize('PDF 页面渲染结果为空'));
     }
     return result;
   }

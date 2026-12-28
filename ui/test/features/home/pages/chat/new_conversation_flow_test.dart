@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:ui/services/attachment_sources.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:android_file_picker/android_file_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui/features/home/pages/chat/widgets/chat_tool_activity_strip.dart';
 import 'package:ui/features/home/pages/chat/chat_page.dart';
 import 'package:ui/features/home/widgets/home_drawer.dart';
 import 'package:ui/features/home/pages/chat/services/chat_conversation_runtime_coordinator.dart';
@@ -34,8 +37,34 @@ import 'package:ui/theme/app_theme.dart';
 import 'package:ui/features/home/pages/termux_setting/terminal_action.dart';
 import 'package:ui/services/chat_terminal_environment_service.dart';
 import 'package:ui/widgets/flclash/liquid_glass.dart';
+import 'package:ui/features/home/pages/command_overlay/widgets/chat_reply_actions.dart';
+import 'package:ui/services/conversation_model_override_service.dart';
 import 'package:ui/widgets/omni_circle_button.dart';
 import 'package:ui/widgets/omni_glass.dart';
+
+class _FakeCamera extends ImagePicker {
+  XFile? photo;
+  XFile? lost;
+  PlatformException? error;
+
+  @override
+  Future<XFile?> pickImage({
+    required ImageSource source,
+    double? maxWidth,
+    double? maxHeight,
+    int? imageQuality,
+    CameraDevice preferredCameraDevice = CameraDevice.rear,
+    bool requestFullMetadata = true,
+  }) async {
+    expect(source, ImageSource.camera);
+    if (error case final error?) throw error;
+    return photo;
+  }
+
+  @override
+  Future<LostDataResponse> retrieveLostData() async =>
+      LostDataResponse(file: lost, type: RetrieveType.image);
+}
 
 class _DraftFilePicker extends FilePickerPlatform {
   List<PlatformFile> nextFiles = [];
@@ -105,6 +134,9 @@ void main() {
   late Map<int, Completer<void>> historyPageGates;
   late Map<int, List<Map<String, Object?>>> historyPages;
   late Set<int> failedHistoryPages;
+  late Map<int, List<Map<String, Object?>>> olderHistoryPages;
+  PlatformException? replaceMessagesError;
+  Completer<void>? branchGate;
   var allowConversationCreation = false;
   var failAgentStatus = false;
   var failDefaultConnect = false;
@@ -114,6 +146,8 @@ void main() {
   var nextSessionNumber = 0;
   var reasoningOptions = <String>[];
   var reasoningValue = 'off';
+  Completer<void>? configWriteGate;
+  var configWriteBusy = false;
   late Map<String, Map<String, Object>> sessionConfig;
   late Map<String, Object?> environmentSnapshot;
 
@@ -187,6 +221,14 @@ void main() {
     };
     SharedPreferences.setMockInitialValues({});
     await StorageService.init();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(AttachmentSources.channel, (call) async {
+          if (call.method != 'importFiles') return null;
+          return [
+            for (final file in (call.arguments as Map)['files'] as List)
+              {'uri': file['uri'], 'path': file['uri'], 'size': 42},
+          ];
+        });
     LegacyTextLocalizer.setResolvedLocale(const Locale('zh'));
     coordinator.resetForTest();
     originalPicker = FilePickerPlatform.instance;
@@ -215,6 +257,9 @@ void main() {
     historyPageGates = {};
     historyPages = {};
     failedHistoryPages = {};
+    olderHistoryPages = {};
+    replaceMessagesError = null;
+    branchGate = null;
     allowConversationCreation = false;
     failAgentStatus = false;
     failDefaultConnect = false;
@@ -224,6 +269,8 @@ void main() {
     nextSessionNumber = 0;
     reasoningOptions = [];
     reasoningValue = 'off';
+    configWriteGate = null;
+    configWriteBusy = false;
     sessionConfig = {};
     assistCalls = [];
     agentCalls = [];
@@ -256,6 +303,16 @@ void main() {
           if (failedHistoryPages.contains(conversationId)) {
             throw PlatformException(code: 'HISTORY_UNAVAILABLE');
           }
+          final older = olderHistoryPages[conversationId];
+          if (older != null) {
+            final offset = (call.arguments as Map)['offset'] as int;
+            final newest = historyPages[conversationId]!;
+            return {
+              'messages': offset == 0 ? newest : older,
+              'hasMore': offset == 0,
+              'nextOffset': newest.length + (offset == 0 ? 0 : older.length),
+            };
+          }
           return {
             'messages': historyPages[conversationId] ?? <Object?>[],
             'hasMore': false,
@@ -283,7 +340,26 @@ void main() {
           };
         case 'replaceConversationMessages':
           await replaceMessagesGate?.future;
+          if (replaceMessagesError case final error?) throw error;
           return 'SUCCESS';
+        case 'branchConversation':
+          await branchGate?.future;
+          final source = conversations.firstWhere(
+            (item) =>
+                item['id'] == (call.arguments as Map)['conversationId'],
+          );
+          final branch = {...source, 'id': 990, 'title': 'branch'};
+          conversations.add(branch);
+          historyPages[990] = [
+            {
+              'id': 'branch-message',
+              'type': 1,
+              'user': 1,
+              'content': {'text': '分支里的消息'},
+              'createAt': 1000,
+            },
+          ];
+          return branch;
         case 'getSceneModelCatalog':
           return [
             if (chatModelConfigured)
@@ -345,6 +421,7 @@ void main() {
             'models': ['fixture'],
           };
         case 'agent/list':
+        case 'agent/ownLogin':
           return {'agents': agents};
         case 'status':
           if (delayNaHistoryStatus) {
@@ -459,7 +536,17 @@ void main() {
         case 'session/set_config_option':
           final arguments = call.arguments as Map;
           final sessionId = arguments['sessionId'] as String;
-          sessionConfig[sessionId]![arguments['configId'] as String] =
+          if (configWriteBusy) {
+            throw PlatformException(
+              code: 'AGENT_RUNTIME_ERROR',
+              message: 'acp_session_busy: a reply is running',
+            );
+          }
+          await configWriteGate?.future;
+          sessionConfig.putIfAbsent(
+            sessionId,
+            () => {},
+          )[arguments['configId'] as String] =
               arguments['value'] as Object;
           if (arguments['configId'] == 'thought_level') {
             reasoningValue = arguments['value'] as String;
@@ -842,6 +929,207 @@ void main() {
       );
     }
   }
+
+  for (final command in ['/goal ship the release', '/review']) {
+    testWidgets('$command is sent as the first message of a new chat', (
+      tester,
+    ) async {
+      allowConversationCreation = true;
+      await pumpChat(
+        tester,
+        const ConversationThreadTarget.newConversation(
+          agentId: 'xiaowan-acp',
+          requestKey: 'first-message-command',
+        ),
+      );
+      composer(tester).controller.text = command;
+      composer(tester).onSendMessage();
+      await tester.pumpAndSettle();
+      final prompt = agentCalls.singleWhere(
+        (call) => call.method == 'session/prompt',
+      );
+      expect((prompt.arguments as Map)['text'], command);
+      expect(
+        tester
+            .widget<ChatMessageList>(find.byType(ChatMessageList))
+            .messages
+            .where((message) => message.text == command),
+        hasLength(1),
+      );
+      await disposeChat(tester);
+    });
+  }
+
+  group('command panel of a new chat', () {
+    const agentCommands = [
+      'clear', 'clip', 'compact', 'effort', 'export', 'help', 'hist', //
+      'mode', 'model', 'project', 'skills', 'stats', 'vibe',
+    ];
+
+    // A session created only for configuration has no conversation.
+    Future<void> advertise(WidgetTester tester, List<String> names) async {
+      await tester.runAsync(() async {
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              'cn.com.omnimind.bot/AgentRuntimeEvents',
+              const StandardMethodCodec().encodeSuccessEnvelope({
+                'method': 'session/update',
+                'threadId': 'configuration-session',
+                'agentId': 'xiaowan-acp',
+                'conversationId': null,
+                'allowImplicitTurnAdmission': false,
+                'params': {
+                  'sessionId': 'configuration-session',
+                  'update': {
+                    'sessionUpdate': 'available_commands_update',
+                    'availableCommands': [
+                      for (final name in names)
+                        {'name': name, 'description': 'About $name'},
+                    ],
+                  },
+                },
+              }),
+              (_) {},
+            );
+        await Future<void>.delayed(Duration.zero);
+      });
+    }
+
+    Future<void> openNewChat(WidgetTester tester) => pumpChat(
+      tester,
+      const ConversationThreadTarget.newConversation(
+        agentId: 'xiaowan-acp',
+        requestKey: 'command-panel',
+      ),
+    );
+
+    Future<List<Map<String, dynamic>>> type(
+      WidgetTester tester,
+      String text,
+    ) async {
+      composer(tester).controller.text = text;
+      await tester.pumpAndSettle();
+      final strip = find.byType(ChatCommandActivityStrip);
+      return strip.evaluate().isEmpty
+          ? const []
+          : tester.widget<ChatCommandActivityStrip>(strip).commands;
+    }
+
+    List<Object?> names(List<Map<String, dynamic>> cards) =>
+        cards.map((card) => card['toolTitle']).toList();
+
+    testWidgets('lists remembered and host commands, scrolls and filters', (
+      tester,
+    ) async {
+      await openNewChat(tester);
+      final before = names(await type(tester, '/'));
+      expect(
+        before,
+        containsAll([
+          '/model', '/init', '/permissions', '/effort', '/mcp', //
+          '/context', '/provider', '/settings', '/new',
+        ]),
+      );
+      expect(before, isNot(contains('/compact')));
+
+      await type(tester, '');
+      await advertise(tester, agentCommands);
+      final cards = await type(tester, '/');
+      expect(
+        names(cards),
+        containsAll([for (final name in agentCommands) '/$name']),
+      );
+      for (final name in ['/model', '/effort']) {
+        final card = cards.singleWhere((card) => card['toolTitle'] == name);
+        expect(card['acpCommand'], isTrue, reason: '$name is the Agent one');
+      }
+      final last = find.descendant(
+        of: find.byType(ChatCommandActivityStrip),
+        matching: find.text('new'),
+      );
+      expect(last.hitTestable(), findsNothing);
+      await tester.scrollUntilVisible(
+        last,
+        120,
+        scrollable: find
+            .descendant(
+              of: find.byType(ChatCommandActivityStrip),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(last.hitTestable(), findsOneWidget);
+
+      expect(names(await type(tester, '/ort')), ['/effort', '/export']);
+      expect((await type(tester, '/model')).single['acpCommand'], isTrue);
+
+      await type(tester, '');
+      await advertise(tester, ['help']);
+      final replaced = names(await type(tester, '/'));
+      expect(replaced, contains('/help'));
+      expect(replaced, isNot(contains('/vibe')));
+      await disposeChat(tester);
+    });
+
+    testWidgets('sends a remembered command as a plain prompt', (tester) async {
+      allowConversationCreation = true;
+      await openNewChat(tester);
+      await advertise(tester, agentCommands);
+      composer(tester).controller.text = '/model';
+      composer(tester).onSendMessage();
+      await tester.pumpAndSettle();
+      final prompt = agentCalls.singleWhere(
+        (call) => call.method == 'session/prompt',
+      );
+      expect((prompt.arguments as Map)['text'], '/model');
+      await disposeChat(tester);
+    });
+
+    for (final available in [true, false]) {
+      testWidgets('/login starts the own sign-in: available=$available', (
+        tester,
+      ) async {
+        allowConversationCreation = true;
+        agents = [
+          for (final agent in agents)
+            {...agent, 'ownLoginAvailable': available},
+        ];
+        await openNewChat(tester);
+        // The sign-in needs a terminal, so a listed command changes nothing.
+        await advertise(tester, ['login']);
+        composer(tester).controller.text = '/login';
+        composer(tester).onSendMessage();
+        await tester.pumpAndSettle();
+        final logins = agentCalls.where(
+          (call) => call.method == 'agent/ownLogin',
+        );
+        final prompts = agentCalls.where(
+          (call) => call.method == 'session/prompt',
+        );
+        expect(logins, hasLength(available ? 1 : 0));
+        expect(prompts, hasLength(available ? 0 : 1));
+        await tester.pump(const Duration(seconds: 5));
+        await disposeChat(tester);
+      });
+    }
+
+    testWidgets('a host command opens its surface instead of a prompt', (
+      tester,
+    ) async {
+      await openNewChat(tester);
+      composer(tester).controller.text = '/settings';
+      composer(tester).onSendMessage();
+      await tester.pumpAndSettle();
+      expect(find.byType(AcpConfigPanel), findsOneWidget);
+      expect(composer(tester).controller.text, isEmpty);
+      expect(
+        agentCalls.where((call) => call.method == 'session/prompt'),
+        isEmpty,
+      );
+      await disposeChat(tester);
+    });
+  });
 
   testWidgets(
     'an initial Xiaowan task submits once while system installation runs',
@@ -1875,8 +2163,9 @@ void main() {
 
         composer(tester).controller.text = 'steered';
         // A double tap must not steer and queue the same draft.
-        composer(tester).busySend!.onSend(ChatBusySendBehavior.steer);
-        composer(tester).busySend!.onSend(ChatBusySendBehavior.steer);
+        final steer = composer(tester).busySend!;
+        steer.onSend(ChatBusySendBehavior.steer);
+        steer.onSend(ChatBusySendBehavior.steer);
         await pumpHistoryFrames(tester);
         final steering = agentCalls.singleWhere(
           (call) => call.method == '_session/steering',
@@ -3008,6 +3297,149 @@ void main() {
     },
   );
 
+  const localChat = ConversationThreadTarget.newConversation(
+    agentId: 'xiaowan-acp',
+  );
+  XFile photoFile(String name) => XFile.fromData(
+    Uint8List(3),
+    path: '/cache/$name',
+    name: name,
+    mimeType: 'image/jpeg',
+  );
+
+  testWidgets('photo is attached, and cancel or a denied camera is safe', (
+    tester,
+  ) async {
+    final camera = _FakeCamera();
+    AttachmentSources.imagePicker = camera;
+    await pumpChat(tester, localChat);
+    await composer(tester).onTakePhoto!();
+    await tester.pumpAndSettle();
+    expect(composer(tester).attachments, isEmpty);
+
+    camera.error = PlatformException(code: 'camera_access_denied');
+    await composer(tester).onTakePhoto!();
+    await tester.pump();
+    expect(composer(tester).attachments, isEmpty);
+    expect(find.text('请在应用设置中允许使用相机后再拍照。'), findsOneWidget);
+
+    camera
+      ..error = null
+      ..photo = photoFile('shot.jpg');
+    await composer(tester).onTakePhoto!();
+    await tester.pump();
+    expect(composer(tester).attachments.single.path, '/cache/shot.jpg');
+    expect(composer(tester).attachments.single.isImage, isTrue);
+    await disposeChat(tester);
+  });
+
+  testWidgets('only a photo lost by the chat is recovered', (tester) async {
+    AttachmentSources.imagePicker = _FakeCamera()..lost = photoFile('lost.jpg');
+    await pumpChat(tester, localChat);
+    expect(composer(tester).attachments, isEmpty);
+    await disposeChat(tester);
+
+    await StorageService.setBool('chat_attachment_photo_pending', true);
+    await pumpChat(tester, localChat);
+    expect(composer(tester).attachments.single.name, 'lost.jpg');
+    await disposeChat(tester);
+  });
+
+  testWidgets('folder and cloud file copies show progress and errors', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    const channel = AttachmentSources.channel;
+    final calls = <String>[];
+    var answer = Completer<Object?>();
+    messenger.setMockMethodCallHandler(channel, (call) {
+      calls.add(call.method);
+      if (call.method != 'cancel') return answer.future;
+      answer.completeError(PlatformException(code: 'CANCELLED'));
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    Future<void> progress() async {
+      await messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(
+          const MethodCall('progress', {'files': 2, 'bytes': 1048576}),
+        ),
+        null,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    await pumpChat(tester, localChat);
+    var pick = composer(tester).onPickFolder!();
+    await progress();
+    expect(find.text('文件：2，1.0 MB'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('attachment-copy-cancel')));
+    await pick;
+    await tester.pumpAndSettle();
+    expect(calls, ['pickFolder', 'cancel']);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(composer(tester).attachments, isEmpty);
+
+    answer = Completer()
+      ..completeError(PlatformException(code: 'LIMIT_BYTES'));
+    await composer(tester).onPickFolder!();
+    await tester.pump();
+    expect(find.text('文件夹超过 200 MB，未添加任何内容。'), findsOneWidget);
+
+    answer = Completer()
+      ..complete({
+        'name': 'docs',
+        'path': '/data/docs',
+        'promptPath': '/workspace/docs',
+        'size': 9,
+        'fileCount': 30,
+        'skipped': 1,
+        'files': ['a.txt'],
+      });
+    await composer(tester).onPickFolder!();
+    await tester.pump();
+    expect(find.text('无法读取的文件或文件夹：1'), findsOneWidget);
+    expect(composer(tester).attachments.single.toMap(), {
+      'id': '/data/docs',
+      'name': 'docs',
+      'path': '/data/docs',
+      'size': 9,
+      'mimeType': 'inode/directory',
+      'isImage': false,
+      'promptPath': '/workspace/docs',
+      'sendToModel': false,
+      'fileCount': 30,
+      'files': ['a.txt'],
+    });
+
+    answer = Completer()
+      ..complete([
+        {
+          'uri': 'content://documents/plan.pdf',
+          'path': '/cache/x/plan.pdf',
+          'size': 5,
+          'mimeType': 'application/pdf',
+        },
+      ]);
+    await attachFile(tester, 'plan.pdf', settle: false);
+    final file = composer(tester).attachments.last;
+    expect((file.name, file.path), ('plan.pdf', '/cache/x/plan.pdf'));
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    await disposeChat(tester);
+  });
+
+  testWidgets('a cloud agent is not offered a folder', (tester) async {
+    await pumpChat(
+      tester,
+      const ConversationThreadTarget.newConversation(agentId: 'na-cloud'),
+    );
+    expect(composer(tester).onPickFolder, isNull);
+    expect(composer(tester).onTakePhoto, isNotNull);
+    await disposeChat(tester);
+  });
+
   testWidgets(
     'concurrent draft config and command reads share session preparation with first send',
     (tester) async {
@@ -3594,6 +4026,159 @@ void main() {
     },
   );
 
+  group('an effort chosen for one conversation', () {
+    ConversationThreadTarget target(int id) =>
+        ConversationThreadTarget.existing(
+          conversationId: id,
+          mode: ConversationMode.agent,
+          agentId: 'antigravity-acp',
+        );
+
+    Future<void> openFirst(WidgetTester tester) async {
+      agents.add({
+        'id': 'antigravity-acp',
+        'name': 'Antigravity',
+        'enabled': true,
+        'installed': true,
+        'status': 'online',
+      });
+      conversations = [
+        for (final id in [81, 82])
+          historyConversation(id, ConversationMode.agent, agentId: 'antigravity-acp'),
+      ];
+      historyPages = {
+        for (final id in [81, 82]) id: historyMessage(id),
+      };
+      reasoningOptions = ['low', 'high'];
+      reasoningValue = 'low';
+      reportedStatusAgentId = 'antigravity-acp';
+      await StorageService.setString(
+        'chat_agent_command_preference.reasoning_effort.conversation.81',
+        'low',
+      );
+      await pumpChat(tester, target(81));
+    }
+
+    Future<void> chooseHigh(WidgetTester tester) async {
+      final button = tester.widget<AcpConfigButton>(
+        find.byType(AcpConfigButton),
+      );
+      final loaded = await button.load();
+      unawaited(
+        button.write(loaded['sessionId'] as String, 'thought_level', 'high'),
+      );
+      await tester.pump();
+    }
+
+    Future<Object?> sentEffort(WidgetTester tester) async {
+      await tester.enterText(find.byType(EditableText), 'next');
+      composer(tester).onSendMessage();
+      await tester.pumpAndSettle();
+      final prompt = agentCalls.singleWhere(
+        (call) => call.method == 'session/prompt',
+      );
+      return (prompt.arguments as Map)['effort'];
+    }
+
+    testWidgets('survives settling while another one is on screen', (
+      tester,
+    ) async {
+      await openFirst(tester);
+      coordinator.beginAcpTurn(
+        taskId: 'running',
+        conversationId: 81,
+        mode: kChatRuntimeModeAgent,
+      );
+      configWriteBusy = true;
+      await chooseHigh(tester);
+      final runtime = coordinator.runtimeFor(
+        conversationId: 81,
+        mode: kChatRuntimeModeAgent,
+      )!;
+      expect(runtime.pendingConfigValues, {'thought_level': 'high'});
+      await pumpChat(tester, target(82), settle: false);
+      await pumpHistoryFrames(tester);
+      expect(find.text('已加载历史消息 82'), findsOneWidget);
+      configWriteBusy = false;
+      coordinator.unregisterTask(
+        'running',
+        conversationId: 81,
+        mode: kChatRuntimeModeAgent,
+      );
+      await tester.pumpAndSettle();
+      expect(runtime.pendingConfigValues, isEmpty);
+      await pumpChat(tester, target(81));
+      expect(find.text('已加载历史消息 81'), findsOneWidget);
+      expect(await sentEffort(tester), 'high');
+      await disposeChat(tester);
+    });
+
+    testWidgets('goes back to the current value behind one in flight', (
+      tester,
+    ) async {
+      await openFirst(tester);
+      coordinator.beginAcpTurn(
+        taskId: 'running',
+        conversationId: 81,
+        mode: kChatRuntimeModeAgent,
+      );
+      configWriteBusy = true;
+      await chooseHigh(tester);
+      configWriteBusy = false;
+      configWriteGate = Completer<void>();
+      await chooseHigh(tester);
+      final button = tester.widget<AcpConfigButton>(
+        find.byType(AcpConfigButton),
+      );
+      final sessionId =
+          (agentCalls
+                      .lastWhere(
+                        (call) => call.method == 'session/set_config_option',
+                      )
+                      .arguments
+                  as Map)['sessionId']
+              as String;
+      unawaited(button.write(sessionId, 'thought_level', 'low'));
+      await tester.pump();
+      configWriteGate!.complete();
+      await pumpHistoryFrames(tester);
+      expect(
+        [
+          for (final call in agentCalls)
+            if (call.method == 'session/set_config_option')
+              (call.arguments as Map)['value'],
+        ],
+        ['high', 'high', 'low'],
+      );
+      coordinator.unregisterTask(
+        'running',
+        conversationId: 81,
+        mode: kChatRuntimeModeAgent,
+      );
+      await tester.pumpAndSettle();
+      expect(await sentEffort(tester), 'low');
+      await disposeChat(tester);
+    });
+
+    testWidgets('holds back a direct prompt until the Agent answered', (
+      tester,
+    ) async {
+      await openFirst(tester);
+      configWriteGate = Completer<void>();
+      await chooseHigh(tester);
+      await tester.enterText(find.byType(EditableText), 'next');
+      composer(tester).onSendMessage();
+      await pumpHistoryFrames(tester);
+      Iterable<MethodCall> prompts() =>
+          agentCalls.where((call) => call.method == 'session/prompt');
+      expect(prompts(), isEmpty);
+      configWriteGate!.complete();
+      await tester.pumpAndSettle();
+      expect((prompts().single.arguments as Map)['effort'], 'high');
+      await disposeChat(tester);
+    });
+  });
+
   group('a turn that starts while a message is being prepared', () {
     const conversationId = 77;
     const target = ConversationThreadTarget.existing(
@@ -3716,5 +4301,390 @@ void main() {
         await disposeChat(tester);
       });
     }
+  });
+
+  group('message actions', () {
+    const id = 88;
+    final l10n = lookupAppLocalizations(const Locale('zh'));
+
+    Map<String, Object?> entry(String messageId, int user, String text) => {
+      'id': messageId,
+      'type': 1,
+      'user': user,
+      'content': {'id': messageId, 'text': text},
+      'createAt': 1000,
+    };
+    final longText = 'first line\n${'x' * 400}';
+
+    List<Map> removals() => [
+      for (final call in assistCalls)
+        if (call.method == 'replaceConversationMessages' &&
+            (call.arguments as Map)['allowHistoryRemoval'] == true)
+          call.arguments as Map,
+    ];
+    Iterable<Map> prompts() => agentCalls
+        .where((call) => call.method == 'session/prompt')
+        .map((call) => call.arguments as Map);
+    List<String> shown(WidgetTester tester) => [
+      for (final message
+          in tester
+              .widget<ChatMessageList>(find.byType(ChatMessageList))
+              .messages)
+        message.id,
+    ];
+
+    Future<void> openChat(
+      WidgetTester tester, {
+      String agentId = 'xiaowan-acp',
+      String? sessionId,
+      List<Map<String, Object?>>? messages,
+    }) async {
+      chatModelConfigured = true;
+      conversations = [
+        historyConversation(id, ConversationMode.agent, agentId: agentId),
+        historyConversation(89, ConversationMode.agent),
+      ];
+      historyPages = {
+        id:
+            messages ??
+            [
+              entry('a3', 2, 'answer three'),
+              entry('u3', 1, 'question three'),
+              entry('a2', 2, longText),
+              entry('note2', 2, 'a note'),
+              entry('u2', 1, 'question two'),
+              entry('a1', 2, 'answer one'),
+              entry('u1', 1, 'question one'),
+            ],
+        89: historyMessage(89),
+      };
+      await ModelProviderConfigService.saveManualModelIds(
+        profileId: 'fixture-provider',
+        ids: const ['fixture'],
+      );
+      await pumpChat(
+        tester,
+        ConversationThreadTarget.existing(
+          conversationId: id,
+          agentId: agentId,
+          agentSessionId: sessionId,
+          agentRuntime: sessionId == null ? null : 'local',
+        ),
+        size: const Size(390, 1600),
+        // Toasts are drawn by the navigator of the app.
+        navigatorKey: GoRouterManager.rootNavigatorKey,
+      );
+      assistCalls.clear();
+      agentCalls.clear();
+    }
+
+    Future<void> choose(
+      WidgetTester tester,
+      String messageId,
+      String action,
+    ) async {
+      await tester.tap(find.byKey(ValueKey('reply-more-$messageId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('reply-action-$action')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> confirmDelete(WidgetTester tester) async {
+      await tester.tap(find.text(l10n.chatMessageDelete).last);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> longPressDelete(WidgetTester tester, String messageId) async {
+      await tester.longPress(
+        find.byKey(ValueKey('user-message-bubble-$messageId')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.chatMessageDelete));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> close(WidgetTester tester) async {
+      await tester.pump(const Duration(seconds: 5));
+      await disposeChat(tester);
+    }
+
+    testWidgets('deletes a turn in the middle after a confirmation', (
+      tester,
+    ) async {
+      await openChat(tester);
+      await longPressDelete(tester, 'u2');
+      expect(find.text(l10n.chatDeleteTurnBody), findsOneWidget);
+      expect(removals(), isEmpty);
+      await confirmDelete(tester);
+      expect(removals().single['removedMessageIds'], ['a2', 'note2', 'u2']);
+      expect(removals().single['forgetAgentContext'], isTrue);
+      expect(shown(tester), ['a3', 'u3', 'a1', 'u1']);
+      await close(tester);
+    });
+
+    testWidgets('deletes only the reply and drops the old session', (
+      tester,
+    ) async {
+      await openChat(tester, sessionId: 'old-session');
+      await choose(tester, 'a2', 'delete');
+      expect(find.text(l10n.chatDeleteReplyBody), findsOneWidget);
+      await confirmDelete(tester);
+      expect(removals().single['removedMessageIds'], ['a2', 'note2']);
+      expect(shown(tester), ['a3', 'u3', 'u2', 'a1', 'u1']);
+
+      await tester.enterText(find.byType(EditableText), 'next');
+      composer(tester).onSendMessage();
+      await tester.pumpAndSettle();
+      expect(prompts().single['text'], 'next');
+      expect(prompts().single['agentId'], 'xiaowan-acp');
+      for (final call in agentCalls) {
+        expect('${call.arguments}', isNot(contains('old-session')));
+      }
+      await close(tester);
+    });
+
+    testWidgets('loads the start of the turn before it deletes the reply', (
+      tester,
+    ) async {
+      olderHistoryPages = {
+        id: [
+          entry('note2', 2, 'a note'),
+          entry('u2', 1, 'question two'),
+          entry('a1', 2, 'answer one'),
+          entry('u1', 1, 'question one'),
+        ],
+      };
+      await openChat(
+        tester,
+        messages: [
+          entry('a3', 2, 'answer three\n\n' * 60),
+          entry('u3', 1, 'question three'),
+          entry('a2', 2, 'answer two'),
+        ],
+      );
+      // The list is long enough to keep the older page unloaded.
+      expect(shown(tester), ['a3', 'u3', 'a2']);
+      final list = tester.widget<ChatMessageList>(find.byType(ChatMessageList));
+      list.onReplyAction!(list.messages[2], ChatReplyAction.delete);
+      await tester.pumpAndSettle();
+      await confirmDelete(tester);
+      expect(removals().single['removedMessageIds'], ['a2', 'note2']);
+      expect(shown(tester), containsAll(['u2', 'a1', 'u1']));
+      expect(shown(tester), isNot(contains('note2')));
+      await close(tester);
+    });
+
+    testWidgets('keeps the messages and names the reason when it fails', (
+      tester,
+    ) async {
+      await openChat(tester);
+      replaceMessagesError = PlatformException(
+        code: 'BUSY',
+        message: 'Agent is busy',
+      );
+      await choose(tester, 'a2', 'delete');
+      await tester.tap(find.text(l10n.chatMessageDelete).last);
+      // The toast leaves by itself, so do not wait for it to settle.
+      for (var frame = 0; frame < 10; frame++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text(l10n.chatDeleteFailed('Agent is busy')), findsOneWidget);
+      expect(shown(tester), hasLength(7));
+      await close(tester);
+    });
+
+    testWidgets('deleting the edited message leaves the edit mode', (
+      tester,
+    ) async {
+      await openChat(tester);
+      final list = tester.widget<ChatMessageList>(find.byType(ChatMessageList));
+      list.onLatestUserMessageEditTap!(list.messages[1]);
+      await tester.pumpAndSettle();
+      expect(composer(tester).controller.text, 'question three');
+      await longPressDelete(tester, 'u3');
+      await confirmDelete(tester);
+      expect(shown(tester).first, 'a2');
+      expect(composer(tester).controller.text, isEmpty);
+      await close(tester);
+    });
+
+    testWidgets('regenerates the latest reply once and keeps the clipboard', (
+      tester,
+    ) async {
+      await openChat(tester);
+      await tester.enterText(find.byType(EditableText), 'draft');
+      final button = find.byKey(const ValueKey('reply-regenerate-a3'));
+      await tester.tap(button);
+      await tester.tap(button, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(removals().single['removedMessageIds'], ['a3']);
+      expect(removals().single.containsKey('forgetAgentContext'), isFalse);
+      expect(prompts().single['text'], 'question three');
+      expect(composer(tester).controller.text, 'draft');
+      expect(
+        assistCalls.where((call) => call.method == 'copyToClipboard'),
+        isEmpty,
+      );
+      await close(tester);
+    });
+
+    testWidgets('a style of the latest reply is an ordinary message', (
+      tester,
+    ) async {
+      await openChat(tester);
+      await tester.enterText(find.byType(EditableText), 'draft');
+      await choose(tester, 'a3', 'shorter');
+      expect(
+        prompts().single['text'],
+        l10n.chatStylePromptLast(l10n.chatStyleShorter),
+      );
+      expect(removals(), isEmpty);
+      expect(shown(tester), containsAll(['a3', 'u3']));
+      expect(composer(tester).controller.text, 'draft');
+      await close(tester);
+    });
+
+    testWidgets('a style of an older reply quotes its beginning', (
+      tester,
+    ) async {
+      await openChat(tester);
+      await choose(tester, 'a2', 'style');
+      await tester.tap(find.byKey(const ValueKey('reply-action-formal')));
+      await tester.pumpAndSettle();
+      final quoted = 'x' * (300 - 'first line\n'.length);
+      expect(
+        prompts().single['text'],
+        '${l10n.chatStylePromptEarlier(l10n.chatStyleFormal)}\n\n'
+        '> first line\n> $quoted…',
+      );
+      await close(tester);
+    });
+
+    testWidgets('branches into a new chat with the same settings', (
+      tester,
+    ) async {
+      await openChat(tester);
+      const model = ConversationModelOverride(
+        conversationId: id,
+        providerProfileId: 'fixture-provider',
+        modelId: 'chosen-model',
+      );
+      await ConversationModelOverrideService.saveOverride(model);
+      await ConversationReasoningEffortService.saveEffort(id, 'high');
+      await StorageService.setString(
+        'chat_agent_command_preference.permission_mode.conversation.$id',
+        'read-only',
+      );
+      await choose(tester, 'a2', 'branch');
+      final call = assistCalls.singleWhere(
+        (call) => call.method == 'branchConversation',
+      );
+      expect(call.arguments, {
+        'conversationId': id,
+        'mode': ConversationMode.agent.canonicalStorageValue,
+        'throughMessageId': 'a2',
+      });
+      expect(shown(tester), ['branch-message']);
+      expect(
+        ConversationModelOverrideService.peekOverride(990)?.modelId,
+        'chosen-model',
+      );
+      expect(await ConversationReasoningEffortService.getEffort(990), 'high');
+      expect(
+        StorageService.getString(
+          'chat_agent_command_preference.permission_mode.conversation.990',
+        ),
+        'read-only',
+      );
+      expect(
+        ConversationModelOverrideService.peekOverride(id)?.modelId,
+        'chosen-model',
+      );
+      expect(removals(), isEmpty);
+      await close(tester);
+    });
+
+    testWidgets('a second tap does not start an action twice', (tester) async {
+      await openChat(tester);
+      final list = tester.widget<ChatMessageList>(find.byType(ChatMessageList));
+      final reply = list.messages[2];
+      list.onReplyAction!(reply, ChatReplyAction.delete);
+      list.onReplyAction!(reply, ChatReplyAction.delete);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.chatDeleteReplyBody), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(removals(), isEmpty);
+
+      list.onReplyAction!(reply, ChatReplyAction.branch);
+      list.onReplyAction!(reply, ChatReplyAction.branch);
+      await tester.pumpAndSettle();
+      expect(
+        assistCalls.where((call) => call.method == 'branchConversation'),
+        hasLength(1),
+      );
+      await close(tester);
+    });
+
+    testWidgets('an action from an outdated menu changes nothing', (
+      tester,
+    ) async {
+      await openChat(tester);
+      final list = tester.widget<ChatMessageList>(find.byType(ChatMessageList));
+      final older = list.messages[2];
+      list.onReplyAction!(older, ChatReplyAction.regenerate);
+      final gone = older.copyWith(id: 'reply-of-another-chat');
+      list.onReplyAction!(gone, ChatReplyAction.shorter);
+      list.onReplyAction!(gone, ChatReplyAction.delete);
+      await tester.pumpAndSettle();
+      expect(prompts(), isEmpty);
+      expect(removals(), isEmpty);
+      expect(find.text(l10n.chatDeleteReplyBody), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('a branch includes what follows the last text of the reply', (
+      tester,
+    ) async {
+      await openChat(tester);
+      final list = tester.widget<ChatMessageList>(find.byType(ChatMessageList));
+      // 'note2' belongs to the same turn as the newer 'a2'.
+      list.onReplyAction!(list.messages[3], ChatReplyAction.branch);
+      await tester.pumpAndSettle();
+      final call = assistCalls.singleWhere(
+        (call) => call.method == 'branchConversation',
+      );
+      expect((call.arguments as Map)['throughMessageId'], 'a2');
+      await close(tester);
+    });
+
+    testWidgets('a late branch does not replace the chat opened meanwhile', (
+      tester,
+    ) async {
+      await openChat(tester);
+      branchGate = Completer<void>();
+      await choose(tester, 'a2', 'branch');
+      await pumpChat(
+        tester,
+        const ConversationThreadTarget.existing(conversationId: 89),
+        size: const Size(390, 1600),
+        navigatorKey: GoRouterManager.rootNavigatorKey,
+      );
+      branchGate!.complete();
+      await tester.pumpAndSettle();
+      expect(shown(tester), ['history-message-89']);
+      await close(tester);
+    });
+
+    testWidgets('a cloud session offers neither delete nor branch', (
+      tester,
+    ) async {
+      await openChat(tester, agentId: 'na-cloud');
+      final list = tester.widget<ChatMessageList>(find.byType(ChatMessageList));
+      final can = list.replyCapabilitiesFor!(list.messages[2], false)!;
+      expect(can.delete || can.branch, isFalse);
+      expect(can.restyle, isTrue);
+      await close(tester);
+    });
   });
 }

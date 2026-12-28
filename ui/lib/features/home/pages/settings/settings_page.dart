@@ -308,6 +308,12 @@ class _SettingsPageState extends State<SettingsPage> with FlClashPageLoadMixin {
             route: '/home/workspace_memory_setting',
             onReturned: _loadWorkspaceMemoryState,
           ),
+          _SettingItem(
+            icon: LucideIcons.userPen,
+            title: context.l10n.personalizationTitle,
+            subtitle: context.l10n.personalizationSubtitle,
+            route: '/home/personalization_setting',
+          ),
         ],
       ),
       _SettingSection(
@@ -363,6 +369,11 @@ class _SettingsPageState extends State<SettingsPage> with FlClashPageLoadMixin {
             title: context.l10n.vscreenTitle,
             subtitle: context.l10n.vscreenSubtitle,
             route: '/home/virtual_screen',
+          ),
+          _SettingItem(
+            icon: LucideIcons.slidersHorizontal,
+            title: context.l10n.advancedTitle,
+            route: '/home/advanced_setting',
           ),
         ],
       ),

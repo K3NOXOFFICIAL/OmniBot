@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.runtime
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -58,13 +59,13 @@ internal class NaNotificationStore(context: Context) {
     }.getOrDefault(NaNotificationState())
 
     fun write(value: NaNotificationState) {
-        check(preferences.edit().putString("state", gson.toJson(value)).commit()) { "无法保存 Na 提醒接收进度。" }
+        check(preferences.edit().putString("state", gson.toJson(value)).commit()) { t("无法保存 Na 提醒接收进度。", "Cannot save the Na reminder progress.") }
     }
 
     fun requireCurrent(expected: NaNotificationState) {
         val current = read()
         check(current.enabled && current.owner == expected.owner && current.lease == expected.lease) {
-            "Na 提醒连接已改变。"
+            t("Na 提醒连接已改变。", "The Na reminder connection changed.")
         }
     }
 }
@@ -95,13 +96,13 @@ internal object NaNotificationDelivery {
     fun enable(context: Context, connection: NaCloudConnection, developmentToken: String, cursor: Long,
         assertCurrent: () -> Unit): NaNotificationState = synchronized(stateLock) {
         assertCurrent()
-        check(canPost(context)) { "请先允许 Omnibot 发送通知。" }
+        check(canPost(context)) { t("请先允许 Omnibot 发送通知。", "Allow Omnibot to send notifications first.") }
         val store = NaNotificationStore(context)
         val current = store.read()
         if (current.enabled && current.owner == connection.prefix) return current
         if (!connection.managed) {
-            check(developmentToken.isNotBlank()) { "请先配置 Na 开发服务令牌。" }
-            check(AppSecretStore.write(SECRET, developmentToken)) { "无法安全保存开发连接，请检查系统凭据存储。" }
+            check(developmentToken.isNotBlank()) { t("请先配置 Na 开发服务令牌。", "Configure the Na development service token first.") }
+            check(AppSecretStore.write(SECRET, developmentToken)) { t("无法安全保存开发连接，请检查系统凭据存储。", "Cannot save the development connection securely. Check the system credential storage.") }
         }
         val state = NaNotificationState(true, connection.prefix, UUID.randomUUID().toString(),
             !connection.managed, connection.baseUrl, cursor)
@@ -151,7 +152,7 @@ internal object NaNotificationDelivery {
     private fun ensureChannel(context: Context) {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, "Na 主动消息", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Na 的主动提醒、关注事项与职责更新"
+                description = t("Na 的主动提醒、关注事项与职责更新", "Na reminders, items to watch and duty updates")
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
             })
     }
@@ -184,7 +185,7 @@ internal object NaNotificationDelivery {
                     .build()
                 synchronized(stateLock) {
                     guard()
-                    check(canPost(context)) { "Na 消息通知权限已改变。" }
+                    check(canPost(context)) { t("Na 消息通知权限已改变。", "The Na notification permission changed.") }
                     NotificationManagerCompat.from(context).notify("na-message:${expected.owner}${notification.id}", NOTIFICATION_ID, message)
                 }
             }, { id -> update(context, expected) { it.copy(postedIds = (it.postedIds + id).distinct().takeLast(1000)) } },
@@ -205,13 +206,15 @@ internal suspend fun naNotificationFeedRequest(connection: NaCloudConnection, cl
             while (true) {
                 val count = input.read(bytes)
                 if (count < 0) break
-                check(output.size() + count <= 2 * 1024 * 1024) { "Na 提醒响应过大。" }
+                check(output.size() + count <= 2 * 1024 * 1024) { t("Na 提醒响应过大。", "The Na reminder response is too large.") }
                 output.write(bytes, 0, count)
             }
         }
-        check(response.isSuccessful) { "Na 提醒服务暂时不可用（HTTP ${response.code}）。" }
+        check(response.isSuccessful) { t("Na 提醒服务暂时不可用（HTTP ${response.code}）。", "The Na reminder service is temporarily unavailable (HTTP ${response.code}).") }
         val value = Gson().fromJson<Map<String, Any?>>(output.toString("UTF-8"), object : TypeToken<Map<String, Any?>>() {}.type)
         assertCurrent()
         parseNaNotificationBatch(value, after)
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

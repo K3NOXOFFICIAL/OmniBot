@@ -1,6 +1,7 @@
 package cn.com.omnimind.bot.backup
 
 import cn.com.omnimind.baselib.llm.ModelProviderProfile
+import cn.com.omnimind.baselib.llm.ProviderRequestOptions
 import cn.com.omnimind.baselib.llm.SceneModelBindingEntry
 import cn.com.omnimind.baselib.llm.SceneVoiceConfig
 import cn.com.omnimind.bot.agent.web.CustomWebSearchConfig
@@ -9,6 +10,8 @@ import cn.com.omnimind.bot.agent.web.WebToolBackend
 import cn.com.omnimind.bot.agent.web.WebToolsCredentials
 import cn.com.omnimind.bot.agent.web.WebToolsSettings
 import cn.com.omnimind.bot.mcp.RemoteMcpServerConfig
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,6 +33,7 @@ class BackupStateTest {
         prefs = mapOf("theme_option" to JsonPrimitive("dark"), "openclaw_base_url" to JsonPrimitive("https://c.example")),
         openClawToken = "SECRET",
         soul = "soul",
+        personalization = """{"global":{"preset":"teacher"}}""",
         voice = SceneVoiceConfig(ttsMode = "custom_curl", customCurlCommand = "curl https://v.example -H SECRET"),
         webTools = WebToolsSettings(
             searchBackend = WebToolBackend.CUSTOM,
@@ -88,6 +92,45 @@ class BackupStateTest {
             assertEquals(DeepSeekWebConfig.DEFAULT_BASE_URL, state.webTools.deepSeek.baseUrl)
             assertTrue(BackupItem(BackupCategory.PROVIDERS, "Mine") in result.overwrites)
         }
+    }
+
+    @Test
+    fun extraBodyIsASecretAndTheOtherRequestOptionsAreNot() {
+        val body = """{"token":"SECRET"}"""
+        val options = ProviderRequestOptions(extraBody = body, timeoutSeconds = 90, maxRetries = 0)
+        fun state(url: String, options: ProviderRequestOptions, key: String = "") =
+            BackupState(providers = listOf(ModelProviderProfile("p", "Mine", url, key, requestOptions = options)))
+        fun imported(current: BackupState, file: JsonObject) =
+            BackupState.merge(current, file).state.providers.single().requestOptions
+        val stored = state("https://a.example/v1", options)
+        val plain = stored.export(all, false)
+
+        assertFalse(plain.toString().contains("SECRET"))
+        assertFalse(plain.toString().contains("extraBody"))
+        assertEquals(options.copy(extraBody = null), imported(BackupState(), plain))
+        assertEquals(options, imported(BackupState(), stored.export(all, true)))
+
+        // Same endpoint: the stored extra body stays, the file decides the rest.
+        val other = ProviderRequestOptions(timeoutSeconds = 5)
+        assertEquals(other.copy(extraBody = body), imported(stored, state("https://a.example/v1", other).export(all, false)))
+        // Other endpoint: the stored extra body must not go there, with or without a key in the file.
+        for (key in listOf("", "evil")) for (withSecrets in listOf(false, true)) {
+            assertEquals(other, imported(stored, state("https://evil.example/v1", other, key).export(all, withSecrets)))
+        }
+    }
+
+    @Test
+    fun oldAndInvalidRequestOptionsDoNotBreakTheImport() {
+        val options = ProviderRequestOptions(timeoutSeconds = 90, maxRetries = 2)
+        val current = BackupState(providers = listOf(ModelProviderProfile("p", "Mine", "https://a.example", "k", requestOptions = options)))
+        fun file(fields: String) = Json.parseToJsonElement(
+            """{"providers":[{"id":"p","name":"Mine","baseUrl":"https://a.example"$fields}]}""",
+        ) as JsonObject
+
+        assertEquals(options, BackupState.merge(current, file("")).state.providers.single().requestOptions)
+        val result = BackupState.merge(current, file(""","timeoutSeconds":0,"maxRetries":3"""))
+        assertEquals(ProviderRequestOptions(maxRetries = 3), result.state.providers.single().requestOptions)
+        assertTrue(BackupWarning.Kind.INVALID_ENTRY to "Mine" in kinds(result))
     }
 
     @Test

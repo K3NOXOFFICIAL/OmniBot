@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.bot.agent.runtime.NaRuntimeFailure
 import cn.com.omnimind.bot.agent.runtime.naRuntimeFailureKinds
 import cn.com.omnimind.bot.agent.runtime.naRuntimeFailureMessage
@@ -13,6 +14,9 @@ import kotlinx.serialization.json.JsonPrimitive
 internal class AgentRuntimeUpgradeRequiredException(agentName: String) : IllegalStateException(
     "$agentName runtime needs an upgrade. Open Agent mode settings and update or reinstall it.",
 )
+
+/** The process of an Agent ended while it worked, for example because Android killed it. */
+internal class AgentProcessExitedException(message: String) : IllegalStateException(message)
 
 /**
  * Converts known provider and transport failures into user-facing messages
@@ -33,59 +37,60 @@ internal object AgentRuntimeErrorSupport {
     const val PROVIDER_STREAM_IDLE_TIMEOUT = "provider_stream_idle_timeout"
     const val PROVIDER_REQUEST_TIMEOUT = "provider_request_timeout"
     const val PROVIDER_TOOL_CALL_INCOMPLETE = "provider_tool_call_incomplete"
+    const val AGENT_PROCESS_EXITED = "agent_process_exited"
     const val HARNESS_PREPARATION_IN_PROGRESS = "harness_preparation_in_progress"
     const val HARNESS_PROFILE_MISSING = "harness_profile_missing"
     const val HARNESS_UPGRADE_REQUIRED = "harness_upgrade_required"
     const val AGENT_IDENTITY_REQUIRED = "agent_identity_required"
     const val AGENT_OWNER_CONFLICT = "agent_owner_conflict"
 
-    private const val CERTIFICATE_ERROR_MESSAGE =
-        "Provider 的 HTTPS 证书校验失败。请先在系统设置中开启自动日期和时间并确认当前时间正确；" +
-            "如果时间正确，请检查 Provider 的证书链。应用不会关闭证书校验。"
+    internal val CERTIFICATE_ERROR_MESSAGE: String get() =
+        t("Provider 的 HTTPS 证书校验失败。请先在系统设置中开启自动日期和时间并确认当前时间正确；", "The provider's HTTPS certificate check failed. Turn on automatic date and time in the system settings and make sure the time is correct.\u0020") +
+            t("如果时间正确，请检查 Provider 的证书链。应用不会关闭证书校验。", "If the time is correct, check the provider's certificate chain. The app does not turn off certificate checks.")
 
     fun userFacingMessage(error: Throwable): String? {
         val kind = failureKind(error)
         if (kind in naRuntimeFailureKinds) return naRuntimeFailureMessage(kind!!)
         return when (kind) {
             PROVIDER_QUOTA_EXCEEDED ->
-                "模型服务商额度不足，请检查账户余额或配额后再试。"
+                t("模型服务商额度不足，请检查账户余额或配额后再试。", "The model provider quota is used up. Check your balance or quota and try again.")
             PROVIDER_RATE_LIMITED ->
-                "模型服务商限制了请求频率，请稍后再试。"
+                t("模型服务商限制了请求频率，请稍后再试。", "The model provider limited the request rate. Try again later.")
             PROVIDER_REQUEST_LIMITED ->
-                "模型服务商限制了本次请求，请检查额度和请求频率后再试。"
-            PROVIDER_SERVICE_UNAVAILABLE -> "模型服务商暂时不可用，请稍后再试或更换模型连接。"
-            PROVIDER_REQUEST_REJECTED -> "模型服务商拒绝了本次请求，请检查模型及请求配置。"
+                t("模型服务商限制了本次请求，请检查额度和请求频率后再试。", "The model provider limited this request. Check your quota and request rate, then try again.")
+            PROVIDER_SERVICE_UNAVAILABLE -> t("模型服务商暂时不可用，请稍后再试或更换模型连接。", "The model provider is temporarily unavailable. Try again later or use another model connection.")
+            PROVIDER_REQUEST_REJECTED -> t("模型服务商拒绝了本次请求，请检查模型及请求配置。", "The model provider rejected this request. Check the model and the request settings.")
             PROVIDER_TLS_CERTIFICATE_FAILURE -> CERTIFICATE_ERROR_MESSAGE
             PROVIDER_AUTHENTICATION_FAILED ->
-                "服务商身份验证失败，请检查所选 Provider 的密钥和认证请求头。"
+                t("服务商身份验证失败，请检查所选 Provider 的密钥和认证请求头。", "Provider authentication failed. Check the key and auth headers of the selected provider.")
             PROVIDER_NOT_BOUND ->
-                "Agent Provider / 模型还没有对齐到 Dispatch Model（scene.dispatch.model）。" +
-                    "Harness 安装不依赖这个绑定；请检查默认 Provider 和模型后重试。"
+                t("Agent Provider / 模型还没有对齐到 Dispatch Model（scene.dispatch.model）。", "The Agent provider/model is not aligned with the Dispatch Model (scene.dispatch.model) yet.\u0020") +
+                    t("Harness 安装不依赖这个绑定；请检查默认 Provider 和模型后重试。", "Harness installation does not depend on this binding. Check the default provider and model, then try again.")
             PROVIDER_UNAVAILABLE ->
-                "统一 Agent Provider 不可用或凭据不完整。请检查 Provider 配置后重试。"
+                t("统一 Agent Provider 不可用或凭据不完整。请检查 Provider 配置后重试。", "The shared Agent provider is unavailable or its credentials are incomplete. Check the provider settings and try again.")
             PROVIDER_MODEL_UNAVAILABLE ->
-                "服务商拒绝了当前模型。本轮已停止，请重新选择可用模型后重试。"
+                t("服务商拒绝了当前模型。本轮已停止，请重新选择可用模型后重试。", "The provider rejected the current model. This turn stopped. Select an available model and try again.")
             PROVIDER_STREAM_IDLE_TIMEOUT ->
-                "Provider 连续一段时间没有返回新的流式更新。请检查接口地址、模型和网络后重试。"
+                t("Provider 连续一段时间没有返回新的流式更新。请检查接口地址、模型和网络后重试。", "The provider sent no new stream updates for a while. Check the endpoint, model and network, then try again.")
             PROVIDER_REQUEST_TIMEOUT ->
-                "服务商请求超时，未能及时收到响应。请稍后重试；这不代表密钥错误或模型列表为空。"
+                t("服务商请求超时，未能及时收到响应。请稍后重试；这不代表密钥错误或模型列表为空。", "The provider request timed out. Try again later. This does not mean that the key is wrong or the model list is empty.")
             PROVIDER_STREAM_INTERRUPTED ->
-                "模型响应期间连接中断。本轮已停止，请检查网络后重试；未完成的工具调用不会执行。"
+                t("模型响应期间连接中断。本轮已停止，请检查网络后重试；未完成的工具调用不会执行。", "The connection dropped during the model response. This turn stopped. Check the network and try again. Unfinished tool calls will not run.")
             PROVIDER_TOOL_CALL_INCOMPLETE ->
-                "Provider 返回了不完整的工具调用，响应缺少工具名称；" +
-                    "请重试本轮。若持续出现，请检查 Provider 是否完整转发 tool_calls/function.name。"
+                t("Provider 返回了不完整的工具调用，响应缺少工具名称；", "The provider returned an incomplete tool call without a tool name.\u0020") +
+                    t("请重试本轮。若持续出现，请检查 Provider 是否完整转发 tool_calls/function.name。", "Try this turn again. If it keeps happening, check that the provider forwards tool_calls/function.name completely.")
             HARNESS_PREPARATION_IN_PROGRESS ->
-                "另一个 Harness 正在安装或准备中。当前切换不会等待它；请稍后重试，" +
-                    "或者先切换到已经安装完成的 Harness。"
+                t("另一个 Harness 正在安装或准备中。当前切换不会等待它；请稍后重试，", "Another Harness is being installed or prepared. This switch does not wait for it. Try again later,\u0020") +
+                    t("或者先切换到已经安装完成的 Harness。", "or switch to an installed Harness first.")
             HARNESS_PROFILE_MISSING ->
-                "当前 Harness 的官方 ACP profile 尚未安装。请在 Agent 设置中点击“安装/准备 Harness”，" +
-                    "完成后再重试；应用不会用私有脚本替代 Harness 自己的插件工作流。"
+                t("当前 Harness 的官方 ACP profile 尚未安装。请在 Agent 设置中点击“安装/准备 Harness”，", "The official ACP profile of the current Harness is not installed. Tap \"Install/Prepare Harness\" in the Agent settings\u0020") +
+                    t("完成后再重试；应用不会用私有脚本替代 Harness 自己的插件工作流。", "and try again when it is done. The app does not replace the Harness plugin workflow with private scripts.")
             HARNESS_UPGRADE_REQUIRED ->
-                "当前助手运行环境需要升级，请在助手设置中升级或重新安装。"
+                t("当前助手运行环境需要升级，请在助手设置中升级或重新安装。", "The current assistant runtime needs an upgrade. Upgrade or reinstall it in the assistant settings.")
             AGENT_IDENTITY_REQUIRED ->
-                "此对话没有可用的助手归属。历史记录仍可查看，请新建对话。"
+                t("此对话没有可用的助手归属。历史记录仍可查看，请新建对话。", "This conversation has no available assistant. You can still view its history. Start a new conversation.")
             AGENT_OWNER_CONFLICT ->
-                "请求的助手与会话归属不一致，请打开对应会话或新建对话。"
+                t("请求的助手与会话归属不一致，请打开对应会话或新建对话。", "The requested assistant does not own this conversation. Open the matching conversation or start a new one.")
             else -> null
         }
     }
@@ -95,6 +100,7 @@ internal object AgentRuntimeErrorSupport {
             .filterIsInstance<NaRuntimeFailure>()
             .firstOrNull { it.failureKind in naRuntimeFailureKinds }
             ?.let { return it.failureKind }
+        if (generateSequence(error) { it.cause }.take(16).any { it is AgentProcessExitedException }) return AGENT_PROCESS_EXITED
         providerResponseFailureKind(error)?.let { return it }
         return when {
             errorMessages(error).any { it.contains("agent_identity_required:") } -> AGENT_IDENTITY_REQUIRED
@@ -124,13 +130,33 @@ internal object AgentRuntimeErrorSupport {
             kind?.let { JsonObject(mapOf("failureKind" to JsonPrimitive(it))) })
     }
 
+    const val SESSION_BUSY = "session_busy"
+
+    /** The Agent keeps its current configuration until the running prompt ends. */
+    fun acpSessionBusy(message: String, cause: Throwable? = null): JsonRpcException =
+        JsonRpcException(-32603, message, JsonObject(mapOf("failureKind" to JsonPrimitive(SESSION_BUSY))))
+            .also { if (cause != null) it.initCause(cause) }
+
+    /**
+     * Whether an Agent refused a request only because of its present state. The kind is
+     * explicit for embedded Agents. Others can only use the JSON-RPC state errors: an invalid
+     * request, or a server-defined code that ACP has not assigned (-32000 is authentication,
+     * -32002 a missing resource).
+     */
+    fun isAcpSessionBusy(error: Throwable): Boolean {
+        val rpc = error as? JsonRpcException ?: return false
+        val kind = ((rpc.data as? JsonObject)?.get("failureKind") as? JsonPrimitive)?.content
+        return kind == SESSION_BUSY || kind == null &&
+            (rpc.code == -32600 || rpc.code in -32099..-32001 && rpc.code != -32002)
+    }
+
     private val knownFailureKinds = naRuntimeFailureKinds + setOf(
         PROVIDER_QUOTA_EXCEEDED, PROVIDER_RATE_LIMITED, PROVIDER_REQUEST_LIMITED,
         PROVIDER_AUTHENTICATION_FAILED, PROVIDER_SERVICE_UNAVAILABLE, PROVIDER_REQUEST_REJECTED,
         PROVIDER_MODEL_UNAVAILABLE, PROVIDER_TLS_CERTIFICATE_FAILURE, PROVIDER_NOT_BOUND,
         PROVIDER_UNAVAILABLE, PROVIDER_STREAM_INTERRUPTED, PROVIDER_STREAM_IDLE_TIMEOUT,
         PROVIDER_REQUEST_TIMEOUT, PROVIDER_TOOL_CALL_INCOMPLETE,
-        HARNESS_PREPARATION_IN_PROGRESS, HARNESS_PROFILE_MISSING, HARNESS_UPGRADE_REQUIRED,
+        AGENT_PROCESS_EXITED, HARNESS_PREPARATION_IN_PROGRESS, HARNESS_PROFILE_MISSING, HARNESS_UPGRADE_REQUIRED,
         AGENT_IDENTITY_REQUIRED, AGENT_OWNER_CONFLICT,
     )
 
@@ -150,6 +176,10 @@ internal object AgentRuntimeErrorSupport {
             .map { "${it.className}.${it.methodName}:${it.lineNumber}" }
             .distinct().take(6).joinToString(" <- ")
         if (callSites.isNotEmpty()) put("callSites", callSites)
+        // Only startup failures carry text: the host built and redacted it.
+        causes.firstNotNullOfOrNull { cause ->
+            cause.message?.takeIf { it.startsWith(AGENT_START_FAILURE_PREFIX) }
+        }?.let { put("message", redactSecrets(it).replace(Regex("\\s+"), " ")) }
     }
 
     private val diagnosticMethods = setOf(
@@ -213,26 +243,75 @@ internal object AgentRuntimeErrorSupport {
     private fun isRequestTimeout(error: Throwable): Boolean =
         generateSequence(error) { it.cause }.any { it is java.net.SocketTimeoutException }
 
+    const val AGENT_START_FAILURE_PREFIX = "Failed to initialize ACP agent "
+    private const val MAX_START_FAILURE_CHARS = 600
+    private const val MIN_EXACT_SECRET_CHARS = 4
+    private const val MIN_OPAQUE_TOKEN_CHARS = 24
+
+    /**
+     * Startup failure text for the user and the log: no credentials, and only the end of a long stderr.
+     * [secrets] are the launch credentials, removed by value before the text is cut.
+     */
+    fun agentStartFailureMessage(
+        agentName: String,
+        detail: String,
+        secrets: Collection<String> = emptyList(),
+    ): String {
+        val redacted = redactSecrets(detail, secrets).trim()
+        val shown = if (redacted.length <= MAX_START_FAILURE_CHARS) redacted
+            else "..." + redacted.takeLast(MAX_START_FAILURE_CHARS)
+        return "$AGENT_START_FAILURE_PREFIX$agentName: $shown"
+    }
+
+    /** Removes the known [secrets] by value, then everything that looks like a credential. */
+    fun redactSecrets(text: String, secrets: Collection<String> = emptyList()): String = secrets
+        .map(String::trim)
+        // A shorter value is no credential, and replacing it would garble the text.
+        .filter { it.length >= MIN_EXACT_SECRET_CHARS }
+        .distinct()
+        .sortedByDescending(String::length)
+        .fold(text) { current, secret -> current.replace(secret, "***") }
+        .replace(authorizationPattern, "$1***")
+        .replace(bearerPattern, "Bearer ***")
+        .replace(namedSecretPattern, "$1***")
+        .replace(urlUserInfoPattern, "***@")
+        .replace(skKeyPattern, "***")
+        .replace(opaqueTokenPattern) { redactOpaqueToken(it.value) }
+
+    private val authorizationPattern =
+        Regex("(authorization[\"']?\\s*[:=]\\s*[\"']?)(?:\\w+[ \\t]+)?[^\\s,;\"']+", RegexOption.IGNORE_CASE)
+    private val bearerPattern = Regex("Bearer\\s+[^\\s,;\"']+", RegexOption.IGNORE_CASE)
+    private val namedSecretPattern = Regex(
+        "([\\w-]*(?:key|token|secret|password)[\"']?\\s*[:=]\\s*[\"']?)(?!Bearer)[^\\s,;\"']+",
+        RegexOption.IGNORE_CASE,
+    )
+    private val urlUserInfoPattern = Regex("(?<=://)[^/\\s@]+@")
+    private val skKeyPattern = Regex("\\bsk-[A-Za-z0-9_-]{6,}")
+    private val opaqueTokenPattern =
+        Regex("(?<![A-Za-z0-9_.+/-])[A-Za-z0-9_.+/-]{$MIN_OPAQUE_TOKEN_CHARS,}={0,2}")
+    private val pathPattern = Regex("[./].*|.*\\.[a-z]{1,4}")
+
+    /** A long run with a digit is a credential. A path stays readable except for such a segment. */
+    private fun redactOpaqueToken(run: String): String {
+        fun opaque(part: String) = part.length >= MIN_OPAQUE_TOKEN_CHARS && part.any(Char::isDigit)
+        val isPath = '/' in run && '+' !in run && '=' !in run && pathPattern.matches(run)
+        return when {
+            !opaque(run) -> run
+            isPath -> run.split('/').joinToString("/") { if (opaque(it)) "***" else it }
+            else -> "***"
+        }
+    }
+
     /** Preserve the complete provider diagnostic while removing credentials. */
     fun safeDiagnosticMessage(error: Throwable): String {
-        val raw = generateSequence(error) { it.cause }
+        val messages = generateSequence(error) { it.cause }
             .mapNotNull { it.message?.trim()?.takeIf(String::isNotEmpty) }
             .distinct()
-            .joinToString("; ")
-            .ifBlank { error.javaClass.simpleName }
-        val redacted = raw
-            .replace(
-                Regex("Bearer\\s+[A-Za-z0-9._~+/=-]+", RegexOption.IGNORE_CASE),
-                "Bearer ***"
-            )
-            .replace(
-                Regex(
-                    "(api[_-]?key|token|authorization)\\s*[:=]\\s*[^,;\\s]+",
-                    RegexOption.IGNORE_CASE
-                ),
-                "\\$1=***"
-            )
-        return redacted
+            .toList()
+        // A startup failure already carries its redacted cause; the raw cause never leaves the host.
+        val raw = messages.firstOrNull { it.startsWith(AGENT_START_FAILURE_PREFIX) }
+            ?: messages.joinToString("; ").ifBlank { error.javaClass.simpleName }
+        return redactSecrets(raw)
     }
 
     private fun isAuthenticationFailure(error: Throwable): Boolean =
@@ -240,6 +319,7 @@ internal object AgentRuntimeErrorSupport {
             it.contains("authenticationerror") || it.contains("authentication_error") ||
                 it.contains("invalid api key") || it.contains("incorrect api key") ||
                 it.contains("身份验证失败") ||
+                it.contains("provider authentication failed") ||
                 Regex("(?:failed|失败)\\s*\\(401\\)").containsMatchIn(it)
         }
 
@@ -321,3 +401,5 @@ internal object AgentRuntimeErrorSupport {
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

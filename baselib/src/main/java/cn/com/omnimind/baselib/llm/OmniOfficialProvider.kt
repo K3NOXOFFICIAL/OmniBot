@@ -1,5 +1,6 @@
 package cn.com.omnimind.baselib.llm
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.baselib.account.AiAccessMode
 import cn.com.omnimind.baselib.account.AiRequestAccess
 import cn.com.omnimind.baselib.account.OmniAccount
@@ -56,10 +57,10 @@ object OmniOfficialProvider {
             readOnly = true,
             ready = ready,
             statusText = when {
-                ready -> "官方文本模型已就绪"
+                ready -> t("官方文本模型已就绪", "The official text model is ready")
                 !access.unavailableReason.isNullOrBlank() -> access.unavailableReason
                 status.statusText.isNotBlank() -> status.statusText
-                else -> "正在同步官方文本模型"
+                else -> t("正在同步官方文本模型", "Syncing the official text model")
             },
             protocolType = "openai_compatible",
             wireApi = OpenAiWireApi.CHAT_COMPLETIONS,
@@ -162,3 +163,5 @@ object OmniOfficialProvider {
         rememberedTextModelId = rememberedModelId,
     ).defaultTextModel
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

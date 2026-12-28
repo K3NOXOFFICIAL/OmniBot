@@ -129,6 +129,10 @@ class SpecialPermissionChannel {
                     )
                     "openAppDetailsSettings" -> specialPermissionManager!!
                         .openAppDetailsSettings(result)
+                    "isDefaultAssistant" -> specialPermissionManager!!
+                        .isDefaultAssistant(result)
+                    "openAssistantSettings" -> specialPermissionManager!!
+                        .openAssistantSettings(result)
                     "openNotificationSettings" -> specialPermissionManager!!
                         .openNotificationSettings(result)
                     "isNotificationPermissionGranted" -> specialPermissionManager!!

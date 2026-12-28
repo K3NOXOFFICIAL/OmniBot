@@ -356,12 +356,17 @@ class FlClashNavigationDock extends StatelessWidget {
     required this.selectedIndex,
     required this.onDestinationSelected,
     this.axis = Axis.horizontal,
+    this.dragPosition,
   }) : assert(destinations.length > 0),
        assert(selectedIndex >= 0 && selectedIndex < destinations.length);
 
   final List<FlClashNavigationDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
+
+  /// Where a finger on the pages holds them, in destinations; the selection
+  /// follows it. Null while no finger does.
+  final ValueListenable<double?>? dragPosition;
 
   /// Vertical uses the parent's width and scrolls when its destinations cannot
   /// fit at their natural height. Both axes share the same optics and motion.
@@ -413,6 +418,7 @@ class FlClashNavigationDock extends StatelessWidget {
                       destinations: destinations,
                       selectedIndex: selectedIndex,
                       onDestinationSelected: onDestinationSelected,
+                      dragPosition: dragPosition,
                     ),
                   ),
                 ),
@@ -645,7 +651,10 @@ class _FloatingNavigationBar extends StatefulWidget {
     required this.onDestinationSelected,
     this.axis = Axis.horizontal,
     this.dragSelectionEnabled = true,
+    this.dragPosition,
   });
+
+  final ValueListenable<double?>? dragPosition;
 
   final List<FlClashNavigationDestination> destinations;
   final int selectedIndex;
@@ -707,12 +716,28 @@ class __FloatingNavigationBarState extends State<_FloatingNavigationBar>
     _glow.addListener(_shine);
     _glowSpread.addListener(_shine);
     _hoverAt.addListener(_leanContent);
+    widget.dragPosition?.addListener(_followPages);
     _syncParallax();
+  }
+
+  void _followPages() {
+    if (_pointer != null) {
+      return;
+    }
+    final position = widget.dragPosition?.value;
+    _lens.springTo(
+      position ?? _lensRest,
+      position == null ? _travelSpring : _followSpring,
+    );
   }
 
   @override
   void didUpdateWidget(covariant _FloatingNavigationBar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.dragPosition != widget.dragPosition) {
+      oldWidget.dragPosition?.removeListener(_followPages);
+      widget.dragPosition?.addListener(_followPages);
+    }
     if (oldWidget.axis != widget.axis ||
         oldWidget.dragSelectionEnabled != widget.dragSelectionEnabled) {
       _cursor = null;
@@ -723,13 +748,16 @@ class __FloatingNavigationBarState extends State<_FloatingNavigationBar>
     _syncParallax();
     _leanContent();
     final rest = _lensRest;
-    if (_pressedIndex == null && _lens.target != rest) {
+    if (_pressedIndex == null &&
+        widget.dragPosition?.value == null &&
+        _lens.target != rest) {
       _lens.springTo(rest, _travelSpring);
     }
   }
 
   @override
   void dispose() {
+    widget.dragPosition?.removeListener(_followPages);
     for (final parallax in _parallax) {
       parallax.dispose();
     }

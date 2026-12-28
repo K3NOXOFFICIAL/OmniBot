@@ -1,3 +1,4 @@
+import 'package:ui/l10n/l10n.dart';
 import 'package:ui/widgets/navigation/page_route.dart';
 import 'dart:async';
 
@@ -168,7 +169,7 @@ class _AgentSessionsPageState extends State<AgentSessionsPage> {
         throw StateError(
           _isEnglish
               ? 'Agent session did not return a local conversation'
-              : 'Agent session 未返回本地对话',
+              : LegacyTextLocalizer.localize('Agent session 未返回本地对话'),
         );
       }
       if (!mounted) return;
@@ -214,7 +215,7 @@ class _AgentSessionsPageState extends State<AgentSessionsPage> {
         throw StateError(
           _isEnglish
               ? 'Agent did not return a session id'
-              : 'Agent 未返回 session id',
+              : LegacyTextLocalizer.localize('Agent 未返回 session id'),
         );
       }
       if (!mounted) return;
@@ -233,7 +234,7 @@ class _AgentSessionsPageState extends State<AgentSessionsPage> {
       showToast(
         _isEnglish
             ? 'Failed to start remote session: $error'
-            : '创建远程 session 失败：$error',
+            : context.trLegacy('创建远程 session 失败：$error'),
         type: ToastType.error,
       );
     } finally {
@@ -259,7 +260,7 @@ class _AgentSessionsPageState extends State<AgentSessionsPage> {
         showToast(
           _isEnglish
               ? 'Remote Codex Bridge is not configured'
-              : '远程 Codex Bridge 尚未配置',
+              : context.trLegacy('远程 Codex Bridge 尚未配置'),
           type: ToastType.warning,
         );
         return;
@@ -605,20 +606,20 @@ class _AgentSessionsPageState extends State<AgentSessionsPage> {
             subtitle: _isRemoteRuntime
                 ? (_isEnglish
                       ? 'The remote PC Bridge returned no sessions.'
-                      : '远程 PC Bridge 暂无可用 session。')
+                      : context.trLegacy('远程 PC Bridge 暂无可用 session。'))
                 : (_isEnglish
                       ? 'Local Agent returned no sessions.'
-                      : '本地 Agent 暂无可用 session。'),
+                      : context.trLegacy('本地 Agent 暂无可用 session。')),
           )
         else if (_sessions.isNotEmpty && visibleSessions.isEmpty)
           _buildInlineState(
             icon: Icons.filter_alt_off_rounded,
             title: _isEnglish
                 ? 'No sessions in this filter'
-                : '当前筛选下暂无 Session',
+                : context.trLegacy('当前筛选下暂无 Session'),
             subtitle: _isEnglish
                 ? 'Switch filters or refresh after the bridge syncs.'
-                : '切换筛选，或等待 Bridge 同步后刷新。',
+                : context.trLegacy('切换筛选，或等待 Bridge 同步后刷新。'),
           )
         else
           for (var index = 0; index < visibleSessions.length; index++) ...[
@@ -900,25 +901,25 @@ class _AgentSessionsPageState extends State<AgentSessionsPage> {
                   filter: _AgentSessionFilter.all,
                   label: _isEnglish
                       ? 'All ${stats.total}'
-                      : '全部 ${stats.total}',
+                      : context.trLegacy('全部 ${stats.total}'),
                 ),
                 _buildFilterChip(
                   filter: _AgentSessionFilter.active,
                   label: _isEnglish
                       ? 'Live ${stats.active + stats.loaded}'
-                      : '在线 ${stats.active + stats.loaded}',
+                      : context.trLegacy('在线 ${stats.active + stats.loaded}'),
                 ),
                 _buildFilterChip(
                   filter: _AgentSessionFilter.recent,
                   label: _isEnglish
                       ? 'Recent ${stats.recent}'
-                      : '最近 ${stats.recent}',
+                      : context.trLegacy('最近 ${stats.recent}'),
                 ),
                 _buildFilterChip(
                   filter: _AgentSessionFilter.archived,
                   label: _isEnglish
                       ? 'Archived ${stats.archived}'
-                      : '已归档 ${stats.archived}',
+                      : context.trLegacy('已归档 ${stats.archived}'),
                 ),
               ],
             ),
@@ -1119,7 +1120,7 @@ class _AgentSessionsPageState extends State<AgentSessionsPage> {
                             size: 36,
                             tooltip: _isEnglish
                                 ? 'Session actions'
-                                : 'Session 操作',
+                                : context.trLegacy('Session 操作'),
                             onOpen: (buttonContext) => unawaited(
                               _showSessionActions(session, buttonContext),
                             ),
@@ -1570,18 +1571,18 @@ class _AgentSessionSummary {
       return LegacyTextLocalizer.localize('已归档');
     }
     if (active) {
-      return LegacyTextLocalizer.localize('活动中');
+      return LegacyTextLocalizer.localize(LegacyTextLocalizer.localize('活动中'));
     }
     if (loaded) {
-      return LegacyTextLocalizer.localize('已载入');
+      return LegacyTextLocalizer.localize(LegacyTextLocalizer.localize('已载入'));
     }
     if (status.isEmpty) {
       return LegacyTextLocalizer.localize('空闲');
     }
     final normalized = status.toLowerCase();
     return switch (normalized) {
-      'running' || 'active' || 'busy' => LegacyTextLocalizer.localize('活动中'),
-      'loaded' => LegacyTextLocalizer.localize('已载入'),
+      'running' || 'active' || 'busy' => LegacyTextLocalizer.localize(LegacyTextLocalizer.localize('活动中')),
+      'loaded' => LegacyTextLocalizer.localize(LegacyTextLocalizer.localize('已载入')),
       'idle' => LegacyTextLocalizer.localize('空闲'),
       _ => status,
     };

@@ -1,7 +1,7 @@
 package cn.com.omnimind.bot.voice
 
-import cn.com.omnimind.baselib.i18n.LocalizedText
 import cn.com.omnimind.baselib.i18n.AppLocaleManager
+import cn.com.omnimind.baselib.i18n.LocalizedText
 import cn.com.omnimind.baselib.llm.DeepSeekProvider
 import cn.com.omnimind.baselib.llm.ModelProviderConfigStore
 import cn.com.omnimind.baselib.llm.ModelProviderProfile
@@ -20,10 +20,11 @@ internal interface SpeechSynthesisProvider {
     fun synthesize(text: String, voiceId: String): Flow<ByteArray>
 }
 
+internal class SpeechProviderException(val code: String, message: String) : Exception(message)
+
+/** Picks the message language from the app setting; no Context needed. */
 internal fun localizedSpeechMessage(zhCN: String, enUS: String): String =
     LocalizedText(zhCN, enUS).resolve(AppLocaleManager.currentPromptLocale())
-
-internal class SpeechProviderException(val code: String, message: String) : Exception(message)
 
 internal data class SpeechVoice(val id: String, val label: String, val englishLabel: String)
 

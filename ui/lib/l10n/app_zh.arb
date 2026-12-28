@@ -16,6 +16,34 @@
   "themeModeLight": "浅色",
   "themeModeDark": "深色",
   "themeModeSystem": "系统",
+  "themePresetTitle": "主题预设",
+  "themePresetSubtitle": "适用于浅色和深色的完整外观",
+  "themePresetOriginal": "原始",
+  "themePresetTrueBlack": "纯黑",
+  "themePresetPink": "粉色",
+  "themePresetOcean": "海洋",
+  "themePresetForest": "森林",
+  "themePresetSunset": "日落",
+  "themeAccentTitle": "强调色",
+  "themeAccentSubtitle": "自动调整明度以保持文字清晰",
+  "themeAccentHexLabel": "十六进制颜色",
+  "themeAccentHexError": "请输入 6 位十六进制数，例如 #2C7FEB",
+  "themeResetTitle": "恢复默认主题",
+  "lookTextScaleTitle": "界面文字大小",
+  "lookTextScaleSubtitle": "在系统字体大小的基础上缩放应用内所有文字",
+  "lookSpacingTitle": "消息间距",
+  "lookSpacingSubtitle": "聊天消息之间的距离",
+  "lookSpacingComfortable": "舒适",
+  "lookSpacingCompact": "紧凑",
+  "lookBubbleRadiusTitle": "气泡圆角",
+  "lookBubbleRadiusSubtitle": "你的消息气泡的圆角大小",
+  "lookCodeSizeTitle": "代码块文字大小",
+  "lookCodeSizeSubtitle": "相对于聊天文字大小",
+  "lookShowTokensTitle": "显示 Token 用量",
+  "lookShowTokensSubtitle": "在回答下方显示输入、输出和缓存数量",
+  "lookShowTimesTitle": "显示回答时间",
+  "lookShowTimesSubtitle": "在回答下方显示耗时和完成时间",
+  "lookResetTitle": "恢复默认文字与聊天外观",
   "languageTitle": "语言",
   "languageSubtitle": "设置应用界面、Agent 提示词与工具文案的显示语言",
   "languageFollowSystem": "跟随系统",
@@ -44,6 +72,12 @@
   "settingsAlpineSubtitle": "选择并管理应用内 Alpine 或 Ubuntu 终端系统",
   "settingsHideRecentsTitle": "后台隐藏",
   "settingsHideRecentsSubtitle": "开启后应用将从最近任务列表中隐藏",
+  "settingsAssistantTitle": "默认数字助理",
+  "settingsAssistantSubtitle": "从系统手势或按键启动语音助手",
+  "settingsAssistantSelected": "已选择",
+  "settingsAssistantNotSelected": "未选择",
+  "settingsAssistantNote": "Android 会向默认数字助理授予短信和通话记录权限。不支持语音唤醒词。",
+  "settingsAssistantOpenFailed": "无法打开系统助理设置",
   "settingsRecentConversationsOnlyTitle": "仅显示近7天会话",
   "settingsRecentConversationsOnlySubtitle": "自动归档超过 7 天未更新的会话，减少侧边栏加载卡顿",
   "settingsAlarmTitle": "闹钟设置",
@@ -301,12 +335,51 @@
   "modelProviderSwitchFailed": "切换 Provider 失败：{error}",
   "modelProviderBaseUrlRequired": "请先填写 Base URL",
   "modelProviderInvalidBaseUrl": "请输入有效的 http(s) Base URL",
+  "modelProviderAdvancedSummary": "完整请求地址、自定义请求头、请求选项",
+  "modelProviderRequestOptions": "请求选项",
+  "modelProviderRequestOptionDefault": "留空则使用默认值",
+  "modelProviderRequestOptionsFixHint": "请展开“高级设置”修正后再保存。",
+  "modelProviderExtraBodyLabel": "额外请求字段（JSON）",
+  "modelProviderExtraBodyHelper": "会添加到发往该服务商的每个请求中，并加密存储。",
+  "modelProviderExtraBodyUnreadable": "无法读取已保存的字段，留空则保持不变。",
+  "modelProviderExtraBodyInvalid": "额外字段必须是有效的 JSON 对象",
+  "modelProviderExtraBodyReserved": "不能在此设置以下字段：{keys}",
+  "@modelProviderExtraBodyReserved": {
+    "placeholders": {
+      "keys": {}
+    }
+  },
+  "modelProviderTimeoutLabel": "超时时间（秒）",
+  "modelProviderTimeoutInvalid": "超时时间必须是 1 到 3600 之间的整数",
+  "modelProviderMaxRetriesLabel": "最大重试次数",
+  "modelProviderMaxRetriesInvalid": "最大重试次数必须是 0 到 5 之间的整数",
   "modelProviderFetchedModels": "已获取 {count} 个模型",
   "@modelProviderFetchedModels": {
     "placeholders": {
       "count": {}
     }
   },
+  "modelProviderFetchingElapsed": "正在获取模型… {seconds} 秒",
+  "@modelProviderFetchingElapsed": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "modelProviderFetchOutdated": "获取期间连接已更改",
+  "modelProviderFetchAgain": "重新获取",
+  "modelProviderListHelp": "显示该提供商为此密钥返回的模型。",
+  "modelProviderEnableManyTitle": "启用 {count} 个模型？",
+  "@modelProviderEnableManyTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "modelProviderEnableManyMessage": "这些模型将在场景和聊天中可用。",
+  "modelProviderEnableManyConfirm": "启用",
   "modelProviderFetchFailed": "拉取模型列表失败：{error}",
   "sceneModelMapping": "场景映射",
   "sceneModelMappingDesc": "按场景绑定 Provider 与模型，未绑定的场景会继续使用默认模型。",
@@ -511,6 +584,49 @@
   "agentSoulSetting": "Agent 灵魂",
   "chatPromptSetting": "纯聊天系统提示词",
   "workspaceMemoryMd": "MEMORY.md（长期记忆）",
+  "personalizationTitle": "个性与指令",
+  "personalizationSubtitle": "设置 Agent 的回答方式",
+  "personalizationAppliesNote": "从你的下一条消息起生效，新会话和已有会话均适用。",
+  "personalizationLoadFailed": "加载个性设置失败",
+  "personalizationRetry": "重试",
+  "personalizationSave": "保存",
+  "personalizationSaved": "个性设置已保存",
+  "personalizationSaveFailed": "保存失败。你的更改仍在此处，请重试。",
+  "personalizationGlobalSection": "所有 Agent",
+  "personalizationPreset": "预设个性",
+  "personalizationPresetBalanced": "均衡",
+  "personalizationPresetConcise": "简洁",
+  "personalizationPresetFriendly": "友好",
+  "personalizationPresetCriticalReviewer": "严格评审",
+  "personalizationPresetTeacher": "老师",
+  "personalizationPersonality": "自定义个性",
+  "personalizationPersonalityHint": "例如：好奇、沉稳、带点冷幽默",
+  "personalizationTone": "语气",
+  "personalizationToneNeutral": "中性",
+  "personalizationToneWarm": "温暖",
+  "personalizationToneDirect": "直接",
+  "personalizationToneFormal": "正式",
+  "personalizationLength": "回答长度",
+  "personalizationLengthShort": "简短",
+  "personalizationLengthMedium": "适中",
+  "personalizationLengthDetailed": "详细",
+  "personalizationLanguage": "回答语言",
+  "personalizationLanguageHint": "例如：中文",
+  "personalizationInstructions": "自定义指令",
+  "personalizationInstructionsHint": "Agent 应该了解什么，或始终怎么做？",
+  "personalizationNotSet": "未设置",
+  "personalizationUseGlobal": "与所有 Agent 相同",
+  "personalizationOverridesSection": "按 Agent 设置",
+  "personalizationOverridesNote": "留空的项使用所有 Agent 的设置。",
+  "personalizationOverrideActive": "已单独设置",
+  "personalizationOverrideClear": "清除单独设置",
+  "personalizationOverrideLimit": "最多可为 {count} 个 Agent 单独设置。",
+  "personalizationAgentsLoadFailed": "无法加载 Agent 列表。",
+  "personalizationTooLong": "内容过长，请缩短后再保存。",
+  "personalizationUnsavedTitle": "放弃更改？",
+  "personalizationUnsavedBody": "你的更改尚未保存。",
+  "personalizationKeepEditing": "继续编辑",
+  "personalizationDiscard": "放弃",
   "alpineNodeJs": "Node.js 运行时",
   "alpineNpm": "Node.js 包管理器",
   "alpineGit": "Git 版本控制",
@@ -579,7 +695,114 @@
   "homeDrawerSearchResults": "搜索结果",
   "homeDrawerResultCount": "条",
   "homeDrawerScheduled": "定时",
+  "agentGroupChatYou": "你",
+  "agentGroupChatFormerMember": "已离开的成员",
+  "agentGroupChatEmpty": "还没有消息，发一条开始吧。",
+  "agentGroupChatInputHint": "给群聊发消息，用 @ 提及成员",
+  "agentGroupChatSend": "发送",
+  "agentGroupChatAnswering": "{name} 正在回答",
+  "@agentGroupChatAnswering": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "agentGroupChatTurns": "第 {used} / {max} 轮",
+  "@agentGroupChatTurns": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "agentGroupChatStop": "停止",
+  "agentGroupChatResume": "继续",
+  "agentGroupChatConsent": "接下来由另一个智能体 {name} 回复。它会收到可能包含个人数据的消息。点击“继续”即表示允许，直到你发送下一条消息。",
+  "@agentGroupChatConsent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "agentGroupChatApproval": "{name} 正在等待你的审批",
+  "@agentGroupChatApproval": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "agentGroupChatOpenConversation": "打开对话",
+  "agentGroupChatPassed": "{name} 没有补充",
+  "@agentGroupChatPassed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "agentGroupChatMessageFailed": "这条消息失败了。",
+  "agentGroupChatMute": "静音",
+  "agentGroupChatUnmute": "取消静音",
+  "agentGroupChatRename": "重命名",
+  "agentGroupChatRemove": "移除",
+  "agentGroupChatRemoveConfirm": "将 {name} 移出群聊？该成员的对话会被归档。",
+  "@agentGroupChatRemoveConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "agentGroupChatDelete": "删除群聊",
+  "agentGroupChatDeleteConfirm": "群聊及其消息会被删除，成员的对话会被归档。",
+  "agentGroupChatNobodyAnswers": "这条消息询问的智能体都已静音。请取消静音或提及其他智能体。",
+  "agentGroupChatActionFailed": "操作失败，请重试。",
+  "agentGroupsTitle": "群聊",
+  "agentGroupsEmpty": "还没有群聊。",
+  "agentGroupsUnavailable": "当前版本的应用不支持群聊。",
+  "agentGroupsLoadFailed": "无法加载群聊。",
+  "agentGroupsRetry": "重试",
+  "agentGroupsStateRunning": "进行中",
+  "agentGroupsStateApproval": "等待审批",
+  "agentGroupsStatePaused": "已暂停",
+  "agentGroupNew": "新建群聊",
+  "agentGroupEdit": "编辑群聊",
+  "agentGroupTitleLabel": "群聊名称",
+  "agentGroupTitleRequired": "请输入群聊名称。",
+  "agentGroupMembers": "成员",
+  "agentGroupMembersHint": "选择 2 到 6 个智能体，同一个智能体可以多次加入。",
+  "agentGroupMemberName": "名称",
+  "agentGroupMemberRole": "角色（可选）",
+  "agentGroupNameRequired": "请输入名称。",
+  "agentGroupNameDuplicate": "已有成员使用此名称。",
+  "agentGroupRemoveMember": "移除成员",
+  "agentGroupAddAgent": "添加智能体",
+  "agentGroupAgentUnavailable": "此智能体无法加入群聊。",
+  "agentGroupAgentsLoadFailed": "无法加载智能体。",
+  "agentGroupTurnPolicy": "由谁回复",
+  "agentGroupPolicyMention": "被提及时",
+  "agentGroupPolicyMentionHint": "被 @ 提及的智能体会回复。未提及任何智能体时，所有未静音的智能体都会回复。",
+  "agentGroupPolicyRoundRobin": "轮流",
+  "agentGroupPolicyRoundRobinHint": "智能体依次回复。",
+  "agentGroupMaxTurns": "轮次上限",
+  "agentGroupMaxTurnsHint": "智能体停止前最多回复的次数。",
+  "agentGroupTokenBudget": "Token 上限（可选）",
+  "agentGroupTokenBudgetNone": "不限制",
+  "agentGroupCreate": "创建群聊",
+  "agentGroupSave": "保存",
+  "agentGroupSaveFailed": "无法保存群聊。",
   "homeDrawerScheduledTasks": "定时任务",
+  "scheduleTaskAskBeforePrivileged": "执行特权操作前询问",
+  "scheduleTaskCreate": "新建定时任务",
+  "scheduleTaskTitleLabel": "标题",
+  "scheduleTaskPromptLabel": "提示词",
+  "scheduleTaskPromptRequired": "必填：智能体要执行的内容",
   "homeDrawerPinnedConversations": "置顶会话",
   "homeDrawerAgentSection": "Agent",
   "homeDrawerOmniAiSection": "小万",
@@ -659,75 +882,6 @@
   "authContinueTask": "继续任务",
   "permissionAccessibility": "无障碍权限",
   "permissionAccessibilityAndroidGui": "Android GUI 无障碍权限",
-  "modelProviderFetchingElapsed": "正在获取模型… {seconds} 秒",
-  "@modelProviderFetchingElapsed": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
-  "modelProviderFetchOutdated": "获取期间连接已更改",
-  "modelProviderFetchAgain": "重新获取",
-  "modelProviderListHelp": "显示该提供商为此密钥返回的模型。",
-  "modelProviderEnableManyTitle": "启用 {count} 个模型？",
-  "@modelProviderEnableManyTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "modelProviderEnableManyMessage": "这些模型将在场景和聊天中可用。",
-  "modelProviderEnableManyConfirm": "启用",
-  "modelProviderAdvancedSummary": "完整请求地址、自定义请求头、请求选项",
-  "modelProviderRequestOptions": "请求选项",
-  "modelProviderRequestOptionDefault": "留空则使用默认值",
-  "modelProviderRequestOptionsFixHint": "请展开“高级设置”修正后再保存。",
-  "modelProviderExtraBodyLabel": "额外请求字段（JSON）",
-  "modelProviderExtraBodyHelper": "会添加到发往该服务商的每个请求中，并加密存储。",
-  "modelProviderExtraBodyUnreadable": "无法读取已保存的字段，留空则保持不变。",
-  "modelProviderExtraBodyInvalid": "额外字段必须是有效的 JSON 对象",
-  "modelProviderExtraBodyReserved": "不能在此设置以下字段：{keys}",
-  "@modelProviderExtraBodyReserved": {
-    "placeholders": {
-      "keys": {}
-    }
-  },
-  "modelProviderTimeoutLabel": "超时时间（秒）",
-  "modelProviderTimeoutInvalid": "超时时间必须是 1 到 3600 之间的整数",
-  "modelProviderMaxRetriesLabel": "最大重试次数",
-  "modelProviderMaxRetriesInvalid": "最大重试次数必须是 0 到 5 之间的整数",
-  "scheduleTaskAskBeforePrivileged": "执行特权操作前询问",
-  "scheduleTaskCreate": "新建定时任务",
-  "scheduleTaskTitleLabel": "标题",
-  "scheduleTaskPromptLabel": "提示词",
-  "scheduleTaskPromptRequired": "必填：智能体要执行的内容",
-  "chatQueueCount": "{count} 条待发送",
-  "chatQueuePaused": "队列已暂停",
-  "chatQueueSendNow": "立即发送",
-  "chatQueueEdit": "编辑排队消息",
-  "chatQueueRemove": "移出队列",
-  "chatQueueAttachment": "附件",
-  "chatQueueAdded": "已加入队列",
-  "chatQueueAlreadySent": "该消息已发送",
-  "chatQueueUnavailable": "消息无法加入队列，请等待当前回复结束",
-  "chatQueueNext": "排队发送",
-  "chatQueueSteer": "补充当前任务",
-  "chatQueueHint": "继续输入任务或补充要求…",
-  "chatSteeringUnconfirmed": "补充状态待确认",
-  "chatSteeringReviewed": "已查看",
-  "chatSteeringCheck": "请先查看对话记录，再决定是否重发",
-  "chatStopAndSend": "停止并立即发送",
-  "chatSteerQueuedInstead": "当前任务暂时无法补充，消息已加入队列",
-  "chatStopFailedQueued": "无法停止当前任务，消息已加入队列",
-  "chatQueueNextDescription": "当前回复结束后发送消息",
-  "chatQueueSteerDescription": "把消息加入正在运行的任务；智能体不支持时改为排队",
-  "chatStopAndSendDescription": "停止当前任务，然后发送消息",
-  "chatBusySendSetDefault": "设为默认",
-  "settingsBusySendTitle": "智能体工作时",
-  "settingsBusySendFollowDefault": "使用默认设置",
-  "chatSteeringWaiting": "等待加入当前任务",
   "backupTitle": "导出与导入",
   "backupSubtitle": "备份或恢复提供商、工具与设置",
   "backupExportSection": "导出",
@@ -774,6 +928,229 @@
   "backupErrorWrite": "导入失败，已恢复原有设置。",
   "backupErrorRestore": "导入失败，且原有设置未能完全恢复，请检查设置。",
   "backupErrorGeneric": "备份操作失败",
+  "chatQueueCount": "{count} 条待发送",
+  "chatQueuePaused": "队列已暂停",
+  "chatQueueSendNow": "立即发送",
+  "chatQueueEdit": "编辑排队消息",
+  "chatQueueRemove": "移出队列",
+  "chatQueueAttachment": "附件",
+  "chatQueueAdded": "已加入队列",
+  "chatQueueAlreadySent": "该消息已发送",
+  "chatQueueSentToTask": "已发送，智能体将在下一步读取。",
+  "chatQueueUnavailable": "消息无法加入队列，请等待当前回复结束",
+  "chatQueueNext": "排队发送",
+  "chatQueueSteer": "引导",
+  "chatQueueHint": "继续输入任务或补充要求…",
+  "chatStopAndSend": "停止并立即发送",
+  "chatQueueNextDescription": "当前回复结束后发送消息",
+  "chatQueueSteerDescription": "把消息加入正在运行的任务；智能体不支持时改为排队",
+  "chatStopAndSendDescription": "停止当前任务，然后发送消息",
+  "chatBusySendSetDefault": "设为默认",
+  "settingsDefaultAgentTitle": "默认智能体",
+  "settingsDefaultAgentSubtitle": "新对话和首页默认使用",
+  "settingsDefaultAgentBuiltIn": "小万",
+  "settingsDefaultAgentPureChat": "纯聊天",
+  "settingsBusySendTitle": "智能体工作时",
+  "settingsBusySendFollowDefault": "使用默认设置",
+  "chatSteerQueuedInstead": "当前任务暂时无法补充，消息已加入队列",
+  "chatStopFailedQueued": "无法停止当前任务，消息已加入队列",
+  "chatSteeringWaiting": "等待加入当前任务",
+  "chatSteeringUnconfirmed": "补充状态待确认",
+  "chatSteeringReviewed": "已查看",
+  "chatSteeringCheck": "请先查看对话记录，再决定是否重发",
+  "vscreenTitle": "虚拟屏幕",
+  "vscreenSubtitle": "让 Agent 在私有屏幕上使用应用",
+  "vscreenSwitchDesc": "Agent 在私有屏幕上使用应用，不影响你的屏幕。",
+  "vscreenUnavailable": "虚拟屏幕需要 Shizuku 或 root 权限。",
+  "vscreenOpenPermissions": "打开权限设置",
+  "vscreenLoadFailed": "无法加载虚拟屏幕。",
+  "vscreenRetry": "重试",
+  "vscreenActionFailed": "操作失败，请重试。",
+  "vscreenNoApp": "未打开应用",
+  "vscreenOwner": "使用者：{name}",
+  "@vscreenOwner": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vscreenLastAction": "上次操作：{action}",
+  "@vscreenLastAction": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "vscreenYouControl": "你正在控制，Agent 正在等待。",
+  "vscreenTakeControl": "接管控制",
+  "vscreenHandBack": "交还控制",
+  "vscreenStop": "停止",
+  "vscreenPictureLabel": "虚拟屏幕实时画面：{app}",
+  "@vscreenPictureLabel": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "vscreenNoPicture": "没有画面",
+  "vscreenBlockedTitle": "此应用已被屏蔽",
+  "vscreenBlockedDesc": "不会显示其画面，Agent 也无法使用。",
+  "vscreenTextHint": "要输入的文字",
+  "vscreenSendText": "发送文字",
+  "vscreenKeyBack": "返回",
+  "vscreenKeyRecents": "最近任务",
+  "vscreenKeyDelete": "删除",
+  "vscreenKeyEnter": "回车",
+  "vscreenBlockedApps": "已屏蔽的应用",
+  "vscreenBlockedAppsDesc": "Agent 无法打开或查看这些应用。",
+  "vscreenBlockApp": "屏蔽应用",
+  "vscreenSearchApps": "搜索应用",
+  "vscreenNoApps": "未找到应用",
+  "vscreenAppsLoadFailed": "无法加载应用列表。",
+  "vscreenAlwaysBlocked": "始终屏蔽",
+  "vscreenUnblockApp": "取消屏蔽 {name}",
+  "@vscreenUnblockApp": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vscreenUnblockTitle": "取消屏蔽 {name}？",
+  "@vscreenUnblockTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vscreenUnblockDesc": "之后 Agent 可以打开此应用并查看其内容。",
+  "vscreenUnblock": "取消屏蔽",
+  "agentFeedbackTitle": "反馈",
+  "agentFeedbackDescription": "来自你对回答的评价。已启用且有文字的备注会随提示词发送给 Agent。",
+  "agentFeedbackEmpty": "在对话中评价回答后，备注会显示在这里。",
+  "chatReplyMore": "更多操作",
+  "chatReplyCopy": "复制",
+  "chatReplyRegenerate": "重新生成",
+  "chatReplyShorter": "更简短",
+  "chatReplyEasier": "更易懂",
+  "chatReplyChangeStyle": "更改风格",
+  "chatReplyDetailed": "更详细",
+  "chatReplyBullets": "要点列表",
+  "chatReplySteps": "分步说明",
+  "chatReplyFriendly": "亲切",
+  "chatReplyFormal": "正式",
+  "chatReplyBranch": "从此处创建分支",
+  "chatMessageDelete": "删除",
+  "chatDeleteTurnTitle": "删除消息和回复？",
+  "chatDeleteReplyTitle": "删除回复？",
+  "chatDeleteTurnBody": "将删除你的消息及其回复，且无法撤销。Agent 会根据剩余消息开始新会话。",
+  "chatDeleteReplyBody": "仅删除回复，你的消息会保留。此操作无法撤销。Agent 会根据剩余消息开始新会话。",
+  "chatDeleteFailed": "删除失败：{reason}",
+  "@chatDeleteFailed": {
+    "placeholders": {
+      "reason": {}
+    }
+  },
+  "chatDeleteHistoryUnavailable": "无法加载更早的消息",
+  "chatBranchOpened": "已打开分支",
+  "chatBranchFailed": "创建分支失败：{reason}",
+  "@chatBranchFailed": {
+    "placeholders": {
+      "reason": {}
+    }
+  },
+  "chatStylePromptLast": "请改写你的上一条回复：{style}。不要运行任何工具，也不要重复之前的工作。请使用与原回复相同的语言作答。",
+  "@chatStylePromptLast": {
+    "placeholders": {
+      "style": {}
+    }
+  },
+  "chatStylePromptEarlier": "请改写你之前以下方引文开头的回复：{style}。不要运行任何工具，也不要重复之前的工作。请使用与原回复相同的语言作答。",
+  "@chatStylePromptEarlier": {
+    "placeholders": {
+      "style": {}
+    }
+  },
+  "chatStyleShorter": "更简短，只保留要点",
+  "chatStyleEasier": "更易懂，用词简单，避免术语",
+  "chatStyleDetailed": "更详细，附上解释和示例",
+  "chatStyleBullets": "以要点列表的形式",
+  "chatStyleSteps": "以分步说明的形式",
+  "chatStyleFriendly": "使用亲切、轻松的语气",
+  "chatStyleFormal": "使用正式、专业的语气",
+  "agentFeedbackGood": "回答不错",
+  "agentFeedbackBad": "回答不好",
+  "agentFeedbackNoteHint": "希望 Agent 记住什么？（可选）",
+  "agentFeedbackNoNote": "没有备注，不会发送给 Agent",
+  "agentFeedbackOnlyThisAgent": "仅用于此 Agent",
+  "agentFeedbackSave": "保存",
+  "agentFeedbackDelete": "删除",
+  "agentFeedbackSaveFailed": "保存反馈失败",
+  "agentFeedbackLoadFailed": "加载反馈失败",
+  "advancedTitle": "高级",
+  "advancedWarning": "这些数值会改变智能体在此设备上的运行方式。设置不当可能导致变慢或不稳定；出现问题时请恢复默认值。",
+  "advancedSearchHint": "搜索设置",
+  "advancedNoMatch": "没有匹配的设置",
+  "advancedLoadFailed": "加载失败，点击重试。",
+  "advancedDefault": "默认 {value}",
+  "@advancedDefault": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "advancedRange": "范围 {min}–{max}",
+  "@advancedRange": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "advancedAppliesLive": "立即生效",
+  "advancedAppliesNextTurn": "下一条消息起生效",
+  "advancedAppliesAgentRestart": "智能体重启后生效",
+  "advancedAdjusted": "已设为 {value}，允许范围 {min}–{max}。",
+  "@advancedAdjusted": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "advancedOn": "开",
+  "advancedOff": "关",
+  "advancedSave": "保存",
+  "advancedReset": "恢复默认",
+  "advancedResetAll": "全部恢复默认",
+  "advancedResetAllConfirm": "将此页的所有数值恢复为默认值？",
+  "agentQuestionAnswer": "回答",
+  "agentQuestionAnswered": "已回答",
+  "agentQuestionDismiss": "忽略",
+  "agentQuestionNext": "下一个",
+  "agentQuestionRecommended": "推荐",
+  "agentQuestionSelectMany": "可多选",
+  "agentQuestionSendFailed": "回复未送达，可以重试",
+  "agentQuestionSubmit": "提交",
+  "agentQuestionTypeAnswer": "输入你的回答",
+  "diagnosticsCopy": "复制诊断信息",
+  "diagnosticsCopied": "已复制诊断信息",
+  "diagnosticsOverlay": "性能浮层",
+  "diagnosticsOverlayHint": "显示帧耗时图表，应用重启后恢复关闭。",
   "serviceStateStopped": "已停止",
   "serviceStateUnhealthy": "异常",
   "serviceStateRestarting": "正在重启",
@@ -844,77 +1221,6 @@
     }
   },
   "serviceRestartLater": "稍后",
-  "vscreenTitle": "虚拟屏幕",
-  "vscreenSubtitle": "让 Agent 在私有屏幕上使用应用",
-  "vscreenSwitchDesc": "Agent 在私有屏幕上使用应用，不影响你的屏幕。",
-  "vscreenUnavailable": "虚拟屏幕需要 Shizuku 或 root 权限。",
-  "vscreenOpenPermissions": "打开权限设置",
-  "vscreenLoadFailed": "无法加载虚拟屏幕。",
-  "vscreenRetry": "重试",
-  "vscreenActionFailed": "操作失败，请重试。",
-  "vscreenNoApp": "未打开应用",
-  "vscreenOwner": "使用者：{name}",
-  "@vscreenOwner": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "vscreenLastAction": "上次操作：{action}",
-  "@vscreenLastAction": {
-    "placeholders": {
-      "action": {
-        "type": "String"
-      }
-    }
-  },
-  "vscreenYouControl": "你正在控制，Agent 正在等待。",
-  "vscreenTakeControl": "接管控制",
-  "vscreenHandBack": "交还控制",
-  "vscreenStop": "停止",
-  "vscreenPictureLabel": "虚拟屏幕实时画面：{app}",
-  "@vscreenPictureLabel": {
-    "placeholders": {
-      "app": {
-        "type": "String"
-      }
-    }
-  },
-  "vscreenNoPicture": "没有画面",
-  "vscreenBlockedTitle": "此应用已被屏蔽",
-  "vscreenBlockedDesc": "不会显示其画面，Agent 也无法使用。",
-  "vscreenTextHint": "要输入的文字",
-  "vscreenSendText": "发送文字",
-  "vscreenKeyBack": "返回",
-  "vscreenKeyRecents": "最近任务",
-  "vscreenBlockedApps": "已屏蔽的应用",
-  "vscreenBlockedAppsDesc": "Agent 无法打开或查看这些应用。",
-  "vscreenBlockApp": "屏蔽应用",
-  "vscreenSearchApps": "搜索应用",
-  "vscreenNoApps": "未找到应用",
-  "vscreenAppsLoadFailed": "无法加载应用列表。",
-  "vscreenAlwaysBlocked": "始终屏蔽",
-  "vscreenUnblockApp": "取消屏蔽 {name}",
-  "@vscreenUnblockApp": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "vscreenUnblockTitle": "取消屏蔽 {name}？",
-  "@vscreenUnblockTitle": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "vscreenUnblockDesc": "之后 Agent 可以打开此应用并查看其内容。",
-  "vscreenUnblock": "取消屏蔽",
-  "vscreenKeyDelete": "删除",
-  "vscreenKeyEnter": "回车",
   "speechTitle": "语音",
   "speechSubtitle": "听写与朗读回复",
   "speechDictation": "语音输入",
@@ -1007,5 +1313,53 @@
   "speechTestTranscribing": "正在转写…",
   "speechTestNothingHeard": "没有听到声音",
   "speechTestPermission": "请允许使用麦克风以测试听写。",
-  "speechTestFailed": "测试失败，请重试。"
+  "speechTestFailed": "测试失败，请重试。",
+  "chatAttachPhotoLibrary": "图库",
+  "chatAttachTakePhoto": "拍照",
+  "chatAttachFilesAndApps": "文件和应用",
+  "chatAttachFolder": "文件夹",
+  "chatAttachCopying": "正在复制附件",
+  "chatAttachCopyProgress": "文件：{files}，{megabytes} MB",
+  "@chatAttachCopyProgress": {
+    "placeholders": {
+      "files": {
+        "type": "int"
+      },
+      "megabytes": {
+        "type": "String"
+      }
+    }
+  },
+  "chatAttachFailed": "无法添加附件，请重试。",
+  "chatAttachUnreadable": "无法读取 {name}。请检查来源应用的连接。",
+  "@chatAttachUnreadable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatAttachNoPicker": "此手机没有文件选择器。",
+  "chatPhotoPermissionDenied": "请在应用设置中允许使用相机后再拍照。",
+  "chatPhotoNoCamera": "未找到相机应用。",
+  "chatFolderFileCount": "{count} 个文件",
+  "@chatFolderFileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatFolderSkipped": "无法读取的文件或文件夹：{count}",
+  "@chatFolderSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatFolderLimitFiles": "文件夹超过 500 个文件，未添加任何内容。",
+  "chatFolderLimitSize": "文件夹超过 200 MB，未添加任何内容。",
+  "chatFolderLimitDepth": "文件夹超过 12 层，未添加任何内容。",
+  "chatFolderLocalOnly": "此智能体无法读取手机上的文件夹。请移除文件夹或添加单个文件。"
 }

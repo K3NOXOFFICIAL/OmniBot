@@ -101,6 +101,106 @@ void main() {
     );
   });
 
+  testWidgets('a single row opens next to the button, avatar on the right', (
+    tester,
+  ) async {
+    for (final direction in TextDirection.values) {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: direction,
+          child: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQueryData.fromView(View.of(context)),
+              child: MaterialApp(
+                key: ValueKey(direction),
+                builder: (_, child) =>
+                    Directionality(textDirection: direction, child: child!),
+                home: Scaffold(
+                  body: ChatMessageAnchorBar(
+                    messages: [ChatMessageModel.userMessage('only', id: 'u1')],
+                    activeAgentTurnIds: const <String>{},
+                    conversationSignature: 'normal:1',
+                    bottomInset: 72,
+                    visible: true,
+                    onJumpToEntry: (_) async => true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final button = find.byIcon(LucideIcons.galleryVerticalEnd);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      final avatar = tester.getCenter(find.byIcon(LucideIcons.user));
+      expect(tester.getCenter(button).dy - avatar.dy, closeTo(42, 1));
+      expect(avatar.dx, greaterThan(tester.getCenter(find.text('only')).dx));
+    }
+  });
+
+  testWidgets('the button leaves older messages free once scrolling rests', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    var jumps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            children: [
+              ListView(
+                controller: controller,
+                children: [
+                  for (var i = 0; i < 40; i++)
+                    GestureDetector(
+                      onTap: () => jumps++,
+                      child: SizedBox(height: 100, child: Text('row $i')),
+                    ),
+                ],
+              ),
+              ChatMessageAnchorBar(
+                messages: [ChatMessageModel.userMessage('only', id: 'u1')],
+                activeAgentTurnIds: const <String>{},
+                conversationSignature: 'normal:1',
+                bottomInset: 72,
+                visible: true,
+                scrollController: controller,
+                onJumpToEntry: (_) async => true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final spot = tester.getCenter(find.byIcon(LucideIcons.galleryVerticalEnd));
+    bool shown() => tester
+        .widgetList<IgnorePointer>(
+          find.ancestor(
+            of: find.byIcon(LucideIcons.galleryVerticalEnd),
+            matching: find.byType(IgnorePointer),
+          ),
+        )
+        .every((widget) => !widget.ignoring);
+
+    controller.jumpTo(500);
+    await tester.pump();
+    expect(shown(), isTrue);
+    await tester.pump(ChatMessageAnchorBar.restDelay);
+    await tester.pumpAndSettle();
+    expect(shown(), isFalse);
+    await tester.tapAt(spot);
+    expect(jumps, 1);
+
+    controller.jumpTo(controller.position.maxScrollExtent);
+    await tester.pump();
+    expect(shown(), isTrue);
+    await tester.pump(ChatMessageAnchorBar.restDelay);
+    await tester.pumpAndSettle();
+    expect(shown(), isTrue);
+  });
+
   testWidgets('dark mode uses a stronger scrim behind foreground anchors', (
     tester,
   ) async {
@@ -294,4 +394,64 @@ void main() {
     expect(statusOpacity, lessThan(0.6));
     expect(navigationOpacity, closeTo(statusOpacity, 0.001));
   });
+
+  for (final room in [600.0, 260.0]) {
+    testWidgets('open timeline rows do not overlap in $room px', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(360, room);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var jumped = '';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChatMessageAnchorBar(
+              messages: <ChatMessageModel>[
+                for (var i = 6; i >= 0; i--)
+                  ChatMessageModel.userMessage(
+                    'Message $i with a long first line that is cut',
+                    id: 'user-$i',
+                  ),
+              ],
+              activeAgentTurnIds: const <String>{},
+              conversationSignature: 'normal:1',
+              bottomInset: 72,
+              visible: true,
+              onJumpToEntry: (key) async {
+                jumped = key;
+                return true;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byIcon(LucideIcons.galleryVerticalEnd));
+      await tester.pumpAndSettle();
+
+      final rects = <Rect>[
+        for (var i = 2; i <= 6; i++) ...[
+          tester.getRect(find.textContaining('Message $i')),
+          tester.getRect(find.byIcon(LucideIcons.user).at(i - 2)),
+        ],
+        tester.getRect(find.byIcon(LucideIcons.galleryVerticalEnd)),
+      ];
+      for (var a = 0; a < rects.length; a++) {
+        expect(rects[a].left, greaterThanOrEqualTo(0));
+        expect(rects[a].top, greaterThanOrEqualTo(0));
+        for (var b = a + 1; b < rects.length; b++) {
+          expect(rects[a].overlaps(rects[b]), isFalse, reason: '$a over $b');
+        }
+      }
+
+      await tester.dragFrom(rects[4].center, const Offset(0, 90));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Message 0'), findsOneWidget);
+      await tester.tap(find.textContaining('Message 1'));
+      await tester.pumpAndSettle();
+      expect(jumped, contains('user-1'));
+    });
+  }
 }

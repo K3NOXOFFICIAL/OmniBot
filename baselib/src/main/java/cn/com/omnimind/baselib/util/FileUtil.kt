@@ -1,5 +1,6 @@
 package cn.com.omnimind.baselib.util
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import android.util.Log
 import java.io.File
 
@@ -43,12 +44,12 @@ object FileUtil {
                 if (isCreated) {
                     Log.i(TAG, "目录不存在，已创建：$dirPath")
                 } else {
-                    throw RuntimeException("创建目录失败：$dirPath")
+                    throw RuntimeException(t("创建目录失败：$dirPath", "Failed to create the directory: ${dirPath}"))
                 }
             }
         } catch (e: Exception) {
             e.printStackTrace()
-            throw RuntimeException("处理目录失败：${e.message}", e)
+            throw RuntimeException(t("处理目录失败：${e.message}", "Failed to process the directory: ${e.message}"), e)
         }
     }
 
@@ -62,13 +63,13 @@ object FileUtil {
             if (file.isFile) {
                 val isDeleted = file.delete()
                 if (!isDeleted) {
-                    throw RuntimeException("删除文件失败：${file.absolutePath}")
+                    throw RuntimeException(t("删除文件失败：${file.absolutePath}", "Failed to delete the file: ${file.absolutePath}"))
                 }
             } else if (file.isDirectory) {
                 clearDirectory(file)
                 val isDeleted = file.delete()
                 if (!isDeleted) {
-                    throw RuntimeException("删除子目录失败：${file.absolutePath}")
+                    throw RuntimeException(t("删除子目录失败：${file.absolutePath}", "Failed to delete the subdirectory: ${file.absolutePath}"))
                 }
             }
         }
@@ -81,3 +82,5 @@ object FileUtil {
         }
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

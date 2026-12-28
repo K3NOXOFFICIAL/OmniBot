@@ -83,6 +83,10 @@ internal data class AgentProviderMappingInput(
     val harnessAdapter: AcpHarnessAdapter = AcpHarnessAdapters.standard,
     /** Selected Provider metadata for offline settings; never a launch credential. */
     val providerProfile: ModelProviderProfile? = null,
+    /** Config home of a duplicated setup; null keeps the Harness default. */
+    val home: String? = null,
+    /** Context limit the user set for [model]; null keeps the Harness default. */
+    val contextLimit: Int? = null,
 ) {
     val usesHostManagedProvider: Boolean
         get() = provider?.isHostManaged == true || ChatGptOAuthProvider.isOAuth(providerProfile?.sourceType)
@@ -118,16 +122,17 @@ internal interface AgentConfigFileAccess {
 /**
  * Merge user launch options with the canonical Provider mapping.
  *
- * Only profiles using the shared Provider reserve its credential/model keys.
+ * Harnesses built for the shared Provider reserve its credential/model keys,
+ * also while signed in on their own: a stale key would override that sign-in.
  * Custom ACP agents own their configuration, including those environment keys.
  */
 internal fun mergeAcpLaunchEnvironment(
     profile: AcpAgentProfile,
     providerEnvironment: Map<String, String>,
 ): Map<String, String> = buildMap {
-    val usesSharedProvider = AcpAgentProfileStore.usesSharedProvider(profile)
+    val reservesProviderKeys = profile.officialRuntime?.usesSharedProvider == true
     profile.environment.forEach { (key, value) ->
-        if (!usesSharedProvider ||
+        if (!reservesProviderKeys ||
             (key !in PROVIDER_OWNED_ENVIRONMENT_KEYS &&
                 !key.startsWith(PROVIDER_HEADER_ENV_PREFIX))
         ) {
@@ -174,6 +179,18 @@ private val PROVIDER_OWNED_ENVIRONMENT_KEYS = setOf(
     "OMNIBOT_PI_PROVIDER_BASE_URL",
 )
 private const val PROVIDER_HEADER_ENV_PREFIX = "OMNIBOT_PROVIDER_HEADER_"
+private val SECRET_ENV_NAME = Regex(".*(KEY|TOKEN|SECRET|PASSWORD)", RegexOption.IGNORE_CASE)
+
+/** Credential values of a launch environment, for exact redaction of its diagnostics. */
+internal fun launchEnvironmentSecrets(environment: Map<String, String>): List<String> =
+    environment.flatMap { (name, value) ->
+        when {
+            name.startsWith(PROVIDER_HEADER_ENV_PREFIX) || SECRET_ENV_NAME.matches(name) -> listOf(value)
+            // Kimi and Pi take all headers in one variable, as lines or as JSON.
+            name.endsWith("_HEADERS") -> value.split(Regex("[\"\\n]+|:\\s+"))
+            else -> emptyList()
+        }
+    }
 
 internal interface AgentConfigAdapter {
     fun map(input: AgentProviderMappingInput): AgentProviderMapping
@@ -187,6 +204,13 @@ internal interface AgentConfigAdapter {
         input: AgentProviderMappingInput,
         args: Map<String, Any?>,
         providerModels: List<ProviderModelOption> = emptyList(),
+    ): List<AgentConfigWrite> = emptyList()
+
+    /** Changes one key of the Harness settings file, read again right before the write. */
+    suspend fun settingConfigWrites(
+        input: AgentProviderMappingInput,
+        edit: AgentConfigSettingEdit,
+        access: AgentConfigFileAccess,
     ): List<AgentConfigWrite> = emptyList()
 
     fun launchConfigWrites(
@@ -241,6 +265,15 @@ internal object AgentConfigAdapterRegistry {
                 providerModels = providerModels,
             )
             .orEmpty()
+    }
+
+    suspend fun settingConfigWrites(
+        input: AgentProviderMappingInput,
+        edit: AgentConfigSettingEdit,
+        access: AgentConfigFileAccess,
+    ): List<AgentConfigWrite> {
+        val normalizedInput = input.normalized()
+        return adapterFor(normalizedInput)?.settingConfigWrites(normalizedInput, edit, access).orEmpty()
     }
 
     fun launchConfigWrites(
@@ -427,7 +460,7 @@ internal fun buildCodexModelCatalogJson(
                 addProperty("include_plugin_usage_instructions", false)
                 addProperty("include_apps_usage_instructions", false)
                 addProperty("supports_reasoning_summary_parameter", false)
-                add("default_reasoning_summary", JsonNull.INSTANCE)
+                // No default_reasoning_summary: Codex refuses a null there and then ignores its whole config.
                 addProperty("support_verbosity", false)
                 add("default_verbosity", JsonNull.INSTANCE)
                 add("apply_patch_tool_type", JsonNull.INSTANCE)

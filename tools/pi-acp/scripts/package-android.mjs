@@ -65,7 +65,7 @@ const asset = join(repo, "app/src/main/assets/acp/install/pi.sh");
 const catalogPath = join(repo, "app/src/main/assets/acp/agents.json");
 const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
 const entry = catalog.agents.find((entry) => entry.id === "pi-acp");
-const revision = `pi-1.4.0-${digest}`;
+const revision = `pi-1.11.0-${digest}`;
 if (process.argv.includes("--check")) {
   if (!matchesAndroidInstaller(readFileSync(asset, "utf8"), installer, archive) || entry.runtime.preparationRevision !== revision) {
     throw new Error("Pi Android asset is stale. Run npm run package:android in tools/pi-acp.");

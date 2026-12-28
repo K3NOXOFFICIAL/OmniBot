@@ -1,3 +1,4 @@
+import 'package:ui/l10n/l10n.dart';
 import 'package:ui/widgets/omni_adaptive_layout.dart';
 import 'package:ui/widgets/conversation_model_selector.dart';
 import 'package:ui/core/router/go_router_manager.dart';
@@ -10,6 +11,8 @@ import 'package:ui/widgets/flclash/popup.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:ui/features/home/pages/agent/agent_settings_catalog.dart';
+import 'package:ui/features/home/pages/agent/agent_setup_actions.dart';
 import 'package:ui/services/agent_runtime_service.dart';
 import 'package:ui/services/model_provider_config_service.dart';
 import 'package:ui/services/scene_model_config_service.dart';
@@ -120,7 +123,7 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
         throw StateError('Unknown ACP Agent: ${widget.agentId}');
       }
       Map<String, dynamic> payload = const {};
-      if (agent.builtIn && agent.configurationAvailable) {
+      if (agent.hasHarnessConfig && agent.configurationAvailable) {
         payload = await AgentRuntimeService.readAgentConfig(agent.id);
       }
       if (!mounted) return;
@@ -131,16 +134,17 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
         _distributionId = catalog.distributionId;
         _kind = !agent.configurationAvailable
             ? ''
-            : agent.builtIn
-            ? (payload['kind']?.toString() ?? '')
+            : agent.hasHarnessConfig
+            ? payload['kind']?.toString() ?? ''
             : 'profile';
         _loading = false;
         _error = null;
       });
-      if (agent.builtIn &&
+      if (agent.hasHarnessConfig &&
           agent.configurationAvailable &&
           _kind != 'na-cloud' &&
-          _kind != 'antigravity') {
+          _kind != 'antigravity' &&
+          !agent.ownLogin) {
         unawaited(_loadSharedModelSelection());
       }
     } catch (error) {
@@ -433,47 +437,50 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
   Future<void> _deleteCustomAgent() async {
     final agent = _agent;
     if (agent == null || agent.builtIn || _saving) return;
-    final confirmed = await showSettingsDetailSheet<bool>(
-      context: context,
-      builder: (sheetContext) => SettingsDetailSheet(
-        title: _text('删除 Agent？', 'Delete Agent?'),
-        body: Text(
-          _text(
-            '将删除“${agent.name}”的配置，不会卸载对应命令。',
-            'This removes “${agent.name}” without uninstalling its command.',
-          ),
-        ),
-        actions: [
-          TextButton(
-            style: settingsDetailSheetActionStyle(sheetContext),
-            onPressed: () => Navigator.of(sheetContext).pop(false),
-            child: Text(_text('取消', 'Cancel')),
-          ),
-          TextButton(
-            style: settingsDetailSheetActionStyle(
-              sheetContext,
-              foregroundColor: const Color(0xFFE05252),
-            ),
-            onPressed: () => Navigator.of(sheetContext).pop(true),
-            child: Text(_text('删除', 'Delete')),
-          ),
-        ],
-      ),
+    final catalog = await deleteAgentSetup(context, agent, english: _english);
+    if (catalog != null && mounted) Navigator.of(context).pop(true);
+  }
+
+  Future<void> _duplicateAgent() async {
+    final agent = _agent;
+    if (agent == null || _saving) return;
+    final catalog = await duplicateAgentSetup(
+      context,
+      agent,
+      english: _english,
     );
-    if (confirmed != true) return;
+    if (catalog != null && mounted) setState(() => _changed = true);
+  }
+
+  Future<void> _setOwnLogin(bool enabled) async {
+    final agent = _agent;
+    if (agent == null || _saving) return;
     setState(() => _saving = true);
-    try {
-      await AgentRuntimeService.deleteAgent(agent.id);
-      if (!mounted) return;
-      Navigator.of(context).pop(true);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _error = error.toString();
-      });
-      showToast(error.toString(), type: ToastType.error);
-    }
+    final catalog = await setAgentOwnLogin(
+      agent,
+      enabled: enabled,
+      english: _english,
+    );
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      if (catalog != null) _changed = true;
+    });
+    if (catalog != null) await _load();
+  }
+
+  Future<void> _renameAgent() async {
+    final agent = _agent;
+    if (agent == null || agent.builtIn || _saving) return;
+    final catalog = await renameAgentSetup(context, agent, english: _english);
+    if (catalog == null || !mounted) return;
+    setState(() {
+      _agent = catalog.agents.firstWhere(
+        (candidate) => candidate.id == agent.id,
+        orElse: () => agent,
+      );
+      _changed = true;
+    });
   }
 
   bool get _canManageBuiltInPackage {
@@ -502,7 +509,11 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
           value: 'reinstall',
           child: Row(
             children: [
-              Icon(LucideIcons.rotateCw, size: 16, color: palette.textSecondary),
+              Icon(
+                LucideIcons.rotateCw,
+                size: 16,
+                color: palette.textSecondary,
+              ),
               const SizedBox(width: 10),
               Expanded(child: Text(_text('重新安装', 'Reinstall'))),
             ],
@@ -585,7 +596,10 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
     final distributionId = _distributionId?.trim();
     if (distributionId == null || distributionId.isEmpty) {
       showToast(
-        _text('无法确认当前终端环境，请刷新后重试。', 'Could not determine the active terminal environment.'),
+        _text(
+          '无法确认当前终端环境，请刷新后重试。',
+          'Could not determine the active terminal environment.',
+        ),
         type: ToastType.error,
       );
       return;
@@ -660,7 +674,7 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
       // Built-in Agent configuration does not mutate the catalog entry, so it
       // does not need to intercept system back just to return `_changed`.
       // A poppable route also lets the shared pointer gesture return.
-      canPop: _agent?.builtIn == true,
+      canPop: _agent?.builtIn == true && !_changed,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _close();
       },
@@ -673,6 +687,34 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
           frostedBackdrop: true,
           onBackPressed: _close,
           actions: [
+            if (_agent?.ownLoginAvailable == true)
+              IconButton(
+                key: const Key('agent-config-own-login'),
+                tooltip: _text('使用 Claude 登录', 'Sign in with Claude'),
+                onPressed: _saving ? null : () => _setOwnLogin(true),
+                icon: const Icon(LucideIcons.logIn),
+              ),
+            if (_agent?.ownLogin == true)
+              IconButton(
+                key: const Key('agent-config-shared-provider'),
+                tooltip: _text('改用应用的模型提供商', 'Use the app Provider'),
+                onPressed: _saving ? null : () => _setOwnLogin(false),
+                icon: const Icon(LucideIcons.unplug),
+              ),
+            if (_agent?.duplicable == true)
+              IconButton(
+                key: const Key('agent-config-duplicate'),
+                tooltip: _text('创建副本', 'Duplicate'),
+                onPressed: _saving ? null : _duplicateAgent,
+                icon: const Icon(LucideIcons.copy),
+              ),
+            if (_agent?.builtIn == false)
+              IconButton(
+                key: const Key('agent-config-rename'),
+                tooltip: _text('重命名', 'Rename'),
+                onPressed: _saving ? null : _renameAgent,
+                icon: const Icon(LucideIcons.pencil),
+              ),
             if (_agent?.builtIn == false)
               IconButton(
                 tooltip: _text('删除 Agent', 'Delete Agent'),
@@ -685,6 +727,7 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
                 child: Center(
                   child: Builder(
                     builder: (buttonContext) => OmniCircleButton(
+                      size: 40,
                       key: Key('agent-config-more-${widget.agentId}'),
                       icon: LucideIcons.ellipsis,
                       tooltip: _text('更多操作', 'More actions'),
@@ -714,54 +757,54 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
                         const EdgeInsets.fromLTRB(22, 12, 22, 28),
                         includeTop: true,
                       ),
-                    children: [
-                      SettingsSectionTitle(
-                        label: _pageTitle,
-                        subtitle: _pageSubtitle,
-                      ),
-                      OmniSettingsCard(
-                        padding: const EdgeInsets.all(16),
-                        child: _buildEditor(),
-                      ),
-                      if (_error != null) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          _error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                            fontSize: 12,
-                          ),
+                      children: [
+                        SettingsSectionTitle(
+                          label: _pageTitle,
+                          subtitle: _pageSubtitle,
                         ),
-                      ],
-                      if (_kind.isNotEmpty) ...[
-                        const SizedBox(height: 18),
-                        FilledButton.icon(
-                          key: const Key('agent-config-save'),
-                          onPressed:
-                              _saving ||
-                                  (_kind == 'na-cloud' &&
-                                      !_naDevelopment &&
-                                      !_naSignedIn)
-                              ? null
-                              : _save,
-                          icon: _saving
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(LucideIcons.save),
-                          label: Text(
-                            _kind == 'na-cloud' && !_naDevelopment
-                                ? _text('连接我的云端空间', 'Connect my workspace')
-                                : _text('保存配置', 'Save configuration'),
-                          ),
+                        OmniSettingsCard(
+                          padding: const EdgeInsets.all(16),
+                          child: _buildEditor(),
                         ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            _error!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                        if (_kind.isNotEmpty) ...[
+                          const SizedBox(height: 18),
+                          FilledButton.icon(
+                            key: const Key('agent-config-save'),
+                            onPressed:
+                                _saving ||
+                                    (_kind == 'na-cloud' &&
+                                        !_naDevelopment &&
+                                        !_naSignedIn)
+                                ? null
+                                : _save,
+                            icon: _saving
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(LucideIcons.save),
+                            label: Text(
+                              _kind == 'na-cloud' && !_naDevelopment
+                                  ? _text('连接我的云端空间', 'Connect my workspace')
+                                  : _text('保存配置', 'Save configuration'),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
+                    ),
             ),
           ),
         ),
@@ -943,7 +986,9 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
       _antigravityAuthUrl = null;
       _oauthCodeController.clear();
     });
-    unawaited(AgentRuntimeService.cancelAgentAuthLogin(agent.id, loginId: loginId));
+    unawaited(
+      AgentRuntimeService.cancelAgentAuthLogin(agent.id, loginId: loginId),
+    );
   }
 
   Future<void> _logoutAntigravity() async {
@@ -1058,7 +1103,8 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
                   : 'Google API Key',
               border: const OutlineInputBorder(),
               suffixIcon: IconButton(
-                onPressed: () => setState(() => _obscureApiKey = !_obscureApiKey),
+                onPressed: () =>
+                    setState(() => _obscureApiKey = !_obscureApiKey),
                 icon: Icon(
                   _obscureApiKey ? LucideIcons.eye : LucideIcons.eyeOff,
                   size: 18,
@@ -1072,7 +1118,9 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
           Row(
             children: [
               Icon(
-                _antigravitySignedIn ? LucideIcons.circleCheck : LucideIcons.circleAlert,
+                _antigravitySignedIn
+                    ? LucideIcons.circleCheck
+                    : LucideIcons.circleAlert,
                 size: 16,
                 color: _antigravitySignedIn
                     ? const Color(0xFF2E9E5B)
@@ -1134,7 +1182,10 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
               controller: _oauthCodeController,
               enabled: !_antigravityAuthBusy,
               decoration: InputDecoration(
-                labelText: _text('授权码 / 回调链接', 'Authorization code / callback URL'),
+                labelText: _text(
+                  '授权码 / 回调链接',
+                  'Authorization code / callback URL',
+                ),
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -1143,13 +1194,17 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
               children: [
                 FilledButton(
                   key: const Key('antigravity-oauth-submit'),
-                  onPressed: _antigravityAuthBusy ? null : _submitAntigravityLoginCode,
+                  onPressed: _antigravityAuthBusy
+                      ? null
+                      : _submitAntigravityLoginCode,
                   child: Text(_text('完成登录', 'Complete sign-in')),
                 ),
                 const SizedBox(width: 8),
                 TextButton(
                   key: const Key('antigravity-oauth-cancel'),
-                  onPressed: _antigravityAuthBusy ? null : _cancelAntigravityLogin,
+                  onPressed: _antigravityAuthBusy
+                      ? null
+                      : _cancelAntigravityLogin,
                   child: Text(_text('取消', 'Cancel')),
                 ),
                 if (_antigravityAuthUrl != null) ...[
@@ -1158,7 +1213,9 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
                     onPressed: () {
                       final uri = Uri.tryParse(_antigravityAuthUrl!);
                       if (uri != null) {
-                        unawaited(launchUrl(uri, mode: LaunchMode.externalApplication));
+                        unawaited(
+                          launchUrl(uri, mode: LaunchMode.externalApplication),
+                        );
                       }
                     },
                     child: Text(_text('重新打开链接', 'Reopen link')),
@@ -1262,7 +1319,7 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
   Widget _buildCodexEditor() {
     return Column(
       children: [
-        _buildSharedProviderModelSelector(),
+        if (_agent?.ownLogin != true) _buildSharedProviderModelSelector(),
         const SizedBox(height: 12),
         Text(
           _text(
@@ -1325,7 +1382,10 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
           decoration: decoration,
           child: Text(
             _sharedModelLoading
-                ? _text('正在加载 Provider…', 'Loading Providers…')
+                ? _text(
+                    context.trLegacy('正在加载 Provider…'),
+                    'Loading Providers…',
+                  )
                 : label,
             key: _sharedModelContentKey,
             maxLines: 1,
@@ -1336,11 +1396,42 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
     );
   }
 
+  Future<void> _openSettings() async {
+    final before = _contentController.text;
+    await GoRouterManager.pushForResult<void>(
+      '/home/agent_settings/${Uri.encodeComponent(widget.agentId)}',
+    );
+    final config = await AgentRuntimeService.readAgentConfig(widget.agentId);
+    // Text typed here stays; it is only replaced while it is the loaded file.
+    if (!mounted || _contentController.text != before || _changed) return;
+    if (_kind == 'profile') return;
+    _contentController.text = config['content']?.toString() ?? '';
+    _configRevision = (config['revision'] as num?)?.toInt() ?? _configRevision;
+  }
+
+  List<Widget> _buildSettingsEntry() => [
+    if (hasAgentSettings(_agent?.baseHarnessId ?? widget.agentId)) ...[
+      OmniSettingsGroup(
+        children: [
+          OmniSettingsTile(
+            tileKey: const Key('agent-config-settings'),
+            icon: LucideIcons.slidersHorizontal,
+            title: _text('设置', 'Settings'),
+            translateText: false,
+            onTap: _saving ? null : _openSettings,
+          ),
+        ],
+      ),
+      const SizedBox(height: 14),
+    ],
+  ];
+
   Widget _buildRawFileEditor() {
     return Column(
       children: [
-        _buildSharedProviderModelSelector(),
+        if (_agent?.ownLogin != true) _buildSharedProviderModelSelector(),
         const SizedBox(height: 14),
+        ..._buildSettingsEntry(),
         TextField(
           key: const Key('agent-raw-config-content'),
           controller: _contentController,
@@ -1372,6 +1463,7 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
   Widget _buildProfileEditor() {
     return Column(
       children: [
+        ..._buildSettingsEntry(),
         TextField(
           controller: _commandController,
           decoration: InputDecoration(

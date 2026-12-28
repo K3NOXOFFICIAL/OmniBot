@@ -62,6 +62,92 @@ class AppLocalizationsAr extends AppLocalizations {
   String get themeModeSystem => 'النظام';
 
   @override
+  String get themePresetTitle => 'سمة جاهزة';
+
+  @override
+  String get themePresetSubtitle => 'مظهر كامل للوضعين الفاتح والداكن';
+
+  @override
+  String get themePresetOriginal => 'الأصلي';
+
+  @override
+  String get themePresetTrueBlack => 'أسود خالص';
+
+  @override
+  String get themePresetPink => 'وردي';
+
+  @override
+  String get themePresetOcean => 'محيط';
+
+  @override
+  String get themePresetForest => 'غابة';
+
+  @override
+  String get themePresetSunset => 'غروب';
+
+  @override
+  String get themeAccentTitle => 'لون التمييز';
+
+  @override
+  String get themeAccentSubtitle => 'يتكيف السطوع ليبقى النص مقروءًا';
+
+  @override
+  String get themeAccentHexLabel => 'لون سداسي عشري';
+
+  @override
+  String get themeAccentHexError => 'أدخل 6 خانات سداسية عشرية، مثل #2C7FEB';
+
+  @override
+  String get themeResetTitle => 'إعادة السمة إلى الافتراضي';
+
+  @override
+  String get lookTextScaleTitle => 'حجم نص الواجهة';
+
+  @override
+  String get lookTextScaleSubtitle =>
+      'يغيّر حجم كل نصوص التطبيق إضافةً إلى حجم خط أندرويد';
+
+  @override
+  String get lookSpacingTitle => 'تباعد الرسائل';
+
+  @override
+  String get lookSpacingSubtitle => 'المسافة بين رسائل المحادثة';
+
+  @override
+  String get lookSpacingComfortable => 'مريح';
+
+  @override
+  String get lookSpacingCompact => 'مضغوط';
+
+  @override
+  String get lookBubbleRadiusTitle => 'زوايا الفقاعات';
+
+  @override
+  String get lookBubbleRadiusSubtitle => 'استدارة زوايا رسائلك';
+
+  @override
+  String get lookCodeSizeTitle => 'حجم نص كتل الشيفرة';
+
+  @override
+  String get lookCodeSizeSubtitle => 'نسبةً إلى حجم نص المحادثة';
+
+  @override
+  String get lookShowTokensTitle => 'إظهار استهلاك الرموز';
+
+  @override
+  String get lookShowTokensSubtitle =>
+      'أعداد الإدخال والإخراج والتخزين المؤقت أسفل الإجابات';
+
+  @override
+  String get lookShowTimesTitle => 'إظهار أوقات الإجابات';
+
+  @override
+  String get lookShowTimesSubtitle => 'المدة ووقت الانتهاء أسفل الإجابات';
+
+  @override
+  String get lookResetTitle => 'إعادة النص ومظهر المحادثة إلى الافتراضي';
+
+  @override
   String get languageTitle => 'اللغة';
 
   @override
@@ -153,6 +239,27 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get settingsHideRecentsSubtitle =>
       'إخفاء التطبيق من قائمة المهام الحديثة عند التفعيل';
+
+  @override
+  String get settingsAssistantTitle => 'المساعد الرقمي الافتراضي';
+
+  @override
+  String get settingsAssistantSubtitle =>
+      'تشغيل المساعد الصوتي بإيماءة النظام أو الزر';
+
+  @override
+  String get settingsAssistantSelected => 'محدد';
+
+  @override
+  String get settingsAssistantNotSelected => 'غير محدد';
+
+  @override
+  String get settingsAssistantNote =>
+      'يمنح Android المساعد الرقمي الافتراضي أذونات الرسائل القصيرة وسجل المكالمات. لا تتوفر كلمة تنبيه صوتية.';
+
+  @override
+  String get settingsAssistantOpenFailed =>
+      'تعذر فتح إعدادات المساعد في النظام';
 
   @override
   String get settingsRecentConversationsOnlyTitle =>
@@ -1014,9 +1121,84 @@ class AppLocalizationsAr extends AppLocalizations {
       'أدخل رابط Base URL بصيغة http(s) صالحة';
 
   @override
+  String get modelProviderAdvancedSummary =>
+      'عنوان الطلب والترويسات المخصصة وخيارات الطلب';
+
+  @override
+  String get modelProviderRequestOptions => 'خيارات الطلب';
+
+  @override
+  String get modelProviderRequestOptionDefault =>
+      'اتركه فارغاً لاستخدام القيمة الافتراضية';
+
+  @override
+  String get modelProviderRequestOptionsFixHint =>
+      'افتح الإعدادات المتقدمة وصحّح القيمة ثم احفظ.';
+
+  @override
+  String get modelProviderExtraBodyLabel => 'حقول إضافية للطلب (JSON)';
+
+  @override
+  String get modelProviderExtraBodyHelper =>
+      'تُضاف إلى كل طلب يُرسل إلى هذا المزود، وتُخزَّن مشفّرة.';
+
+  @override
+  String get modelProviderExtraBodyUnreadable =>
+      'تعذّر تحميل الحقول المحفوظة. اتركه فارغاً للإبقاء عليها.';
+
+  @override
+  String get modelProviderExtraBodyInvalid =>
+      'يجب أن تكون الحقول الإضافية كائن JSON صالحاً';
+
+  @override
+  String modelProviderExtraBodyReserved(Object keys) {
+    return 'لا يمكن تعيين هذه الحقول هنا: $keys';
+  }
+
+  @override
+  String get modelProviderTimeoutLabel => 'المهلة (بالثواني)';
+
+  @override
+  String get modelProviderTimeoutInvalid =>
+      'يجب أن تكون المهلة عدداً صحيحاً من 1 إلى 3600';
+
+  @override
+  String get modelProviderMaxRetriesLabel => 'الحد الأقصى لإعادة المحاولة';
+
+  @override
+  String get modelProviderMaxRetriesInvalid =>
+      'يجب أن يكون الحد الأقصى لإعادة المحاولة عدداً صحيحاً من 0 إلى 5';
+
+  @override
   String modelProviderFetchedModels(Object count) {
     return 'تم جلب $count نموذجاً';
   }
+
+  @override
+  String modelProviderFetchingElapsed(int seconds) {
+    return 'جارٍ جلب النماذج… $seconds ث';
+  }
+
+  @override
+  String get modelProviderFetchOutdated => 'تغيّر الاتصال أثناء الجلب';
+
+  @override
+  String get modelProviderFetchAgain => 'إعادة الجلب';
+
+  @override
+  String get modelProviderListHelp => 'يعرض ما يرسله المزوّد لهذا المفتاح.';
+
+  @override
+  String modelProviderEnableManyTitle(int count) {
+    return 'تفعيل $count نموذج؟';
+  }
+
+  @override
+  String get modelProviderEnableManyMessage =>
+      'ستكون متاحة في المشاهد والدردشة.';
+
+  @override
+  String get modelProviderEnableManyConfirm => 'تفعيل';
 
   @override
   String modelProviderFetchFailed(Object error) {
@@ -1603,6 +1785,142 @@ class AppLocalizationsAr extends AppLocalizations {
   String get workspaceMemoryMd => 'MEMORY.md (الذاكرة طويلة المدى)';
 
   @override
+  String get personalizationTitle => 'الشخصية والتعليمات';
+
+  @override
+  String get personalizationSubtitle => 'اختر كيف يجيبك الوكلاء';
+
+  @override
+  String get personalizationAppliesNote =>
+      'يسري بدءاً من رسالتك التالية، في الجلسات الجديدة والحالية.';
+
+  @override
+  String get personalizationLoadFailed => 'فشل تحميل إعدادات الشخصية';
+
+  @override
+  String get personalizationRetry => 'إعادة المحاولة';
+
+  @override
+  String get personalizationSave => 'حفظ';
+
+  @override
+  String get personalizationSaved => 'تم حفظ إعدادات الشخصية';
+
+  @override
+  String get personalizationSaveFailed =>
+      'لم يتم الحفظ. تغييراتك ما زالت هنا؛ حاول مرة أخرى.';
+
+  @override
+  String get personalizationGlobalSection => 'جميع الوكلاء';
+
+  @override
+  String get personalizationPreset => 'شخصية جاهزة';
+
+  @override
+  String get personalizationPresetBalanced => 'متوازن';
+
+  @override
+  String get personalizationPresetConcise => 'موجز';
+
+  @override
+  String get personalizationPresetFriendly => 'ودود';
+
+  @override
+  String get personalizationPresetCriticalReviewer => 'مراجع ناقد';
+
+  @override
+  String get personalizationPresetTeacher => 'معلم';
+
+  @override
+  String get personalizationPersonality => 'وصفك الخاص';
+
+  @override
+  String get personalizationPersonalityHint =>
+      'مثال: فضولي، هادئ، بحس فكاهة جاف';
+
+  @override
+  String get personalizationTone => 'النبرة';
+
+  @override
+  String get personalizationToneNeutral => 'محايدة';
+
+  @override
+  String get personalizationToneWarm => 'دافئة';
+
+  @override
+  String get personalizationToneDirect => 'مباشرة';
+
+  @override
+  String get personalizationToneFormal => 'رسمية';
+
+  @override
+  String get personalizationLength => 'طول الإجابة';
+
+  @override
+  String get personalizationLengthShort => 'قصيرة';
+
+  @override
+  String get personalizationLengthMedium => 'متوسطة';
+
+  @override
+  String get personalizationLengthDetailed => 'مفصلة';
+
+  @override
+  String get personalizationLanguage => 'لغة الإجابة';
+
+  @override
+  String get personalizationLanguageHint => 'مثال: العربية';
+
+  @override
+  String get personalizationInstructions => 'تعليمات مخصصة';
+
+  @override
+  String get personalizationInstructionsHint =>
+      'ما الذي يجب أن يعرفه الوكلاء أو يفعلوه دائماً؟';
+
+  @override
+  String get personalizationNotSet => 'غير محدد';
+
+  @override
+  String get personalizationUseGlobal => 'مثل جميع الوكلاء';
+
+  @override
+  String get personalizationOverridesSection => 'لكل وكيل';
+
+  @override
+  String get personalizationOverridesNote =>
+      'الحقول الفارغة تستخدم إعدادات جميع الوكلاء.';
+
+  @override
+  String get personalizationOverrideActive => 'له إعداداته الخاصة';
+
+  @override
+  String get personalizationOverrideClear => 'مسح الإعدادات الخاصة';
+
+  @override
+  String personalizationOverrideLimit(Object count) {
+    return 'يمكن أن يكون لـ $count وكيلاً كحد أقصى إعدادات خاصة.';
+  }
+
+  @override
+  String get personalizationAgentsLoadFailed => 'تعذر تحميل قائمة الوكلاء.';
+
+  @override
+  String get personalizationTooLong => 'النص طويل جداً. اختصره للحفظ.';
+
+  @override
+  String get personalizationUnsavedTitle => 'تجاهل التغييرات؟';
+
+  @override
+  String get personalizationUnsavedBody => 'لم يتم حفظ تغييراتك.';
+
+  @override
+  String get personalizationKeepEditing => 'متابعة التحرير';
+
+  @override
+  String get personalizationDiscard => 'تجاهل';
+
+  @override
   String get alpineNodeJs => 'بيئة تشغيل Node.js';
 
   @override
@@ -1648,19 +1966,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get alpineDetectFailed => 'فشل فحص بيئة الطرفية';
 
   @override
-  String get alpineBootTasksLoadFailed => 'فشل تحميل مهام بدء التشغيل';
+  String get alpineBootTasksLoadFailed => 'تعذر تحميل الخدمات';
 
   @override
   String get alpineConfigOpenFailed => 'فشل فتح إعدادات بيئة الطرفية';
 
   @override
-  String get alpineBootTaskAdded => 'تمت إضافة مهمة بدء التشغيل';
+  String get alpineBootTaskAdded => 'تمت إضافة الخدمة';
 
   @override
-  String get alpineBootTaskUpdated => 'تم تحديث مهمة بدء التشغيل';
+  String get alpineBootTaskUpdated => 'تم تحديث الخدمة';
 
   @override
-  String get alpineBootTaskSaveFailed => 'فشل حفظ مهمة بدء التشغيل';
+  String get alpineBootTaskSaveFailed => 'تعذر حفظ الخدمة';
 
   @override
   String get alpineBootEnabled => 'تم تفعيل التشغيل التلقائي عند فتح التطبيق';
@@ -1669,10 +1987,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get alpineBootDisabled => 'تم تعطيل التشغيل التلقائي';
 
   @override
-  String get alpineBootTaskUpdateFailed => 'فشل تحديث المهمة';
+  String get alpineBootTaskUpdateFailed => 'تعذر تحديث الخدمة';
 
   @override
-  String get alpineDeleteBootTask => 'حذف مهمة بدء التشغيل';
+  String get alpineDeleteBootTask => 'حذف الخدمة';
 
   @override
   String alpineDeleteBootTaskMsg(Object name) {
@@ -1680,16 +1998,16 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get alpineBootTaskDeleted => 'تم حذف مهمة بدء التشغيل';
+  String get alpineBootTaskDeleted => 'تم حذف الخدمة';
 
   @override
-  String get alpineBootTaskDeleteFailed => 'فشل حذف المهمة';
+  String get alpineBootTaskDeleteFailed => 'تعذر حذف الخدمة';
 
   @override
   String get alpineCommandSent => 'تم إرسال أمر البدء';
 
   @override
-  String get alpineStartFailed => 'فشل بدء المهمة';
+  String get alpineStartFailed => 'تعذر بدء الخدمة';
 
   @override
   String get alpineDetecting => 'جارٍ فحص البيئة';
@@ -1712,24 +2030,24 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get alpineBootTasks => 'مهام بدء التشغيل';
+  String get alpineBootTasks => 'الخدمات';
 
   @override
   String get alpineBootTasksDesc =>
-      'عند فتح Omnibot، يتم فحص المهام المفعلة في الخلفية وتُبدأ الأوامر في جلسة ReTerminal المقابلة. مناسبة للخدمات المستمرة.';
+      'أوامر تستمر في العمل داخل الطرفية. تبدأ الخدمات المفعلة عند فتح Omnibot.';
 
   @override
-  String get alpineAddTask => 'إضافة مهمة';
+  String get alpineAddTask => 'إضافة خدمة';
 
   @override
   String get alpineOpenTerminal => 'فتح الطرفية';
 
   @override
   String get alpineNoTasksDesc =>
-      'لا توجد مهام. يمكنك إضافة أوامر مستمرة مثل `python app.py` أو `node server.js` أو `./start.sh`.';
+      'لا توجد خدمات بعد. أضف أمرا يجب أن يستمر في العمل، مثل `python app.py` أو `node server.js`.';
 
   @override
-  String get alpineBootOnAppOpen => 'البدء بعد فتح التطبيق عند التشغيل';
+  String get alpineBootOnAppOpen => 'تبدأ مع التطبيق';
 
   @override
   String get alpineNotEnabled => 'غير مفعل';
@@ -1738,7 +2056,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get alpineRunning => 'قيد التشغيل';
 
   @override
-  String get alpineStartNow => 'ابدأ الآن';
+  String get alpineStartNow => 'بدء';
 
   @override
   String get alpineEdit => 'تعديل';
@@ -1750,19 +2068,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get alpineVersionNotFound => 'غير مكتشف';
 
   @override
-  String get alpineTaskNameHint => 'أدخل اسم المهمة';
+  String get alpineTaskNameHint => 'أدخل اسم الخدمة';
 
   @override
   String get alpineCommandHint => 'أدخل أمر البدء';
 
   @override
-  String get alpineEditBootTask => 'تعديل مهمة بدء التشغيل';
+  String get alpineEditBootTask => 'تعديل الخدمة';
 
   @override
-  String get alpineAddBootTask => 'إضافة مهمة بدء التشغيل';
+  String get alpineAddBootTask => 'إضافة خدمة';
 
   @override
-  String get alpineTaskName => 'اسم المهمة';
+  String get alpineTaskName => 'اسم الخدمة';
 
   @override
   String get alpineTaskNameExample => 'مثال: خدمة API محلية';
@@ -1820,7 +2138,212 @@ class AppLocalizationsAr extends AppLocalizations {
   String get homeDrawerScheduled => 'مجدول';
 
   @override
+  String get agentGroupChatYou => 'أنت';
+
+  @override
+  String get agentGroupChatFormerMember => 'عضو سابق';
+
+  @override
+  String get agentGroupChatEmpty => 'لا توجد رسائل بعد. اكتب شيئًا للبدء.';
+
+  @override
+  String get agentGroupChatInputHint => 'راسل المجموعة، واستخدم @ للإشارة';
+
+  @override
+  String get agentGroupChatSend => 'إرسال';
+
+  @override
+  String agentGroupChatAnswering(String name) {
+    return '$name يجيب الآن';
+  }
+
+  @override
+  String agentGroupChatTurns(int used, int max) {
+    return '$used من $max أدوار';
+  }
+
+  @override
+  String get agentGroupChatStop => 'إيقاف';
+
+  @override
+  String get agentGroupChatResume => 'استئناف';
+
+  @override
+  String agentGroupChatConsent(String name) {
+    return 'الرد التالي من $name، وهو وكيل مختلف. سيتلقى رسائل قد تحتوي على بيانات شخصية. الضغط على «استئناف» يسمح بذلك حتى رسالتك التالية.';
+  }
+
+  @override
+  String agentGroupChatApproval(String name) {
+    return '$name بانتظار موافقتك';
+  }
+
+  @override
+  String get agentGroupChatOpenConversation => 'فتح المحادثة';
+
+  @override
+  String agentGroupChatPassed(String name) {
+    return 'ليس لدى $name ما يضيفه';
+  }
+
+  @override
+  String get agentGroupChatMessageFailed => 'فشلت هذه الرسالة.';
+
+  @override
+  String get agentGroupChatMute => 'كتم';
+
+  @override
+  String get agentGroupChatUnmute => 'إلغاء الكتم';
+
+  @override
+  String get agentGroupChatRename => 'إعادة تسمية';
+
+  @override
+  String get agentGroupChatRemove => 'إزالة';
+
+  @override
+  String agentGroupChatRemoveConfirm(String name) {
+    return 'هل تريد إزالة $name من المجموعة؟ ستُؤرشف محادثة العضو.';
+  }
+
+  @override
+  String get agentGroupChatDelete => 'حذف المجموعة';
+
+  @override
+  String get agentGroupChatDeleteConfirm =>
+      'ستُحذف المجموعة ورسائلها، وستُؤرشف محادثات الأعضاء.';
+
+  @override
+  String get agentGroupChatNobodyAnswers =>
+      'كل الوكلاء الذين تسألهم هذه الرسالة مكتومون. ألغِ كتم أحدهم أو أشر إلى وكيل آخر.';
+
+  @override
+  String get agentGroupChatActionFailed => 'لم ينجح ذلك. حاول مرة أخرى.';
+
+  @override
+  String get agentGroupsTitle => 'محادثات جماعية';
+
+  @override
+  String get agentGroupsEmpty => 'لا توجد محادثات جماعية بعد.';
+
+  @override
+  String get agentGroupsUnavailable =>
+      'المحادثات الجماعية غير متاحة في هذا الإصدار من التطبيق.';
+
+  @override
+  String get agentGroupsLoadFailed => 'تعذر تحميل المحادثات الجماعية.';
+
+  @override
+  String get agentGroupsRetry => 'إعادة المحاولة';
+
+  @override
+  String get agentGroupsStateRunning => 'قيد التشغيل';
+
+  @override
+  String get agentGroupsStateApproval => 'بانتظار الموافقة';
+
+  @override
+  String get agentGroupsStatePaused => 'متوقفة مؤقتًا';
+
+  @override
+  String get agentGroupNew => 'مجموعة جديدة';
+
+  @override
+  String get agentGroupEdit => 'تعديل المجموعة';
+
+  @override
+  String get agentGroupTitleLabel => 'اسم المجموعة';
+
+  @override
+  String get agentGroupTitleRequired => 'أدخل اسمًا للمجموعة.';
+
+  @override
+  String get agentGroupMembers => 'الأعضاء';
+
+  @override
+  String get agentGroupMembersHint =>
+      'اختر من 2 إلى 6 وكلاء. يمكن للوكيل نفسه الانضمام أكثر من مرة.';
+
+  @override
+  String get agentGroupMemberName => 'الاسم';
+
+  @override
+  String get agentGroupMemberRole => 'الدور (اختياري)';
+
+  @override
+  String get agentGroupNameRequired => 'أدخل اسمًا.';
+
+  @override
+  String get agentGroupNameDuplicate => 'يستخدم عضو آخر هذا الاسم.';
+
+  @override
+  String get agentGroupRemoveMember => 'إزالة العضو';
+
+  @override
+  String get agentGroupAddAgent => 'إضافة وكيل';
+
+  @override
+  String get agentGroupAgentUnavailable =>
+      'لا يمكن لهذا الوكيل الانضمام إلى مجموعة.';
+
+  @override
+  String get agentGroupAgentsLoadFailed => 'تعذر تحميل الوكلاء.';
+
+  @override
+  String get agentGroupTurnPolicy => 'من يرد';
+
+  @override
+  String get agentGroupPolicyMention => 'عند الإشارة';
+
+  @override
+  String get agentGroupPolicyMentionHint =>
+      'يرد الوكلاء الذين تشير إليهم بعلامة @. وبدون إشارة، يرد كل وكيل غير مكتوم.';
+
+  @override
+  String get agentGroupPolicyRoundRobin => 'بالتناوب';
+
+  @override
+  String get agentGroupPolicyRoundRobinHint => 'يرد الوكلاء واحدًا تلو الآخر.';
+
+  @override
+  String get agentGroupMaxTurns => 'حد الأدوار';
+
+  @override
+  String get agentGroupMaxTurnsHint => 'أقصى عدد من ردود الوكلاء قبل التوقف.';
+
+  @override
+  String get agentGroupTokenBudget => 'حد الرموز (اختياري)';
+
+  @override
+  String get agentGroupTokenBudgetNone => 'بلا حد';
+
+  @override
+  String get agentGroupCreate => 'إنشاء المجموعة';
+
+  @override
+  String get agentGroupSave => 'حفظ';
+
+  @override
+  String get agentGroupSaveFailed => 'تعذر حفظ المحادثة الجماعية.';
+
+  @override
   String get homeDrawerScheduledTasks => 'المهام المجدولة';
+
+  @override
+  String get scheduleTaskAskBeforePrivileged =>
+      'السؤال قبل الإجراءات ذات الامتيازات';
+
+  @override
+  String get scheduleTaskCreate => 'مهمة مجدولة جديدة';
+
+  @override
+  String get scheduleTaskTitleLabel => 'العنوان';
+
+  @override
+  String get scheduleTaskPromptLabel => 'الموجّه';
+
+  @override
+  String get scheduleTaskPromptRequired => 'مطلوب: ما يجب أن يفعله الوكيل';
 
   @override
   String get homeDrawerPinnedConversations => 'المحادثات المثبتة';
@@ -2073,28 +2596,968 @@ class AppLocalizationsAr extends AppLocalizations {
       'إذن إمكانية الوصول لواجهة Android';
 
   @override
-  String modelProviderFetchingElapsed(int seconds) {
-    return 'جارٍ جلب النماذج… $seconds ث';
+  String get backupTitle => 'التصدير والاستيراد';
+
+  @override
+  String get backupSubtitle =>
+      'نسخ المزودين والأدوات والإعدادات احتياطيًا أو استعادتها';
+
+  @override
+  String get backupExportSection => 'تصدير';
+
+  @override
+  String get backupImportSection => 'استيراد';
+
+  @override
+  String get backupEverything => 'الكل';
+
+  @override
+  String get backupCategoryProviders => 'مزودو النماذج';
+
+  @override
+  String get backupCategoryMcp => 'خوادم MCP';
+
+  @override
+  String get backupCategoryModels => 'إعدادات النماذج';
+
+  @override
+  String get backupCategorySettings => 'إعدادات التطبيق';
+
+  @override
+  String get backupCategoryVariables => 'متغيرات البيئة';
+
+  @override
+  String get backupIncludeSecrets => 'تضمين الأسرار';
+
+  @override
+  String get backupSecretsHint =>
+      'بدون الأسرار لا تُحفظ مفاتيح API والرموز وقيم المتغيرات. مع الأسرار يُشفَّر الملف بكلمة مرورك، ولا يمكن استعادتها إذا فُقدت.';
+
+  @override
+  String get backupPassword => 'كلمة المرور';
+
+  @override
+  String get backupPasswordRepeat => 'أعد إدخال كلمة المرور';
+
+  @override
+  String get backupPasswordTitle => 'هذه النسخة مشفرة';
+
+  @override
+  String get backupPasswordTooShort =>
+      'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل';
+
+  @override
+  String get backupPasswordMismatch => 'كلمتا المرور غير متطابقتين';
+
+  @override
+  String get backupExportAction => 'تصدير إلى ملف';
+
+  @override
+  String get backupExported => 'تم حفظ النسخة الاحتياطية';
+
+  @override
+  String get backupChooseFile => 'اختيار ملف النسخة الاحتياطية';
+
+  @override
+  String get backupImportHint => 'سترى التغييرات قبل استيراد أي شيء.';
+
+  @override
+  String get backupPreviewTitle => 'استيراد هذه النسخة؟';
+
+  @override
+  String get backupNoOverwrites => 'لن تُستبدل أي إدخالات حالية.';
+
+  @override
+  String get backupOverwrites => 'ستُستبدل هذه الإدخالات:';
+
+  @override
+  String get backupWarnings => 'يرجى الانتباه:';
+
+  @override
+  String get backupMcpWarning =>
+      'ستتغير خوادم MCP وسيُقطع اتصال الوكلاء قيد التشغيل.';
+
+  @override
+  String get backupImportAction => 'استيراد';
+
+  @override
+  String get backupContinue => 'متابعة';
+
+  @override
+  String get backupCancel => 'إلغاء';
+
+  @override
+  String get backupOk => 'موافق';
+
+  @override
+  String get backupImported => 'تم استيراد النسخة الاحتياطية';
+
+  @override
+  String get backupImportFailed => 'فشل الاستيراد';
+
+  @override
+  String get backupRestartHint => 'أعد تشغيل التطبيق لتطبيق كل التغييرات.';
+
+  @override
+  String get backupWarningInvalid => 'إدخال غير صالح، تم تخطيه';
+
+  @override
+  String get backupWarningAccount => 'مزود مرتبط بحساب، سجّل الدخول من جديد';
+
+  @override
+  String get backupWarningProviderMissing => 'مزود النموذج غير موجود';
+
+  @override
+  String get backupWarningCredential => 'أدخل المفتاح من جديد';
+
+  @override
+  String get backupWarningVariable => 'أدخل القيمة من جديد';
+
+  @override
+  String get backupWarningBuiltin => 'سيُستخدم الخيار المدمج بدلاً منه';
+
+  @override
+  String get backupErrorNotABackup => 'هذا الملف ليس نسخة احتياطية من OmniBot';
+
+  @override
+  String get backupErrorVersion => 'تتطلب هذه النسخة إصدارًا أحدث من التطبيق';
+
+  @override
+  String get backupErrorCorrupt => 'ملف النسخة الاحتياطية تالف';
+
+  @override
+  String get backupErrorWrongPassword => 'كلمة مرور خاطئة أو تم تعديل الملف';
+
+  @override
+  String get backupErrorWrite => 'فشل الاستيراد وتمت استعادة إعداداتك السابقة.';
+
+  @override
+  String get backupErrorRestore =>
+      'فشل الاستيراد وتعذرت استعادة إعداداتك السابقة بالكامل. تحقق من إعداداتك.';
+
+  @override
+  String get backupErrorGeneric => 'فشلت عملية النسخ الاحتياطي';
+
+  @override
+  String chatQueueCount(Object count) {
+    return '$count في قائمة الانتظار';
   }
 
   @override
-  String get modelProviderFetchOutdated => 'تغيّر الاتصال أثناء الجلب';
+  String get chatQueuePaused => 'قائمة الانتظار متوقفة مؤقتًا';
 
   @override
-  String get modelProviderFetchAgain => 'إعادة الجلب';
+  String get chatQueueSendNow => 'إرسال الآن';
 
   @override
-  String get modelProviderListHelp => 'يعرض ما يرسله المزوّد لهذا المفتاح.';
+  String get chatQueueEdit => 'تعديل الرسالة المنتظرة';
 
   @override
-  String modelProviderEnableManyTitle(int count) {
-    return 'تفعيل $count نموذج؟';
+  String get chatQueueRemove => 'إزالة من قائمة الانتظار';
+
+  @override
+  String get chatQueueAttachment => 'مرفق';
+
+  @override
+  String get chatQueueAdded => 'تمت إضافة الرسالة إلى قائمة الانتظار.';
+
+  @override
+  String get chatQueueAlreadySent => 'تم إرسال هذه الرسالة بالفعل.';
+
+  @override
+  String get chatQueueSentToTask =>
+      'تم الإرسال. سيقرأها الوكيل في خطوته التالية.';
+
+  @override
+  String get chatQueueUnavailable =>
+      'تعذرت إضافة الرسالة إلى قائمة الانتظار. انتظر انتهاء الرد الحالي.';
+
+  @override
+  String get chatQueueNext => 'إضافة إلى قائمة الانتظار';
+
+  @override
+  String get chatQueueSteer => 'توجيه';
+
+  @override
+  String get chatQueueHint => 'أضف رسالة متابعة…';
+
+  @override
+  String get chatStopAndSend => 'إيقاف وإرسال الآن';
+
+  @override
+  String get chatQueueNextDescription => 'يرسل رسالتك بعد انتهاء الرد الحالي';
+
+  @override
+  String get chatQueueSteerDescription =>
+      'يضيف رسالتك إلى المهمة الجارية، أو يضعها في قائمة الانتظار إذا لم يقبلها الوكيل';
+
+  @override
+  String get chatStopAndSendDescription => 'يوقف المهمة الحالية ثم يرسل رسالتك';
+
+  @override
+  String get chatBusySendSetDefault => 'تعيين كافتراضي';
+
+  @override
+  String get settingsDefaultAgentTitle => 'الوكيل الافتراضي';
+
+  @override
+  String get settingsDefaultAgentSubtitle =>
+      'تبدأ به المحادثات الجديدة والشاشة الرئيسية';
+
+  @override
+  String get settingsDefaultAgentBuiltIn => 'Omnibot';
+
+  @override
+  String get settingsDefaultAgentPureChat => 'دردشة فقط';
+
+  @override
+  String get settingsBusySendTitle => 'أثناء عمل الوكيل';
+
+  @override
+  String get settingsBusySendFollowDefault => 'استخدام الافتراضي';
+
+  @override
+  String get chatSteerQueuedInstead =>
+      'لا يمكن الإضافة إلى هذه المهمة الآن. أُضيفت الرسالة إلى قائمة الانتظار.';
+
+  @override
+  String get chatStopFailedQueued =>
+      'تعذر إيقاف المهمة الحالية. أُضيفت الرسالة إلى قائمة الانتظار.';
+
+  @override
+  String get chatSteeringWaiting => 'بانتظار الإضافة';
+
+  @override
+  String get chatSteeringUnconfirmed => 'رسالة المتابعة بانتظار التأكيد';
+
+  @override
+  String get chatSteeringReviewed => 'تمت المراجعة';
+
+  @override
+  String get chatSteeringCheck => 'تحقق من المحادثة قبل الإرسال مرة أخرى.';
+
+  @override
+  String get vscreenTitle => 'الشاشة الافتراضية';
+
+  @override
+  String get vscreenSubtitle =>
+      'السماح للوكلاء باستخدام التطبيقات على شاشة خاصة';
+
+  @override
+  String get vscreenSwitchDesc =>
+      'يستخدم الوكلاء التطبيقات على شاشة خاصة وتبقى شاشتك لك.';
+
+  @override
+  String get vscreenUnavailable =>
+      'تحتاج الشاشة الافتراضية إلى Shizuku أو صلاحية الجذر.';
+
+  @override
+  String get vscreenOpenPermissions => 'فتح الأذونات';
+
+  @override
+  String get vscreenLoadFailed => 'تعذر تحميل الشاشة الافتراضية.';
+
+  @override
+  String get vscreenRetry => 'إعادة المحاولة';
+
+  @override
+  String get vscreenActionFailed => 'لم ينجح ذلك. حاول مرة أخرى.';
+
+  @override
+  String get vscreenNoApp => 'لا يوجد تطبيق مفتوح';
+
+  @override
+  String vscreenOwner(String name) {
+    return 'يستخدمها $name';
   }
 
   @override
-  String get modelProviderEnableManyMessage =>
-      'ستكون متاحة في المشاهد والدردشة.';
+  String vscreenLastAction(String action) {
+    return 'آخر إجراء: $action';
+  }
 
   @override
-  String get modelProviderEnableManyConfirm => 'تفعيل';
+  String get vscreenYouControl => 'أنت المتحكم الآن والوكيل ينتظر.';
+
+  @override
+  String get vscreenTakeControl => 'تولي التحكم';
+
+  @override
+  String get vscreenHandBack => 'إعادة التحكم';
+
+  @override
+  String get vscreenStop => 'إيقاف';
+
+  @override
+  String vscreenPictureLabel(String app) {
+    return 'صورة مباشرة للشاشة الافتراضية: $app';
+  }
+
+  @override
+  String get vscreenNoPicture => 'لا توجد صورة';
+
+  @override
+  String get vscreenBlockedTitle => 'هذا التطبيق محظور';
+
+  @override
+  String get vscreenBlockedDesc => 'لا تظهر صورته ولا يمكن للوكلاء استخدامه.';
+
+  @override
+  String get vscreenTextHint => 'النص المراد كتابته';
+
+  @override
+  String get vscreenSendText => 'إرسال النص';
+
+  @override
+  String get vscreenKeyBack => 'رجوع';
+
+  @override
+  String get vscreenKeyRecents => 'التطبيقات الأخيرة';
+
+  @override
+  String get vscreenKeyDelete => 'حذف';
+
+  @override
+  String get vscreenKeyEnter => 'إدخال';
+
+  @override
+  String get vscreenBlockedApps => 'التطبيقات المحظورة';
+
+  @override
+  String get vscreenBlockedAppsDesc =>
+      'لا يمكن للوكلاء فتح هذه التطبيقات أو رؤيتها.';
+
+  @override
+  String get vscreenBlockApp => 'حظر تطبيق';
+
+  @override
+  String get vscreenSearchApps => 'البحث عن تطبيقات';
+
+  @override
+  String get vscreenNoApps => 'لم يتم العثور على تطبيقات';
+
+  @override
+  String get vscreenAppsLoadFailed => 'تعذر تحميل التطبيقات.';
+
+  @override
+  String get vscreenAlwaysBlocked => 'محظور دائمًا';
+
+  @override
+  String vscreenUnblockApp(String name) {
+    return 'إلغاء حظر $name';
+  }
+
+  @override
+  String vscreenUnblockTitle(String name) {
+    return 'إلغاء حظر $name؟';
+  }
+
+  @override
+  String get vscreenUnblockDesc =>
+      'سيتمكن الوكلاء عندها من فتح هذا التطبيق ورؤية محتواه.';
+
+  @override
+  String get vscreenUnblock => 'إلغاء الحظر';
+
+  @override
+  String get agentFeedbackTitle => 'الملاحظات';
+
+  @override
+  String get agentFeedbackDescription =>
+      'ملاحظات من تقييماتك. تُرسل الملاحظات المفعّلة التي تحتوي على نص إلى الوكلاء مع الموجّه.';
+
+  @override
+  String get agentFeedbackEmpty => 'قيّم إجابة في محادثة لإضافة ملاحظة هنا.';
+
+  @override
+  String get chatReplyMore => 'إجراءات أخرى';
+
+  @override
+  String get chatReplyCopy => 'نسخ';
+
+  @override
+  String get chatReplyRegenerate => 'إعادة التوليد';
+
+  @override
+  String get chatReplyShorter => 'أقصر';
+
+  @override
+  String get chatReplyEasier => 'أسهل فهمًا';
+
+  @override
+  String get chatReplyChangeStyle => 'تغيير الأسلوب';
+
+  @override
+  String get chatReplyDetailed => 'أكثر تفصيلاً';
+
+  @override
+  String get chatReplyBullets => 'نقاط';
+
+  @override
+  String get chatReplySteps => 'خطوة بخطوة';
+
+  @override
+  String get chatReplyFriendly => 'ودّي';
+
+  @override
+  String get chatReplyFormal => 'رسمي';
+
+  @override
+  String get chatReplyBranch => 'إنشاء فرع من هنا';
+
+  @override
+  String get chatMessageDelete => 'حذف';
+
+  @override
+  String get chatDeleteTurnTitle => 'حذف الرسالة والرد؟';
+
+  @override
+  String get chatDeleteReplyTitle => 'حذف الرد؟';
+
+  @override
+  String get chatDeleteTurnBody =>
+      'سيؤدي هذا إلى حذف رسالتك والرد عليها. لا يمكن التراجع عن ذلك. يبدأ الوكيل جلسة جديدة من الرسائل المتبقية.';
+
+  @override
+  String get chatDeleteReplyBody =>
+      'سيؤدي هذا إلى حذف الرد فقط. تبقى رسالتك. لا يمكن التراجع عن ذلك. يبدأ الوكيل جلسة جديدة من الرسائل المتبقية.';
+
+  @override
+  String chatDeleteFailed(Object reason) {
+    return 'تعذّر الحذف: $reason';
+  }
+
+  @override
+  String get chatDeleteHistoryUnavailable => 'تعذّر تحميل الرسائل الأقدم';
+
+  @override
+  String get chatBranchOpened => 'تم فتح الفرع';
+
+  @override
+  String chatBranchFailed(Object reason) {
+    return 'تعذّر إنشاء الفرع: $reason';
+  }
+
+  @override
+  String chatStylePromptLast(Object style) {
+    return 'أعد كتابة ردك الأخير: $style. لا تشغّل أي أدوات ولا تكرر العمل. أجب بلغة الرد الأصلي نفسها.';
+  }
+
+  @override
+  String chatStylePromptEarlier(Object style) {
+    return 'أعد كتابة ردك السابق الذي يبدأ بالاقتباس أدناه: $style. لا تشغّل أي أدوات ولا تكرر العمل. أجب بلغة الرد الأصلي نفسها.';
+  }
+
+  @override
+  String get chatStyleShorter => 'أقصر، النقاط الأساسية فقط';
+
+  @override
+  String get chatStyleEasier => 'أسهل فهمًا، بكلمات بسيطة ودون مصطلحات متخصصة';
+
+  @override
+  String get chatStyleDetailed => 'أكثر تفصيلاً، مع شروحات وأمثلة';
+
+  @override
+  String get chatStyleBullets => 'على شكل قائمة نقاط';
+
+  @override
+  String get chatStyleSteps => 'على شكل تعليمات خطوة بخطوة';
+
+  @override
+  String get chatStyleFriendly => 'بأسلوب ودّي وغير رسمي';
+
+  @override
+  String get chatStyleFormal => 'بأسلوب رسمي ومهني';
+
+  @override
+  String get agentFeedbackGood => 'إجابة جيدة';
+
+  @override
+  String get agentFeedbackBad => 'إجابة سيئة';
+
+  @override
+  String get agentFeedbackNoteHint =>
+      'ما الذي يجب أن يتذكره الوكلاء؟ (اختياري)';
+
+  @override
+  String get agentFeedbackNoNote => 'لا توجد ملاحظة، لذلك لا تُرسل إلى الوكلاء';
+
+  @override
+  String get agentFeedbackOnlyThisAgent => 'لهذا الوكيل فقط';
+
+  @override
+  String get agentFeedbackSave => 'حفظ';
+
+  @override
+  String get agentFeedbackDelete => 'حذف';
+
+  @override
+  String get agentFeedbackSaveFailed => 'تعذّر حفظ الملاحظات';
+
+  @override
+  String get agentFeedbackLoadFailed => 'تعذّر تحميل الملاحظات';
+
+  @override
+  String get advancedTitle => 'متقدم';
+
+  @override
+  String get advancedWarning =>
+      'تغيّر هذه القيم طريقة عمل الوكلاء على هذا الجهاز. قد تجعلها القيم غير المناسبة بطيئة أو غير موثوقة. أعد القيمة الافتراضية إذا توقف شيء عن العمل.';
+
+  @override
+  String get advancedSearchHint => 'البحث في الإعدادات';
+
+  @override
+  String get advancedNoMatch => 'لا توجد إعدادات مطابقة';
+
+  @override
+  String get advancedLoadFailed => 'تعذّر التحميل. اضغط لإعادة المحاولة.';
+
+  @override
+  String advancedDefault(String value) {
+    return 'الافتراضي $value';
+  }
+
+  @override
+  String advancedRange(String min, String max) {
+    return 'النطاق $min–$max';
+  }
+
+  @override
+  String get advancedAppliesLive => 'يسري فورًا';
+
+  @override
+  String get advancedAppliesNextTurn => 'يسري من الرسالة التالية';
+
+  @override
+  String get advancedAppliesAgentRestart => 'يسري بعد إعادة تشغيل الوكيل';
+
+  @override
+  String advancedAdjusted(String value, String min, String max) {
+    return 'تم الضبط على $value. المسموح: $min–$max.';
+  }
+
+  @override
+  String get advancedOn => 'تشغيل';
+
+  @override
+  String get advancedOff => 'إيقاف';
+
+  @override
+  String get advancedSave => 'حفظ';
+
+  @override
+  String get advancedReset => 'استعادة الافتراضي';
+
+  @override
+  String get advancedResetAll => 'إعادة ضبط الكل';
+
+  @override
+  String get advancedResetAllConfirm =>
+      'هل تريد إعادة كل القيم في هذه الصفحة إلى الافتراضي؟';
+
+  @override
+  String get agentQuestionAnswer => 'إجابة';
+
+  @override
+  String get agentQuestionAnswered => 'تمت الإجابة';
+
+  @override
+  String get agentQuestionDismiss => 'تجاهل';
+
+  @override
+  String get agentQuestionNext => 'التالي';
+
+  @override
+  String get agentQuestionRecommended => 'موصى به';
+
+  @override
+  String get agentQuestionSelectMany => 'اختر كل ما ينطبق';
+
+  @override
+  String get agentQuestionSendFailed => 'لم يتم إرسال الرد. حاول مرة أخرى.';
+
+  @override
+  String get agentQuestionSubmit => 'إرسال';
+
+  @override
+  String get agentQuestionTypeAnswer => 'اكتب إجابتك';
+
+  @override
+  String get diagnosticsCopy => 'نسخ التشخيص';
+
+  @override
+  String get diagnosticsCopied => 'تم نسخ التشخيص';
+
+  @override
+  String get diagnosticsOverlay => 'طبقة الأداء';
+
+  @override
+  String get diagnosticsOverlayHint =>
+      'تعرض مخططات زمن الإطارات حتى إعادة تشغيل التطبيق.';
+
+  @override
+  String get serviceStateStopped => 'متوقفة';
+
+  @override
+  String get serviceStateUnhealthy => 'غير سليمة';
+
+  @override
+  String get serviceStateRestarting => 'تتم إعادة التشغيل';
+
+  @override
+  String get serviceStateGaveUp => 'توقفت المحاولات';
+
+  @override
+  String serviceRestartCount(int count) {
+    return 'مرات إعادة التشغيل: $count';
+  }
+
+  @override
+  String get serviceStop => 'إيقاف';
+
+  @override
+  String get serviceRestart => 'إعادة التشغيل';
+
+  @override
+  String get serviceStopFailed => 'تعذر إيقاف الخدمة';
+
+  @override
+  String get serviceRestartFailed => 'تعذرت إعادة تشغيل الخدمة';
+
+  @override
+  String get serviceGaveUpDesc =>
+      'توقفت المراقبة بعد محاولات إعادة تشغيل كثيرة.';
+
+  @override
+  String serviceExitCode(int code) {
+    return 'رمز الخروج $code.';
+  }
+
+  @override
+  String get serviceStartAfterReboot => 'البدء بعد إعادة تشغيل الجهاز';
+
+  @override
+  String get serviceStartAfterRebootDesc =>
+      'يشمل الخدمات المفعلة التي تعمل مراقبتها.';
+
+  @override
+  String get serviceStartAfterRebootFailed => 'تعذر تغيير إعداد إعادة التشغيل';
+
+  @override
+  String get serviceWatchdog => 'المراقبة';
+
+  @override
+  String get serviceWatchdogDesc =>
+      'تعيد تشغيل الخدمة عند تعطلها أو فشل فحص سلامتها. الخدمة التي تنتهي بشكل طبيعي تبقى متوقفة.';
+
+  @override
+  String get serviceRestartDelay => 'مهلة إعادة التشغيل (بالثواني)';
+
+  @override
+  String get serviceRestartDelayHelp =>
+      'الانتظار قبل أول إعادة تشغيل، ثم تطول المدة لاحقا.';
+
+  @override
+  String get serviceMaxRestarts => 'أقصى عدد للمرات';
+
+  @override
+  String get serviceWindowMinutes => 'خلال (بالدقائق)';
+
+  @override
+  String get serviceMaxRestartsHelp =>
+      'إذا زاد العدد عن ذلك خلال هذه المدة، تتوقف المراقبة عن المحاولة.';
+
+  @override
+  String get serviceHealthCheck => 'فحص السلامة';
+
+  @override
+  String get serviceHealthNone => 'بدون';
+
+  @override
+  String get serviceHealthTcp => 'المنفذ';
+
+  @override
+  String get serviceHealthHttp => 'URL';
+
+  @override
+  String get serviceHealthCommand => 'أمر';
+
+  @override
+  String get serviceHealthTcpHelp =>
+      'سليمة عندما يقبل هذا المنفذ على الجهاز الاتصال.';
+
+  @override
+  String get serviceHealthHttpHelp => 'سليمة عندما يستجيب العنوان دون خطأ.';
+
+  @override
+  String get serviceHealthCheckCommand => 'أمر الفحص';
+
+  @override
+  String get serviceHealthCommandHelp =>
+      'سليمة عندما ينتهي الأمر برمز الخروج 0.';
+
+  @override
+  String get serviceHealthInterval => 'الفحص كل (بالثواني)';
+
+  @override
+  String get serviceHealthFailures => 'مرات الفشل قبل إعادة التشغيل';
+
+  @override
+  String get serviceHealthFailuresHelp =>
+      'عدد مرات الفشل المتتالية التي تؤدي إلى إعادة التشغيل.';
+
+  @override
+  String serviceRangeError(int min, int max) {
+    return 'أدخل رقما من $min إلى $max';
+  }
+
+  @override
+  String get serviceUrlError => 'أدخل عنوان http أو https صالحا';
+
+  @override
+  String get serviceHealthCommandError => 'أدخل أمر الفحص';
+
+  @override
+  String get serviceRestartNowTitle => 'إعادة التشغيل الآن؟';
+
+  @override
+  String serviceRestartNowDesc(String name) {
+    return 'ستستخدم \"$name\" الأمر أو المجلد الجديد بعد إعادة التشغيل.';
+  }
+
+  @override
+  String get serviceRestartLater => 'لاحقا';
+
+  @override
+  String get speechTitle => 'الكلام';
+
+  @override
+  String get speechSubtitle => 'الإملاء وقراءة الردود بصوت عالٍ';
+
+  @override
+  String get speechDictation => 'الإملاء';
+
+  @override
+  String get speechDictationHint => 'انقر للإملاء أو اضغط مطولًا للتحدث';
+
+  @override
+  String speechDictationPrivacy(String name) {
+    return 'يُرسل تسجيلك إلى $name عند انتهاء الإملاء.';
+  }
+
+  @override
+  String get speechProvider => 'المزوّد';
+
+  @override
+  String get speechModel => 'النموذج';
+
+  @override
+  String get speechLanguage => 'اللغة';
+
+  @override
+  String get speechLanguageAuto => 'تلقائي';
+
+  @override
+  String get speechLanguageChinese => 'الصينية';
+
+  @override
+  String get speechLanguageJapanese => 'اليابانية';
+
+  @override
+  String get speechReadAloud => 'القراءة بصوت عالٍ';
+
+  @override
+  String get speechSceneModel => 'نموذج المشهد';
+
+  @override
+  String get speechCustomCurl => 'cURL مخصص';
+
+  @override
+  String get speechVoice => 'الصوت';
+
+  @override
+  String get speechVoiceOther => 'اسم صوت آخر';
+
+  @override
+  String get speechSpeed => 'السرعة';
+
+  @override
+  String get speechSpeedReset => 'إعادة ضبط السرعة';
+
+  @override
+  String get speechStyle => 'أسلوب التحدث';
+
+  @override
+  String get speechStyleHint => 'مثال: هادئ وودود';
+
+  @override
+  String get speechSaveText => 'حفظ';
+
+  @override
+  String get speechAutoPlay => 'قراءة الردود تلقائيًا';
+
+  @override
+  String get speechAutoPlayUnavailable => 'قم بإعداد القراءة أولًا';
+
+  @override
+  String speechReadAloudPrivacy(String name) {
+    return 'يُرسل النص إلى $name عند تشغيل رد أو تفعيل القراءة التلقائية.';
+  }
+
+  @override
+  String get speechPlaybackReady => 'يمكنك تشغيل الردود أو قراءتها تلقائيًا.';
+
+  @override
+  String get speechPlaybackUnbound =>
+      'اختر مزوّدًا هنا أو نموذج مشهد لتشغيل الردود.';
+
+  @override
+  String get speechSceneLink => 'اختيار نموذج المشهد';
+
+  @override
+  String get speechApiKey => 'إعداد مفتاح API لمزوّد النماذج';
+
+  @override
+  String get speechApiKeyDesc => 'يستخدم الكلام مفاتيح مزوّدي النماذج لديك';
+
+  @override
+  String get speechProviderDeleted =>
+      'المزوّد المحفوظ لم يعد موجودًا. اختر مزوّدًا آخر.';
+
+  @override
+  String speechProviderNotReady(String name) {
+    return 'يحتاج $name إلى مفتاح API.';
+  }
+
+  @override
+  String get speechNotSet => 'غير محدد';
+
+  @override
+  String get speechSaved => 'تم حفظ إعدادات الكلام';
+
+  @override
+  String speechSaveFailed(String error) {
+    return 'تعذّر حفظ إعدادات الكلام: $error';
+  }
+
+  @override
+  String get speechLoadFailed => 'تعذّر تحميل إعدادات الكلام.';
+
+  @override
+  String get speechRetry => 'إعادة المحاولة';
+
+  @override
+  String get speechModelSearch => 'ابحث أو أدخل معرّف نموذج';
+
+  @override
+  String speechModelUseId(String id) {
+    return 'استخدام \"$id\"';
+  }
+
+  @override
+  String get speechModelFetch => 'جلب النماذج';
+
+  @override
+  String get speechModelNone => 'لا توجد نماذج محفوظة لهذا المزوّد';
+
+  @override
+  String get speechModelNoMatch => 'لم يُعثر على نماذج';
+
+  @override
+  String get speechModelLikely => 'نموذج كلام';
+
+  @override
+  String get speechTestReadAloud => 'اختبار القراءة بصوت عالٍ';
+
+  @override
+  String get speechTestDictation => 'اختبار الإملاء';
+
+  @override
+  String get speechTestStop => 'إيقاف';
+
+  @override
+  String get speechTestSample => 'هكذا ستبدو ردودك عند قراءتها.';
+
+  @override
+  String speechTestListening(int seconds) {
+    return 'جارٍ الاستماع… $seconds ث';
+  }
+
+  @override
+  String get speechTestTranscribing => 'جارٍ التحويل إلى نص…';
+
+  @override
+  String get speechTestNothingHeard => 'لم يُسمع شيء';
+
+  @override
+  String get speechTestPermission =>
+      'اسمح باستخدام الميكروفون لاختبار الإملاء.';
+
+  @override
+  String get speechTestFailed => 'فشل الاختبار. حاول مرة أخرى.';
+
+  @override
+  String get chatAttachPhotoLibrary => 'مكتبة الصور';
+
+  @override
+  String get chatAttachTakePhoto => 'التقاط صورة';
+
+  @override
+  String get chatAttachFilesAndApps => 'الملفات والتطبيقات';
+
+  @override
+  String get chatAttachFolder => 'مجلد';
+
+  @override
+  String get chatAttachCopying => 'جارٍ نسخ المرفق';
+
+  @override
+  String chatAttachCopyProgress(int files, String megabytes) {
+    return 'الملفات: $files، $megabytes ميغابايت';
+  }
+
+  @override
+  String get chatAttachFailed => 'تعذّرت إضافة المرفق. حاول مرة أخرى.';
+
+  @override
+  String chatAttachUnreadable(String name) {
+    return 'تعذّرت قراءة $name. تحقّق من اتصال التطبيق المصدر.';
+  }
+
+  @override
+  String get chatAttachNoPicker => 'لا يوجد منتقي ملفات على هذا الهاتف.';
+
+  @override
+  String get chatPhotoPermissionDenied =>
+      'اسمح باستخدام الكاميرا من إعدادات التطبيق لالتقاط صورة.';
+
+  @override
+  String get chatPhotoNoCamera => 'لم يتم العثور على تطبيق كاميرا.';
+
+  @override
+  String chatFolderFileCount(int count) {
+    return 'الملفات: $count';
+  }
+
+  @override
+  String chatFolderSkipped(int count) {
+    return 'ملفات أو مجلدات تعذّرت قراءتها: $count';
+  }
+
+  @override
+  String get chatFolderLimitFiles =>
+      'يحتوي المجلد على أكثر من 500 ملف. لم يُرفق شيء.';
+
+  @override
+  String get chatFolderLimitSize =>
+      'حجم المجلد أكبر من 200 ميغابايت. لم يُرفق شيء.';
+
+  @override
+  String get chatFolderLimitDepth =>
+      'يحتوي المجلد على أكثر من 12 مستوى. لم يُرفق شيء.';
+
+  @override
+  String get chatFolderLocalOnly =>
+      'لا يمكن لهذا الوكيل قراءة مجلدات الهاتف. أزل المجلد أو أرفق ملفات منفردة.';
 }

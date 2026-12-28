@@ -24,6 +24,10 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
+import org.junit.Assert.assertFalse
+import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.mockito.Mockito.*
@@ -47,7 +51,7 @@ class LocalAcpConnectionCallbackTest {
             context, scope, mock(AgentSessionBindingRepository::class.java), AcpAgentProfileStore(context),
             ownerAgentId = AcpAgentProfileStore.XIAOWAN_AGENT_ID,
             currentDistribution = { TerminalDistribution.alpine },
-            prepareLaunchEnvironment = { _, _ -> PreparedAcpLaunch(emptyMap()) },
+            prepareLaunchEnvironment = { _, _, _ -> PreparedAcpLaunch(emptyMap()) },
             buildHandoffContext = { _, _ -> null },
             scheduleToolBridge = mock(AgentScheduleToolBridge::class.java),
             onMessage = { message ->
@@ -113,7 +117,7 @@ class LocalAcpConnectionCallbackTest {
             context, scope, repository, store,
             ownerAgentId = AcpAgentProfileStore.XIAOWAN_AGENT_ID,
             currentDistribution = { TerminalDistribution.alpine },
-            prepareLaunchEnvironment = { _, _ -> PreparedAcpLaunch(emptyMap()) },
+            prepareLaunchEnvironment = { _, _, _ -> PreparedAcpLaunch(emptyMap()) },
             buildHandoffContext = { _, _ -> null },
             scheduleToolBridge = mock(AgentScheduleToolBridge::class.java),
             serverRequestOwners = registry,
@@ -241,6 +245,48 @@ class LocalAcpConnectionCallbackTest {
     }
 
     @Test
+    fun `replies reach the process that asked when one Agent runs twice`() = runBlocking {
+        val registry = AcpServerRequestOwnerRegistry()
+        val messages = mutableListOf<Map<String, Any?>>()
+        val runtimes = listOf("codex-acp", "codex-acp#2").associateWith { key ->
+            approvalRuntime(agentId = "codex-acp", processKey = key, registry = registry) { messages += it }
+        }
+        fun ask(key: String, sessionId: String?) = async(start = CoroutineStart.UNDISPATCHED) {
+            runtimes.getValue(key).extensionRequest(7, sessionId)
+        }
+        suspend fun reply(requestId: Any?, sessionId: String?) {
+            val owner = registry.resolve(requestId, "codex-acp", sessionId)!!
+            runtimes.getValue(owner.processKey).handleMethod("respondToServerRequest", mapOf(
+                "requestId" to requestId, "agentId" to owner.agentId, "response" to mapOf("ok" to true),
+            ))
+        }
+
+        val first = ask("codex-acp", "chat-1")
+        val second = ask("codex-acp#2", "chat-2")
+        assertEquals(listOf("codex-acp", "codex-acp#2"), messages.map { it["_sourceProcessKey"] })
+        assertEquals(listOf("codex-acp", "codex-acp"), messages.map { it["_sourceAgentId"] })
+        assertEquals(1, messages.map { it["id"].toString() }.distinct().size)
+        reply(messages[1]["id"], "chat-2")
+        withTimeout(5_000) { second.await() }
+        assertFalse(first.isCompleted)
+        assertEquals("codex-acp", registry.ownerFor("7")?.processKey)
+        reply(messages[0]["id"], "chat-1")
+        withTimeout(5_000) { first.await() }
+
+        // Without a session only the id is left to name the process.
+        messages.clear()
+        val plain = ask("codex-acp", null)
+        val additional = ask("codex-acp#2", null)
+        assertEquals("7", messages[0]["id"].toString())
+        reply(messages[1]["id"], null)
+        withTimeout(5_000) { additional.await() }
+        assertFalse(plain.isCompleted)
+        reply(messages[0]["id"], null)
+        withTimeout(5_000) { plain.await() }
+        assertNull(registry.ownerFor("7"))
+    }
+
+    @Test
     fun `an unanswered required approval is denied and an attended one keeps waiting`() = runBlocking {
         val runtime = approvalRuntime(approvalTimeoutMillis = 50) {}
         val session = FakeModeSession("default")
@@ -311,14 +357,18 @@ class LocalAcpConnectionCallbackTest {
     private fun approvalRuntime(
         approvalTimeoutMillis: Long = 60_000,
         agentId: String = "claude-code-acp",
+        processKey: String = agentId,
+        registry: AcpServerRequestOwnerRegistry = AcpServerRequestOwnerRegistry(),
         onMessage: suspend (Map<String, Any?>) -> Unit,
     ): LocalAcpRuntime {
         val context = acpProfileStoreTestContext(folder.root)
         return LocalAcpRuntime(
             context, approvalScope, mock(AgentSessionBindingRepository::class.java), AcpAgentProfileStore(context),
             ownerAgentId = agentId,
+            processKey = processKey,
+            serverRequestOwners = registry,
             currentDistribution = { TerminalDistribution.alpine },
-            prepareLaunchEnvironment = { _, _ -> PreparedAcpLaunch(emptyMap()) },
+            prepareLaunchEnvironment = { _, _, _ -> PreparedAcpLaunch(emptyMap()) },
             buildHandoffContext = { _, _ -> null },
             scheduleToolBridge = mock(AgentScheduleToolBridge::class.java),
             approvalTimeoutMillis = approvalTimeoutMillis,
@@ -387,6 +437,17 @@ class LocalAcpConnectionCallbackTest {
         javaClass.getDeclaredMethod("globalElicitationHandler", AcpRuntimeConnection::class.java).run {
             isAccessible = true
             invoke(this@globalHandler, connection) as GlobalElicitationHandler
+        }
+
+    private suspend fun LocalAcpRuntime.extensionRequest(id: Int, sessionId: String?): Any? =
+        suspendCoroutineUninterceptedOrReturn { continuation ->
+            javaClass.declaredMethods.single { it.name == "awaitAgentExtensionRequest" }
+                .apply { isAccessible = true }
+                .invoke(
+                    this, Json.parseToJsonElement("$id"), "_codex/ask",
+                    Json.parseToJsonElement(if (sessionId == null) "{}" else """{"sessionId":"$sessionId"}"""),
+                    field("connection"), continuation,
+                )
         }
 
     private fun LocalAcpRuntime.setField(name: String, value: Any) {

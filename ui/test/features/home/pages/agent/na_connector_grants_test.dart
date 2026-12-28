@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui/features/home/pages/agent/na_connector_grants.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 
 Map<String, dynamic> action() => {
   'id': 'action-one',
@@ -45,6 +46,12 @@ Map<String, dynamic> grant({
 };
 
 void main() {
+  // These tests check the Chinese text.
+  setUp(
+    () => LegacyTextLocalizer.setResolvedLocale(const Locale('zh')),
+  );
+  tearDown(LegacyTextLocalizer.clearResolvedLocale);
+
   Future<void> pumpButton(
     WidgetTester tester,
     NaGrantRequest request, {

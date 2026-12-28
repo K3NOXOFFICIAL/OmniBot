@@ -23,6 +23,8 @@ class ChatInputWrapper extends StatelessWidget {
   final bool useLargeComposerStyle;
   final bool useAttachmentPickerForPlus;
   final Future<void> Function()? onPickAttachment;
+  final Future<void> Function()? onTakePhoto;
+  final Future<void> Function()? onPickFolder;
   final Future<void> Function()? onPickImages;
   final List<ChatInputAttachment> attachments;
   final bool hasExternalSendPayload;
@@ -73,6 +75,8 @@ class ChatInputWrapper extends StatelessWidget {
     this.useLargeComposerStyle = false,
     this.useAttachmentPickerForPlus = false,
     this.onPickAttachment,
+    this.onTakePhoto,
+    this.onPickFolder,
     this.onPickImages,
     this.attachments = const [],
     this.hasExternalSendPayload = false,
@@ -143,6 +147,8 @@ class ChatInputWrapper extends StatelessWidget {
             speechInputButton: speechInputButton,
             useAttachmentPickerForPlus: useAttachmentPickerForPlus,
             onPickAttachment: onPickAttachment,
+            onTakePhoto: onTakePhoto,
+            onPickFolder: onPickFolder,
             onPickImages: onPickImages,
             attachments: attachments,
             hasExternalSendPayload: hasExternalSendPayload,

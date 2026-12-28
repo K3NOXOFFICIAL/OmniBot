@@ -7,6 +7,7 @@ import 'package:ui/l10n/l10n.dart';
 import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/services/app_background_service.dart';
 import 'package:ui/theme/theme_context.dart';
+import 'package:ui/theme/chat_look.dart';
 import 'package:ui/widgets/baked_wallpaper.dart';
 import 'package:ui/widgets/flclash/liquid_glass.dart';
 
@@ -544,7 +545,10 @@ class _PreviewMessageCard extends StatelessWidget {
                     baseColor: palette.surfacePrimary,
                     opacity: 0.54,
                   ),
-            borderRadius: BorderRadius.circular(18),
+            // The miniature is 2 rounder than the real bubble.
+            borderRadius: BorderRadius.circular(
+              ChatLookScope.of(context).bubbleRadius + 2,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

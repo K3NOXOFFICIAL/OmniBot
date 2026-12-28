@@ -1,3 +1,4 @@
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/services/assists_core_service.dart';
 
 /// The official OmniFlow bridge returns `functions`/`function_ids` because a
@@ -56,7 +57,7 @@ class OmniFlowFunctionRegistrationResult {
         errorMessage:
             payload['error_message']?.toString().trim().nullIfEmpty ??
             payload['error_code']?.toString().trim().nullIfEmpty ??
-            '注册失败',
+            LegacyTextLocalizer.localize('注册失败'),
       );
     }
     final function = omniFlowRegisteredFunction(payload);
@@ -73,9 +74,9 @@ class OmniFlowFunctionRegistrationResult {
             .trim() ??
         '';
     if (functionId.isEmpty) {
-      return const OmniFlowFunctionRegistrationResult(
+      return OmniFlowFunctionRegistrationResult(
         function: null,
-        errorMessage: '注册响应缺少 function_id',
+        errorMessage: LegacyTextLocalizer.localize('注册响应缺少 function_id'),
       );
     }
     return OmniFlowFunctionRegistrationResult(

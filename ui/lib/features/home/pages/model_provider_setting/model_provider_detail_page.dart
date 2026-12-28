@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/l10n/l10n.dart';
 import 'package:ui/services/builtin_official_provider_catalog.dart';
 import 'package:ui/services/chatgpt_oauth_service.dart';
@@ -268,7 +269,9 @@ class _ModelProviderDetailPageState extends State<ModelProviderDetailPage>
         preset.protocolType,
         preset.wireApi,
       );
-      final defaultName = _deduplicateName(preset.defaultName);
+      final defaultName = _deduplicateName(
+        LegacyTextLocalizer.localize(preset.defaultName),
+      );
       _syncController(_nameController, defaultName);
       _syncController(_baseUrlController, preset.baseUrl);
       _syncController(_apiKeyController, '');

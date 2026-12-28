@@ -94,6 +94,26 @@ test("session load refreshes its model capabilities through Pi without replacing
   } finally { await host.close(); await provider.close(); }
 });
 
+test("a session of another Provider continues on the launch model with its history", { timeout: 15000 }, async () => {
+  const provider = await httpFixture((_body, response) => stream(response, { text: "answer" }));
+  const first = await harness(provider.url, { configure(config) { catalogFile(config); } });
+  let second: Awaited<ReturnType<typeof harness>> | undefined;
+  try {
+    const session = await first.newSession();
+    await first.prompt(session.sessionId, "remember-banana");
+    await first.remote.request(methods.agent.session.close, { sessionId: session.sessionId });
+    second = await harness(provider.url, { root: first.root, configure(config) {
+      config.modelId = "other-model";
+      config.provider.models = [{ ...config.provider.models![0]!, id: "other-model", name: "Other" }];
+      catalogFile(config);
+    } });
+    await second.remote.request(methods.agent.session.load, { sessionId: session.sessionId, cwd: second.root, mcpServers: [] });
+    await second.prompt(session.sessionId, "which word");
+    assert.equal(provider.requests.at(-1).body.model, "other-model");
+    assert.match(JSON.stringify(provider.requests.at(-1).body.messages), /remember-banana/);
+  } finally { if (second) await second.close(); await first.close().catch(() => {}); await provider.close(); }
+});
+
 test("refreshing another session cannot change an active prompt's model or tool continuation", { timeout: 15000 }, async () => {
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();

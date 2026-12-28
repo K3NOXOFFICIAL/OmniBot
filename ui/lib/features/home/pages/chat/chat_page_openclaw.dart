@@ -70,6 +70,9 @@ mixin _ChatPageOpenClawMixin on _ChatPageStateBase {
     setState(() => _openClawUserId = generated);
   }
 
+  /// The text the open panel was last filtered by.
+  String? _filteredSlashCommandText;
+
   @override
   void _handleSlashCommandInput() {
     if (_editingUserMessageId != null) {
@@ -104,7 +107,11 @@ mixin _ChatPageOpenClawMixin on _ChatPageStateBase {
 
     if (!mounted) return;
 
+    final slashText = shouldShowSlash ? value.text : null;
+    final slashTextChanged = slashText != _filteredSlashCommandText;
+    _filteredSlashCommandText = slashText;
     final shouldUpdate =
+        slashTextChanged ||
         nextSlashPanelVisible != _showSlashCommandPanel ||
         shouldShowModelMention != _showModelMentionPanel ||
         nextMentionToken != _activeModelMentionToken ||

@@ -1,5 +1,6 @@
 package cn.com.omnimind.bot.agent.web
 
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import java.util.Locale
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -47,20 +48,20 @@ internal class PublicWebSearchClient(
         val url = buildSearchUrl(query, maxResults)
         val response = transport.get(url, bindCancel = bindCancel)
         if (response.status == 202) {
-            throw WebRequestException("SEARCH_CHALLENGE", "搜索站点要求人工验证，未取得搜索结果", 202)
+            throw WebRequestException("SEARCH_CHALLENGE", t("搜索站点要求人工验证，未取得搜索结果", "The search site asks for human verification. No search results were returned"), 202)
         }
         if (response.status == 429) {
-            throw WebRequestException("SEARCH_RATE_LIMITED", "搜索站点暂时限制请求，请稍后重试", 429)
+            throw WebRequestException("SEARCH_RATE_LIMITED", t("搜索站点暂时限制请求，请稍后重试", "The search site limits requests right now. Try again later"), 429)
         }
         if (response.status !in 200..299) {
-            throw WebRequestException("SEARCH_HTTP_ERROR", "搜索请求失败（HTTP ${response.status}）", response.status)
+            throw WebRequestException("SEARCH_HTTP_ERROR", t("搜索请求失败（HTTP ${response.status}）", "The search request failed (HTTP ${response.status})"), response.status)
         }
         if (response.truncated) {
-            throw WebRequestException("SEARCH_RESPONSE_TOO_LARGE", "搜索响应超过大小限制，请缩短或精简查询词")
+            throw WebRequestException("SEARCH_RESPONSE_TOO_LARGE", t("搜索响应超过大小限制，请缩短或精简查询词", "The search response is too large. Shorten or simplify the query"))
         }
         val decoded = WebResponseDecoder.decode(response)
         if (decoded.lossy) {
-            throw WebRequestException("SEARCH_ENCODING_ERROR", "搜索页面包含无法可靠解码的内容")
+            throw WebRequestException("SEARCH_ENCODING_ERROR", t("搜索页面包含无法可靠解码的内容", "The search page contains content that cannot be decoded reliably"))
         }
         return parse(decoded.text, response.finalUrl, maxResults, transport::ensureActive)
     }
@@ -70,16 +71,16 @@ internal class PublicWebSearchClient(
         if (query.isBlank() || query.length > MAX_QUERY_CHARS || '\u0000' in query ||
             !Charsets.UTF_8.newEncoder().canEncode(query)
         ) {
-            fail("INVALID_ARGUMENT", "query 必须为 1 到 $MAX_QUERY_CHARS 个字符的有效文本")
+            fail("INVALID_ARGUMENT", t("query 必须为 1 到 $MAX_QUERY_CHARS 个字符的有效文本", "query must be valid text of 1 to $MAX_QUERY_CHARS characters"))
         }
         val endpointUrl = searchEndpoint.toHttpUrlOrNull()
-            ?: fail("SEARCH_CONFIG_ERROR", "搜索端点配置无效")
+            ?: fail("SEARCH_CONFIG_ERROR", t("搜索端点配置无效", "Invalid search endpoint configuration"))
         val url = endpointUrl.newBuilder()
             .addQueryParameter("q", query.trim())
             .build()
             .toString()
         if (url.length > MAX_URL_CHARS) {
-            fail("INVALID_ARGUMENT", "查询编码后的网址超过长度限制，请缩短 query")
+            fail("INVALID_ARGUMENT", t("查询编码后的网址超过长度限制，请缩短 query", "The URL with the encoded query is too long. Shorten the query"))
         }
         return url
     }
@@ -93,10 +94,10 @@ internal class PublicWebSearchClient(
         validateLimit(maxResults)
         ensureActive()
         if (html.length > MAX_HTML_CHARS) {
-            fail("SEARCH_RESPONSE_TOO_LARGE", "搜索页面超过解析大小限制")
+            fail("SEARCH_RESPONSE_TOO_LARGE", t("搜索页面超过解析大小限制", "The search page is too large to parse"))
         }
         val base = httpUrl(finalUrl)?.takeIf { allowedHostPredicate(it.host) }
-            ?: fail("SEARCH_PARSE_FAILED", "搜索响应没有来自预期的搜索站点")
+            ?: fail("SEARCH_PARSE_FAILED", t("搜索响应没有来自预期的搜索站点", "The search response did not come from the expected search site"))
 
         val document = SimpleHtmlParser.parse(html, ensureActive)
         ensureActive()
@@ -109,11 +110,11 @@ internal class PublicWebSearchClient(
                     base.resolve(el.attr("action"))?.encodedPath == "/anomaly.js")
         } != null
         if (hasChallenge) {
-            fail("SEARCH_CHALLENGE", "搜索站点要求人工验证，请稍后重试或改用浏览器手动验证")
+            fail("SEARCH_CHALLENGE", t("搜索站点要求人工验证，请稍后重试或改用浏览器手动验证", "The search site asks for human verification. Try again later or verify manually in the browser"))
         }
 
         if (isRateLimited(document, ensureActive)) {
-            fail("SEARCH_RATE_LIMITED", "搜索站点暂时限制请求，请稍后重试")
+            fail("SEARCH_RATE_LIMITED", t("搜索站点暂时限制请求，请稍后重试", "The search site limits requests right now. Try again later"))
         }
 
         val blocks = findResultBlocks(document)
@@ -170,7 +171,7 @@ internal class PublicWebSearchClient(
         if (results.isEmpty()) {
             val emptyNotice = SimpleHtmlParser.findFirst(document) { it.hasClass("no-results") }
             if (blocks.isNotEmpty() || emptyNotice == null || emptyNotice.text(ensureActive).isBlank()) {
-                fail("SEARCH_PARSE_FAILED", "未识别到搜索结果或明确的无结果提示，页面结构可能已变化")
+                fail("SEARCH_PARSE_FAILED", t("未识别到搜索结果或明确的无结果提示，页面结构可能已变化", "No search results and no clear no-results message found. The page structure may have changed"))
             }
         }
         ensureActive()
@@ -244,7 +245,7 @@ internal class PublicWebSearchClient(
 
     private fun validateLimit(maxResults: Int) {
         if (maxResults !in 1..MAX_ALLOWED_RESULTS) {
-            fail("INVALID_ARGUMENT", "max_results 必须为 1 到 $MAX_ALLOWED_RESULTS")
+            fail("INVALID_ARGUMENT", t("max_results 必须为 1 到 $MAX_ALLOWED_RESULTS", "max_results must be 1 to $MAX_ALLOWED_RESULTS"))
         }
     }
 
@@ -268,3 +269,5 @@ internal class PublicWebSearchClient(
                 host.endsWith(".duckduckgo.com", ignoreCase = true)
     }
 }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

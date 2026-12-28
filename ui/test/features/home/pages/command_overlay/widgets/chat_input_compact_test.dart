@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:ui/features/home/pages/chat/widgets/acp_config_button.dart';
 import 'package:ui/features/home/pages/command_overlay/widgets/chat_input_area.dart';
 import 'package:ui/services/chat_send_behavior.dart';
@@ -34,8 +35,71 @@ void main() {
     );
     await tester.tap(send);
     expect((queued, chosen), (0, 1));
-    await tester.tap(find.byKey(const ValueKey('chat-input-queue-message')));
-    expect((queued, chosen), (1, 1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the busy label changes the send behavior without a draft', (
+    tester,
+  ) async {
+    final fixture = _ComposerFixture(tester);
+    final sent = <ChatBusySendBehavior>[];
+    final defaults = <ChatBusySendBehavior>[];
+    Future<void> pump(ChatBusySendBehavior selected) => fixture.pump(
+      isProcessing: true,
+      onQueue: () {},
+      onSteer: () {},
+      busySend: ChatBusySendControl(
+        selected: selected,
+        onSend: sent.add,
+        onSetDefault: defaults.add,
+      ),
+      width: 312,
+      textScale: 1.3,
+    );
+    final selector = find.byKey(
+      const ValueKey('chat-input-busy-send-selector'),
+    );
+    await pump(ChatBusySendBehavior.queue);
+    expect(
+      find.descendant(of: selector, matching: find.byIcon(LucideIcons.listPlus)),
+      findsOneWidget,
+    );
+
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('chat-busy-send-set-default')),
+      findsNothing,
+    );
+    await tester.tap(find.byKey(const ValueKey('chat-busy-send-steer')));
+    await tester.pumpAndSettle();
+    expect(defaults, [ChatBusySendBehavior.steer]);
+    expect(sent, isEmpty);
+
+    await pump(ChatBusySendBehavior.steer);
+    expect(
+      find.descendant(of: selector, matching: find.byIcon(LucideIcons.cornerDownRight)),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the plus menu leaves permissions to the settings menu', (
+    tester,
+  ) async {
+    final fixture = _ComposerFixture(tester);
+    await fixture.pump(
+      onPickImages: () async {},
+      onPermission: (_) {},
+      runtimeConfigButton: const SizedBox.shrink(),
+    );
+    await tester.tap(plus);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chat-input-add-images')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('chat-input-add-permissions')),
+      findsNothing,
+    );
   });
 
   testWidgets('long press picks a behavior for one message or as default', (
@@ -624,6 +688,51 @@ void main() {
     );
   });
 
+  testWidgets('plus menu lists the phone sources in order', (tester) async {
+    final fixture = _ComposerFixture(tester);
+    final calls = <String>[];
+    await fixture.pump(
+      onPickImages: () async => calls.add('images'),
+      onTakePhoto: () async => calls.add('photo'),
+      onPickAttachment: () async => calls.add('files'),
+      onPickFolder: () async => calls.add('folder'),
+      onPermission: (_) {},
+    );
+    const order = ['images', 'photo', 'files', 'folder'];
+    for (final name in order) {
+      await tester.tap(plus);
+      await tester.pumpAndSettle();
+      final tops = [
+        for (final row in [...order, 'permissions'])
+          tester.getTopLeft(find.byKey(ValueKey('chat-input-add-$row'))).dy,
+      ];
+      expect(tops, [...tops]..sort());
+      await tester.tap(find.byKey(ValueKey('chat-input-add-$name')));
+      await tester.pumpAndSettle();
+    }
+    expect(calls, order);
+  });
+
+  testWidgets('plus menu hides sources that are not offered', (tester) async {
+    final fixture = _ComposerFixture(tester);
+    await fixture.pump(onPickAttachment: () async {});
+    await tester.tap(plus);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chat-input-add-files')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-input-add-photo')), findsNothing);
+    expect(find.byKey(const ValueKey('chat-input-add-folder')), findsNothing);
+  });
+
+  testWidgets('a folder shows its name and file count', (tester) async {
+    await _ComposerFixture(tester).pump(
+      attachments: const [
+        ChatInputAttachment(id: 'f', name: 'docs', path: '/w/docs', fileCount: 7),
+      ],
+    );
+    expect(find.text('docs\n7 个文件'), findsOneWidget);
+    expect(find.byIcon(Icons.folder_outlined), findsOneWidget);
+  });
+
   testWidgets(
     'plus menu preserves focus and delegates photos, files and permissions',
     (tester) async {
@@ -932,6 +1041,8 @@ class _ComposerFixture {
     double bottomPadding = 0,
     Future<void> Function()? onPickImages,
     Future<void> Function()? onPickAttachment,
+    Future<void> Function()? onTakePhoto,
+    Future<void> Function()? onPickFolder,
     ValueChanged<AgentPermissionMode>? onPermission,
     Widget? runtimeConfigButton,
     Widget? speechInputButton,
@@ -989,6 +1100,8 @@ class _ComposerFixture {
                     onSteerMessage: onSteer,
                     onPickImages: onPickImages,
                     onPickAttachment: onPickAttachment,
+                    onTakePhoto: onTakePhoto,
+                    onPickFolder: onPickFolder,
                     attachments: attachments,
                     onRemoveAttachment: onRemoveAttachment,
                     agentPermissionMode: onPermission == null

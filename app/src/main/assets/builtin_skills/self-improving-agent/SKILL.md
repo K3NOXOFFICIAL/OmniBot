@@ -43,7 +43,7 @@ Do not record ordinary chat, tiny one-off slips, or anything the user asked not 
 
 ## Memory Promotion
 
-As soon as you actually fix a failure — or the same failure recurs — write one short "遇到 X 先 Y" rule to memory (`memory_write_daily`, or `memory_upsert_longterm` when it is broadly stable) and back-fill the ERRORS entry's 建议修复 and 状态 (pending → resolved). Do not leave a resolved failure sitting as pending with an empty fix.
+As soon as you actually fix a failure — or the same failure recurs — write one short "When X happens, do Y first" rule to memory (`memory_write_daily`, or `memory_upsert_longterm` when it is broadly stable) and back-fill the ERRORS entry's suggested fix and status (pending → resolved). Do not leave a resolved failure sitting as pending with an empty fix.
 
 The runtime can automatically close a same-run argument/schema failure after verified success. An execution/runtime failure remains pending and still needs a concrete fix from you before promotion. Do not promote a generic “retry succeeded” observation as a stable rule.
 
@@ -51,7 +51,7 @@ Promote a lesson into memory only when it is stable, short, and broadly reusable
 
 Good candidates:
 
-- a rule like “遇到 X 先检查 Y”
+- a rule like "When X happens, check Y first"
 - a stable workspace convention
 - a long-term user preference the user explicitly wants remembered
 
@@ -73,11 +73,11 @@ Use the bundled script through `sh`:
 
 ```bash
 sh <scriptsDir>/omnibot_auto_log.sh init
-sh <scriptsDir>/omnibot_auto_log.sh learning "摘要" "详情"
-sh <scriptsDir>/omnibot_auto_log.sh error "摘要" "错误输出"
-sh <scriptsDir>/omnibot_auto_log.sh feature "能力缺口" "用户背景"
-sh <scriptsDir>/omnibot_auto_log.sh --project /workspace/my-repo learning "摘要" "详情"
-sh <scriptsDir>/omnibot_auto_log.sh search 关键词
+sh <scriptsDir>/omnibot_auto_log.sh learning "summary" "details"
+sh <scriptsDir>/omnibot_auto_log.sh error "summary" "error output"
+sh <scriptsDir>/omnibot_auto_log.sh feature "capability gap" "user context"
+sh <scriptsDir>/omnibot_auto_log.sh --project /workspace/my-repo learning "summary" "details"
+sh <scriptsDir>/omnibot_auto_log.sh search keyword
 sh <scriptsDir>/omnibot_auto_log.sh promote LRN-20260409-ABC
 ```
 

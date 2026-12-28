@@ -6,11 +6,14 @@ import com.agentclientprotocol.protocol.JsonRpcException
 import cn.com.omnimind.baselib.i18n.AppLocaleManager
 import cn.com.omnimind.bot.vscreen.VirtualScreens
 import cn.com.omnimind.bot.agent.AgentPromptSettingsStore
+import cn.com.omnimind.bot.agent.AgentPersonalization
 import android.content.Context
 import android.util.Base64
 import android.util.Log
+import cn.com.omnimind.bot.agent.AgentProcessExitedException
 import cn.com.omnimind.bot.agent.AgentRuntimeErrorSupport
 import cn.com.omnimind.bot.BuildConfig
+import cn.com.omnimind.bot.agent.RuntimeTunables
 import cn.com.omnimind.bot.agent.readAgentAttachmentBytes
 import cn.com.omnimind.bot.agent.AgentWorkspaceManager
 import cn.com.omnimind.bot.agent.AgentWorkspaceAttachmentSupport
@@ -21,6 +24,7 @@ import cn.com.omnimind.baselib.llm.ChatCompletionMessage
 import cn.com.omnimind.bot.mcp.McpServerManager
 import cn.com.omnimind.bot.omniflow.OmniVlmPlugin
 import cn.com.omnimind.bot.task.runtime.TaskRuntime
+import cn.com.omnimind.bot.task.watchdog.TaskInterruption
 import cn.com.omnimind.bot.util.TaskRuntimeSettings
 import com.ai.assistance.operit.terminal.TerminalManager
 import com.rk.terminal.runtime.TerminalDistribution
@@ -180,6 +184,11 @@ internal class AcpPromptExecution(
     private var promptStarted = false
     private var cancellationRequested = false
 
+    /** The app closed the Agent under a prompt that nobody had stopped. */
+    @Volatile
+    var interruptedByHost = false
+        private set
+
     fun attachPromptJob(job: Job) {
         val cancelBeforeStart = synchronized(lock) {
             promptJob = job
@@ -223,6 +232,7 @@ internal class AcpPromptExecution(
     /** Hard transport teardown; unlike user cancellation it may stop ACP IO. */
     fun cancelForTransport(cause: CancellationException) {
         val job = synchronized(lock) {
+            interruptedByHost = !cancellationRequested
             cancellationRequested = true
             promptJob ?: preparationJob
         }
@@ -483,10 +493,16 @@ internal class LocalAcpRuntime(
     private val bindingRepository: AgentSessionBindingRepository,
     private val profileStore: AcpAgentProfileStore,
     val ownerAgentId: String,
-    private val prepareLaunchEnvironment: suspend (AcpAgentProfile, AcpLaunchPreparation) -> PreparedAcpLaunch,
+    /** Names this process. One Agent can run several; its first one has the id of the Agent. */
+    val processKey: String = ownerAgentId,
+    private val prepareLaunchEnvironment:
+        suspend (AcpAgentProfile, AcpLaunchPreparation, processKey: String) -> PreparedAcpLaunch,
     private val resolveSessionMcpEnabled: suspend (AcpAgentProfile, AgentProviderAccess?) -> Boolean = { _, _ -> true },
+    /** True when the host names the model again before each prompt, so a refused one still reaches the user there. */
+    private val hostSetsModelBeforePrompt: (AcpAgentProfile) -> Boolean = { false },
     private val prepareSharedProviderBinding: suspend () -> Unit = {},
     private val buildHandoffContext: suspend (Long, String?) -> String?,
+    readPersonalization: () -> AgentPersonalization = AgentPromptSettingsStore::readPersonalization,
     private val scheduleToolBridge: AgentScheduleToolBridge,
     private val copyConversationHistory: suspend (Long, Long) -> Int = { _, _ -> 0 },
     private val currentDistribution: () -> TerminalDistribution.Spec = TerminalDistribution::selected,
@@ -531,9 +547,11 @@ internal class LocalAcpRuntime(
     private val workspaceManager = AgentWorkspaceManager(appContext)
     private val sessions = ConcurrentHashMap<String, ClientSession>()
     private val sessionCwds = ConcurrentHashMap<String, String>()
+    private val personalization = AgentPersonalizationDelivery(profileStore, readPersonalization)
     // PromptResponse.usage arrives after the final streamed chunk. Keep the
     // last official assistant message id per turn so its footer metadata is
     // projected onto the existing message rather than a duplicate empty row.
+    private val replyRenames = ConcurrentHashMap<AcpTurnIdentity, AcpReplyRename>()
     private val lastAssistantMessageIds =
         ConcurrentHashMap<AcpTurnIdentity, MessageId>()
     private val virtualScreenEcho = AcpVirtualScreenEcho()
@@ -570,7 +588,6 @@ internal class LocalAcpRuntime(
         ConcurrentHashMap<String, AcpPermissionBehavior>()
     // Sessions whose current turn was started by an unattended caller.
     private val requiredApprovalSessions = ConcurrentHashMap.newKeySet<String>()
-    private val pendingHandoffConversationIds = ConcurrentHashMap<String, Long>()
 
     @Volatile
     private var connection: AcpRuntimeConnection? = null
@@ -713,7 +730,7 @@ internal class LocalAcpRuntime(
                 sessionMcpEnabled = true
                 return PreparedAcpLaunch(emptyMap())
             }
-            prepared = prepareLaunchEnvironment(profile, AcpLaunchPreparation.PROCESS)
+            prepared = prepareLaunchEnvironment(profile, AcpLaunchPreparation.PROCESS, processKey)
             val officialRuntime = AcpAgentProfileStore.officialRuntime(profile)
             val health = profileStore.health(profile.id)
             if (shouldProbeManagedAcpLaunchCommand(
@@ -734,7 +751,7 @@ internal class LocalAcpRuntime(
             closePreparedLaunch(prepared)
             if (error is CancellationException) throw error
             Log.e(TAG, "ACP launch preparation failed for ${profile.id}: ${error.message}", error)
-            val wrapped = wrapInitializationError(profile, error)
+            val wrapped = wrapInitializationError(profile, error, prepared?.environment.orEmpty())
             profileStore.saveHealth(profile.id, failedAgentHealth(wrapped))
             throw wrapped
         }
@@ -786,6 +803,7 @@ internal class LocalAcpRuntime(
                 context = appContext,
                 scope = scope,
                 profile = profile,
+                processKey = processKey,
                 distribution = distribution,
                 environment = launchEnvironment + mapOf(
                     // Official ACP runtimes use atomic file writers for
@@ -794,6 +812,7 @@ internal class LocalAcpRuntime(
                     // those writes into dangling symlinks, so opt ACP out
                     // without changing ordinary terminal behavior.
                     "OMNIBOT_DISABLE_PROOT_LINK2SYMLINK" to "1",
+                    ACP_PROCESS_OWNER_ENV to processKey,
                     "NODE_OPTIONS" to appendNodeRequire(
                         launchEnvironment["NODE_OPTIONS"],
                         ACP_FILESYSTEM_COMPAT_PATH
@@ -972,7 +991,7 @@ internal class LocalAcpRuntime(
                 diagnostics.isNotBlank()
             ) {
                 IllegalStateException(
-                    "ACP initialize timed out after ${INITIALIZE_TIMEOUT_MS / 1_000}s. " +
+                    "ACP initialize timed out after ${RuntimeTunables.AGENT_START_TIMEOUT_S.secondsAsMillis() / 1_000}s. " +
                         diagnostics,
                     error
                 )
@@ -981,7 +1000,8 @@ internal class LocalAcpRuntime(
             }
             val wrapped = wrapInitializationError(
                 profile,
-                failure
+                failure,
+                mergeAcpLaunchEnvironment(profile, prepared.environment)
             )
             profileStore.saveHealth(
                 profile.id,
@@ -1018,8 +1038,8 @@ internal class LocalAcpRuntime(
         val result = TerminalManager.getInstance(appContext).executeHiddenCommand(
             command = "$MANAGED_NPM_PATH_PREFIX " +
                 "command -v ${shellQuoteAcp(profile.command)} >/dev/null 2>&1",
-            executorKey = "acp-launch-command-${profile.id}",
-            timeoutMs = COMMAND_PROBE_TIMEOUT_MS
+            executorKey = "acp-launch-command-$processKey",
+            timeoutMs = RuntimeTunables.AGENT_COMMAND_CHECK_TIMEOUT_S.secondsAsMillis()
         )
         if (!result.isOk || result.exitCode != 0) {
             throw IllegalStateException(
@@ -1039,7 +1059,7 @@ internal class LocalAcpRuntime(
         client: Client,
         connection: AcpRuntimeConnection,
         clientInfo: ClientInfo
-    ): AgentInfo = withTimeout(INITIALIZE_TIMEOUT_MS) {
+    ): AgentInfo = withTimeout(RuntimeTunables.AGENT_START_TIMEOUT_S.secondsAsMillis()) {
         coroutineScope {
             val initialize = async { client.initialize(clientInfo) }
             select {
@@ -1056,17 +1076,21 @@ internal class LocalAcpRuntime(
 
     private fun wrapInitializationError(
         profile: AcpAgentProfile,
-        error: Throwable
+        error: Throwable,
+        environment: Map<String, String>
     ): IllegalStateException {
         if (
             error is IllegalStateException &&
-            error.message?.startsWith("Failed to initialize ACP agent ") == true
+            error.message?.startsWith(AgentRuntimeErrorSupport.AGENT_START_FAILURE_PREFIX) == true
         ) {
             return error
         }
         return IllegalStateException(
-            "Failed to initialize ACP agent ${profile.name}: " +
-                (error.message ?: error.javaClass.simpleName),
+            AgentRuntimeErrorSupport.agentStartFailureMessage(
+                profile.name,
+                error.message ?: error.javaClass.simpleName,
+                launchEnvironmentSecrets(environment),
+            ),
             error
         )
     }
@@ -1130,12 +1154,12 @@ internal class LocalAcpRuntime(
         }
         promptExecutions.clear()
         pendingPermissions.keys.forEach {
-            serverRequestOwners.remove(it, activeAgentId())
+            serverRequestOwners.remove(it, activeAgentId(), processKey = processKey)
         }
         pendingPermissions.values.forEach { it.response.complete(null) }
         pendingPermissions.clear()
         pendingElicitations.keys.forEach {
-            serverRequestOwners.remove(it, activeAgentId())
+            serverRequestOwners.remove(it, activeAgentId(), processKey = processKey)
         }
         pendingElicitations.values.forEach { pending ->
             pending.response.complete(
@@ -1144,7 +1168,7 @@ internal class LocalAcpRuntime(
         }
         pendingElicitations.clear()
         pendingExtensionRequests.keys.forEach {
-            serverRequestOwners.remove(it, activeAgentId())
+            serverRequestOwners.remove(it, activeAgentId(), processKey = processKey)
         }
         pendingExtensionRequests.values.forEach { pending ->
             pending.response.complete(
@@ -1170,10 +1194,10 @@ internal class LocalAcpRuntime(
         // would drop valid updates or treat a new turn as already finished.
         sessionEventSequences.clear()
         lastAssistantMessageIds.clear()
+        replyRenames.clear()
         virtualScreenEcho.clear()
         sessionPermissionBehaviors.clear()
         requiredApprovalSessions.clear()
-        pendingHandoffConversationIds.clear()
         replayingThreads.clear()
         replaySuppressedThreads.clear()
         catalogSessionId = null
@@ -1457,6 +1481,10 @@ internal class LocalAcpRuntime(
         val session = sessions[sessionId] ?: return
         // Match the SDK: a rejected/failed close does not detach the session.
         session.close()
+        detachLoadedSession(sessionId, session)
+    }
+
+    private fun detachLoadedSession(sessionId: String, session: ClientSession) {
         if (sessions.remove(sessionId, session)) {
             VirtualScreens.onSessionClosed(sessionId)
             sessionCwds.remove(sessionId)
@@ -1464,6 +1492,28 @@ internal class LocalAcpRuntime(
             sessionPermissionBehaviors.remove(sessionId)
             requiredApprovalSessions.remove(sessionId)
         }
+    }
+
+    /**
+     * The conversation goes on in another process of this Agent, which loads the session from its files.
+     * An Agent that cannot close a session keeps an unused copy; this runtime never answers from it.
+     */
+    suspend fun releaseSession(sessionId: String) {
+        val session = sessions[sessionId] ?: return
+        if (turnOwnership.activeTurnId(sessionId) != null) return
+        withTimeoutOrNull(CANCEL_JOIN_TIMEOUT_MS) {
+            runCatching { closeLoadedSession(sessionId) }.onFailure {
+                if (it is CancellationException) throw it
+                Log.w(TAG, "ACP session close failed before a move: ${it.message}")
+            }
+        }
+        detachLoadedSession(sessionId, session)
+    }
+
+    /** Best effort: no conversation uses this session any more, whatever the Agent answers. */
+    suspend fun forgetSession(sessionId: String) {
+        profileStore.savePendingHandoff(sessionId, null)
+        releaseSession(sessionId)
     }
 
     /** Official ACP session close. Closing a session must not archive its local history. */
@@ -1512,7 +1562,7 @@ internal class LocalAcpRuntime(
         virtualScreenEcho.forgetSession(sessionId)
         sessionPermissionBehaviors.remove(sessionId)
         requiredApprovalSessions.remove(sessionId)
-        pendingHandoffConversationIds.remove(sessionId)
+        profileStore.savePendingHandoff(sessionId, null)
         profileStore.unbindSession(sessionId)
         val conversationId = bindingRepository.detachThread(sessionId) ?: boundConversationId
         return LinkedHashMap(response).apply {
@@ -1646,9 +1696,9 @@ internal class LocalAcpRuntime(
             val error = if (ready) {
                 null
             } else if (health.status == AcpAgentHealth.STATUS_MISSING) {
-                "${profile.name} 尚未安装。请点击“安装官方 Harness”准备运行组件。"
+                t("${profile.name} 尚未安装。请点击“安装官方 Harness”准备运行组件。", "${profile.name} is not installed. Tap \"Install official Harness\" to prepare the runtime components.")
             } else {
-                "${profile.name} 尚未完成初始化。请点击“安装官方 Harness”准备运行组件。"
+                t("${profile.name} 尚未完成初始化。请点击“安装官方 Harness”准备运行组件。", "${profile.name} is not fully initialized. Tap \"Install official Harness\" to prepare the runtime components.")
             }
             return linkedMapOf(
                 "ok" to ready,
@@ -1714,7 +1764,7 @@ internal class LocalAcpRuntime(
             // sessions. Probe the new installation while retaining its
             // existing process and borrowed Provider grant.
             return runCatching {
-                val prepared = prepareLaunchEnvironment(profile, AcpLaunchPreparation.PROBE)
+                val prepared = prepareLaunchEnvironment(profile, AcpLaunchPreparation.PROBE, processKey)
                 try {
                     requireLaunchCommand(profile)
                 } finally {
@@ -1822,7 +1872,7 @@ internal class LocalAcpRuntime(
             runCatching {
                 TerminalManager.getInstance(appContext).executeHiddenCommand(
                     command = command,
-                    executorKey = "acp-agent-probe-$ownerAgentId",
+                    executorKey = "acp-agent-probe-$processKey",
                     timeoutMs = 15_000L,
                     distribution = distribution,
                     installIfMissing = false,
@@ -1915,8 +1965,9 @@ internal class LocalAcpRuntime(
         allowCatalogReuse: Boolean = true
     ): Map<String, Any?> =
         sessionMutex.withLock {
-            val cwd = normalizeCwd(args.stringValue("cwd"))
-            val catalogSession = if (allowCatalogReuse) {
+            val inherited = args.longValue("conversationId")?.let(profileStore::nextSessionSettings)
+            val cwd = normalizeCwd(args.stringValue("cwd") ?: inherited?.cwd)
+            val catalogSession = if (allowCatalogReuse && inherited?.configuration.isNullOrEmpty()) {
                 catalogSessionId
                     ?.let(sessions::get)
                     ?.takeIf { sessionCwds[it.sessionId.value] == cwd }
@@ -1937,7 +1988,7 @@ internal class LocalAcpRuntime(
                     operationsFactory()
                 ).also {
                     bindVirtualScreenKey(it)
-                    registerSession(it, cwd)
+                    registerNewSession(it, cwd, inherited?.configuration.orEmpty())
                     Log.i(
                         TAG,
                         "ACP timing agent=${activeAgentId()} stage=session_created " +
@@ -1975,10 +2026,11 @@ internal class LocalAcpRuntime(
                 ?: AgentSessionBindingRepository.AGENT_MODE_STORAGE_VALUE,
         )
         profileStore.bindConversation(conversationId, activeAgentId())
+        if (existing == null) profileStore.saveNextSessionSettings(conversationId, null)
         if (existing == null && activeAgentId() != AcpAgentProfileStore.XIAOWAN_AGENT_ID) {
             // Carry durable OmniBot history into this Harness's first prompt.
             // Xiaowan already reads it through its Provider adapter.
-            pendingHandoffConversationIds[threadId] = conversationId
+            profileStore.savePendingHandoff(threadId, conversationId)
         }
         return conversationId
     }
@@ -2023,7 +2075,7 @@ internal class LocalAcpRuntime(
                 agentId = ownerAgentId,
                 threadId = forked.sessionId.value,
                 cwd = cwd,
-                title = "分支对话",
+                title = t("分支对话", "Branched conversation"),
                 conversationMode = args.stringValue("conversationMode")
                     ?: AgentSessionBindingRepository.AGENT_MODE_STORAGE_VALUE
             )
@@ -2055,7 +2107,7 @@ internal class LocalAcpRuntime(
             sessions[threadId]?.let {
                 if (args["refreshConfig"] == true &&
                     requireAgentInfo().capabilities.loadSession) {
-                    check(turnOwnership.activeTurnId(threadId) == null) { "本轮结束后可刷新模型列表" }
+                    check(turnOwnership.activeTurnId(threadId) == null) { t("本轮结束后可刷新模型列表", "You can refresh the model list after this turn ends") }
                     val cwd = sessionCwds[threadId] ?: "/workspace"
                     val refreshed = try {
                         replaySuppressedThreads.add(threadId)
@@ -2146,7 +2198,7 @@ internal class LocalAcpRuntime(
             requireClient().listSessions(
                 cwd = args.stringValue("cwd"),
                 additionalDirectories = args.stringList("additionalDirectories")
-            ).toList().map { session ->
+            ).toList().filterNot { profileStore.isSessionForgotten(it.sessionId.value) }.map { session ->
                 // Session ownership survives a process restart. A session we
                 // created without history stays unbound until its first send;
                 // observing the Agent's catalog must not create an empty row.
@@ -2245,18 +2297,22 @@ internal class LocalAcpRuntime(
     private suspend fun setThreadName(args: Map<String, Any?>): Map<String, Any?> {
         val threadId = resolveThreadId(args)
         val name = args.stringValue("name").orEmpty()
-        bindingRepository.updateTitle(threadId, name, "manual")
-        emitAcpNotification(
-            sessionId = threadId,
-            update = mapOf(
-                "sessionUpdate" to "session_info_update",
-                "title" to name
-            )
-        )
+        applyManualTitle(threadId, name)
         return mapOf(
             "ok" to true,
             "threadId" to threadId,
             "conversationId" to bindingRepository.getBindingByThreadId(threadId)?.conversationId
+        )
+    }
+
+    private suspend fun applyManualTitle(threadId: String, title: String) {
+        bindingRepository.updateTitle(threadId, title, "manual")
+        emitAcpNotification(
+            sessionId = threadId,
+            update = mapOf(
+                "sessionUpdate" to "session_info_update",
+                "title" to title
+            )
         )
     }
 
@@ -2333,9 +2389,7 @@ internal class LocalAcpRuntime(
             }
         val session = resolveSessionForMutation(args)
         val threadId = session.sessionId.value
-        check(turnOwnership.activeTurnId(threadId) == null) {
-            "ACP session $threadId is running; configuration changes apply when idle."
-        }
+        val turnActive = turnOwnership.activeTurnId(threadId) != null
         val option = sessionConfigOptions(session).firstOrNull {
             it.id.value == configId
         } ?: when (configId) {
@@ -2350,6 +2404,19 @@ internal class LocalAcpRuntime(
             }
             else -> null
         }
+        // The Agent decides whether model and effort may change during a prompt.
+        check(!turnActive || configId == "model" || configId == "reasoning_effort" ||
+            option?.category == SessionConfigOptionCategory.MODEL ||
+            option?.category == SessionConfigOptionCategory.THOUGHT_LEVEL) {
+            "ACP session $threadId is running; configuration changes apply when idle."
+        }
+        suspend fun change(request: suspend () -> Unit) = try {
+            request()
+        } catch (error: JsonRpcException) {
+            if (!turnActive || !AgentRuntimeErrorSupport.isAcpSessionBusy(error)) throw error
+            throw AgentRuntimeErrorSupport.acpSessionBusy(
+                "acp_session_busy: ${error.message.orEmpty()}", error)
+        }
         if (option == null && configId == "model" && session.modelsSupported) {
             val value = AcpHarnessAdapters.forProfile(ownerProfile())
                 .resolveModelValue(rawValue.toString(), session.availableModels.map { it.modelId.value })
@@ -2360,7 +2427,7 @@ internal class LocalAcpRuntime(
                 "Invalid value '$value' for ACP model selection."
             )
             if (session.currentModel.value.value != value) {
-                session.setModel(model.modelId)
+                change { session.setModel(model.modelId) }
             }
             val options = sessionConfigOptions(session).map(::acpConfigOptionPayload)
             emitAcpNotification(
@@ -2439,10 +2506,12 @@ internal class LocalAcpRuntime(
                     "Invalid value '$requestedValue' for ACP config option '$configId'."
                 )
                 if (option.currentValue.value != value) {
-                    session.setConfigOption(
-                        option.id,
-                        SessionConfigOptionValue.StringValue(value)
-                    )
+                    change {
+                        session.setConfigOption(
+                            option.id,
+                            SessionConfigOptionValue.StringValue(value)
+                        )
+                    }
                 }
                 value
             }
@@ -2562,6 +2631,7 @@ internal class LocalAcpRuntime(
         val usageAttribution: AcpPromptUsageAttribution?
         try {
             applyTurnPermissionPolicy(session, args)
+            applyConversationModel(session, args)
             // Snapshot the prompt's owner and model before dispatch. Reading
             // the selected profile or binding at completion could attribute a
             // late response to another conversation or model.
@@ -2607,7 +2677,7 @@ internal class LocalAcpRuntime(
                 )
                 throw error
             }
-        val blocks = try {
+        val promptInput = try {
             // ACP clients may send the standard content-block list instead of
             // the app's convenience text/attachments fields. Normalize that
             // once at the local ACP boundary so a valid prompt is not silently
@@ -2661,7 +2731,7 @@ internal class LocalAcpRuntime(
                 // "thinking" forever even though the turn already ended.
                 acquireForegroundTurn(threadId, turnId)
                 markTurnTiming(threadId, turnId, "prompt_sent")
-                session.prompt(blocks, promptMeta(args + ("hostTurnId" to turnId))).takeWhile { event ->
+                session.prompt(promptInput.blocks, promptMeta(args + ("hostTurnId" to turnId))).takeWhile { event ->
                     when (event) {
                         is Event.SessionUpdateEvent -> {
                             handleSessionUpdate(threadId, turnId, event.update, activeConnection)
@@ -2675,6 +2745,10 @@ internal class LocalAcpRuntime(
                                 // the same canonical prompt completion handles it.
                                 stopReason = "error"
                                 failure = IllegalStateException(it)
+                            }
+                            promptInput.personalization.finished(stopReason)
+                            if (promptInput.carriesHistory && failure == null) {
+                                profileStore.savePendingHandoff(threadId, null)
                             }
                             // This is the one owning PromptResponse, consumed
                             // once by takeWhile and fenced by the prompt request
@@ -2718,6 +2792,13 @@ internal class LocalAcpRuntime(
                 Log.e(TAG, "ACP prompt failed", error)
                 failure = error
             } finally {
+                if (cancelled && activeConnection.exitSignal.isCompleted) {
+                    // The cleanup after a dead process cancels this job. The user did not.
+                    cancelled = false
+                    failure = AgentProcessExitedException(
+                        activeConnection.exitDescription(activeConnection.exitSignal.getCompleted())
+                    )
+                }
                 promptExecutions.remove(threadId, execution)
                 val status = resolveTurnTerminalStatus(
                     stopReason = stopReason,
@@ -2725,6 +2806,22 @@ internal class LocalAcpRuntime(
                     cancelled = cancelled,
                     error = failure,
                 )
+                if (status == "end_turn" && failure == null) {
+                    val requested = acpRenameCommandTitle(titleUserText)
+                        ?: replyRenames[turnIdentity]?.title()
+                    requested?.let { title ->
+                        withContext(NonCancellable) {
+                            // A typed or written /rename is an explicit choice.
+                            // Agent-sourced titles never replace a generated
+                            // one, so commit it as manual.
+                            try {
+                                applyManualTitle(threadId, title)
+                            } catch (error: Exception) {
+                                Log.w(TAG, "Unable to apply /rename to the conversation", error)
+                            }
+                        }
+                    }
+                }
                 val titleMessageId = lastAssistantMessageIds[turnIdentity]?.value
                 if (status == "end_turn" && promptResponseReceived && failure == null && !cancelled && titleConversationId != null) {
                     withContext(NonCancellable) {
@@ -2754,6 +2851,7 @@ internal class LocalAcpRuntime(
                         "stopReason" to stopReason,
                         "error" to failure?.let { it.message ?: it.javaClass.simpleName },
                         "failureKind" to failure?.let(AgentRuntimeErrorSupport::failureKind),
+                        TaskInterruption.BY_HOST to true.takeIf { cancelled && execution.interruptedByHost },
                         "completed" to true
                     ).filterValues { it != null }
                 )
@@ -2841,6 +2939,7 @@ internal class LocalAcpRuntime(
         val turnIdentity = AcpTurnIdentity(threadId, turnId)
         turnTimings.remove(turnIdentity)
         lastAssistantMessageIds.remove(turnIdentity)
+        replyRenames.remove(turnIdentity)
         releaseForegroundTurn(threadId, turnId)
     }
 
@@ -2940,12 +3039,12 @@ internal class LocalAcpRuntime(
         val requestId = args["requestId"]?.toString()
             ?: throw IllegalArgumentException("requestId is required")
         pendingElicitations.remove(requestId)?.let { pending ->
-            serverRequestOwners.remove(requestId, activeAgentId(), pending.sessionId)
+            serverRequestOwners.remove(requestId, activeAgentId(), pending.sessionId, processKey)
             pending.response.complete(elicitationResponse(args))
             return mapOf("ok" to true)
         }
         pendingExtensionRequests.remove(requestId)?.let { pending ->
-            serverRequestOwners.remove(requestId, activeAgentId(), pending.sessionId)
+            serverRequestOwners.remove(requestId, activeAgentId(), pending.sessionId, processKey)
             val error = args["error"]?.let(::anyToAcpJson)
             val result = if (error == null) {
                 args["response"]?.let(::anyToAcpJson)
@@ -2959,7 +3058,7 @@ internal class LocalAcpRuntime(
         }
         val pending = pendingPermissions.remove(requestId)
             ?: throw IllegalArgumentException("Unknown ACP permission request: $requestId")
-        serverRequestOwners.remove(requestId, activeAgentId(), pending.sessionId)
+        serverRequestOwners.remove(requestId, activeAgentId(), pending.sessionId, processKey)
         val response = args.mapValue("response")
         val explicitOptionId = response.stringValue("optionId")
             ?: response.stringValue("selectedOptionId")
@@ -2998,13 +3097,13 @@ internal class LocalAcpRuntime(
         if (threadId.isBlank()) return
         pendingPermissions.entries.toList().forEach { (requestId, pending) ->
             if (pending.sessionId == threadId && pendingPermissions.remove(requestId, pending)) {
-                serverRequestOwners.remove(requestId, activeAgentId(), pending.sessionId)
+                serverRequestOwners.remove(requestId, activeAgentId(), pending.sessionId, processKey)
                 pending.response.complete(null)
             }
         }
         pendingElicitations.entries.toList().forEach { (requestId, pending) ->
             if (pending.sessionId == threadId && pendingElicitations.remove(requestId, pending)) {
-                serverRequestOwners.remove(requestId, activeAgentId(), pending.sessionId)
+                serverRequestOwners.remove(requestId, activeAgentId(), pending.sessionId, processKey)
                 pending.response.complete(
                     CreateElicitationResponse(action = ElicitationAction.Cancel)
                 )
@@ -3014,7 +3113,7 @@ internal class LocalAcpRuntime(
             if (pending.sessionId == threadId &&
                 pendingExtensionRequests.remove(requestId, pending)
             ) {
-                serverRequestOwners.remove(requestId, activeAgentId(), pending.sessionId)
+                serverRequestOwners.remove(requestId, activeAgentId(), pending.sessionId, processKey)
                 pending.response.complete(
                     RawAcpExtensionReply(
                         error = buildJsonObject {
@@ -3034,21 +3133,24 @@ internal class LocalAcpRuntime(
         sourceConnection: AcpRuntimeConnection,
     ): RawAcpExtensionReply {
         requireCurrentConnection(sourceConnection)
-        val requestId = rawAcpRequestId(id)
         val response = CompletableDeferred<RawAcpExtensionReply>()
         val sessionId = (params as? JsonObject)
             ?.get("sessionId")
             ?.jsonPrimitive
             ?.contentOrNull
+        // Without a session the reply names only the id, which another process
+        // of this Agent can also use. An additional process sends a unique one.
+        val uniqueId = if (sessionId == null && processKey != ownerAgentId) UUID.randomUUID().toString() else null
+        val requestId = uniqueId ?: rawAcpRequestId(id)
         val pending = PendingExtensionRequest(sessionId = sessionId, response = response)
         pendingExtensionRequests[requestId] = pending
-        serverRequestOwners.register(requestId, activeAgentId(), sessionId)
+        serverRequestOwners.register(requestId, activeAgentId(), sessionId, processKey)
         try {
             val activeTurnId = sessionId?.let(turnOwnership::activeTurnId)
             emitHostMessage(
                 linkedMapOf(
                     "jsonrpc" to "2.0",
-                    "id" to jsonToAny(id),
+                    "id" to (uniqueId ?: jsonToAny(id)),
                     "method" to method,
                     "params" to jsonToAny(params ?: JsonNull),
                     "turnId" to activeTurnId,
@@ -3060,7 +3162,7 @@ internal class LocalAcpRuntime(
             return response.await().also { requireCurrentConnection(sourceConnection) }
         } finally {
             if (pendingExtensionRequests.remove(requestId, pending)) {
-                serverRequestOwners.remove(requestId, activeAgentId(), sessionId)
+                serverRequestOwners.remove(requestId, activeAgentId(), sessionId, processKey)
             }
         }
     }
@@ -3290,6 +3392,23 @@ internal class LocalAcpRuntime(
         )
     }
 
+    /**
+     * The process serves many conversations, and a reconnect can restore an older choice. Before a
+     * prompt the session gets the model of its own conversation, which [args] carries from the host.
+     */
+    internal suspend fun applyConversationModel(session: ClientSession, args: Map<String, Any?>) {
+        val model = args.stringValue(CONVERSATION_MODEL_ARG) ?: return
+        val option = sessionConfigOptions(session).firstOrNull {
+            it.id.value == "model" || it.category == SessionConfigOptionCategory.MODEL
+        } as? SessionConfigOption.Select ?: return
+        val value = AcpHarnessAdapters.forProfile(ownerProfile())
+            .resolveModelValue(model, option.flatOptions().map { it.value.value })
+        // Some Agents name the launch model by an alias. It is in use already, so there is nothing to choose.
+        if (value == null && args[CONVERSATION_MODEL_IS_LAUNCH_ARG] == true) return
+        if (option.currentValue.value == (value ?: model)) return
+        setConfigOption(mapOf("sessionId" to session.sessionId.value, "configId" to "model", "value" to model))
+    }
+
     internal suspend fun applyTurnPermissionPolicy(
         session: ClientSession,
         args: Map<String, Any?>
@@ -3462,22 +3581,32 @@ internal class LocalAcpRuntime(
         }
     }
 
+    private class PromptInput(
+        val blocks: List<ContentBlock>,
+        val personalization: AgentPersonalizationDelivery.Prompt,
+        val carriesHistory: Boolean,
+    )
+
     private suspend fun buildPromptBlocks(
         args: Map<String, Any?>,
         threadId: String
-    ): List<ContentBlock> {
+    ): PromptInput {
         val capabilities = requireAgentInfo().capabilities.promptCapabilities
         val blocks = mutableListOf<ContentBlock>()
-        pendingHandoffConversationIds[threadId]?.let { conversationId ->
-            val handoff = buildHandoffContext(conversationId, args.stringValue("text"))
-            if (pendingHandoffConversationIds.remove(threadId, conversationId) && handoff != null) {
-                blocks += ContentBlock.Text(handoff)
-            }
-        }
         val text = args.stringValue("text").orEmpty()
+        // Agents recognize a command only in the first block. Keep the handoff
+        // pending for the next ordinary prompt instead of hiding the command.
+        // It also stays pending until the Agent answers, so a failed first prompt does not lose it.
+        val handoffConversationId = profileStore.pendingHandoff(threadId)?.takeUnless { isAcpCommandText(text) }
+        handoffConversationId?.let { conversationId ->
+            buildHandoffContext(conversationId, args.stringValue("text"))?.let { blocks += ContentBlock.Text(it) }
+        }
         if (text.isNotEmpty()) {
             blocks += ContentBlock.Text(text)
         }
+        // The block follows the user's text because Agents title a session from the first block.
+        val personalizationPrompt = personalization.next(activeAgentId(), threadId, text)
+        personalizationPrompt.block?.let { blocks += ContentBlock.Text(it) }
         val rawAttachments = args.listOfMaps("attachments")
         rawAttachments.forEach { attachment ->
             val name = attachment.stringValue("name")
@@ -3570,7 +3699,7 @@ internal class LocalAcpRuntime(
         if (blocks.isEmpty()) {
             throw IllegalArgumentException("ACP prompt input is empty")
         }
-        return blocks
+        return PromptInput(blocks, personalizationPrompt, handoffConversationId != null)
     }
 
     private fun materializePromptAttachments(
@@ -3640,7 +3769,7 @@ internal class LocalAcpRuntime(
                 response = CompletableDeferred()
             )
             pendingPermissions[requestId] = pending
-            serverRequestOwners.register(requestId, activeAgentId(), threadId)
+            serverRequestOwners.register(requestId, activeAgentId(), threadId, processKey)
             try {
                 val activeTurnId = turnOwnership.activeTurnId(threadId)
                 emitHostMessage(
@@ -3681,7 +3810,7 @@ internal class LocalAcpRuntime(
                 )
             } finally {
                 if (pendingPermissions.remove(requestId, pending)) {
-                    serverRequestOwners.remove(requestId, activeAgentId(), threadId)
+                    serverRequestOwners.remove(requestId, activeAgentId(), threadId, processKey)
                 }
             }
         }
@@ -3883,7 +4012,7 @@ internal class LocalAcpRuntime(
             sessionId = sessionId,
             response = response,
         )
-        serverRequestOwners.register(requestId, activeAgentId(), sessionId)
+        serverRequestOwners.register(requestId, activeAgentId(), sessionId, processKey)
         val params = (jsonToAny(
             Json.encodeToJsonElement(
                 CreateElicitationRequest.serializer(),
@@ -3915,7 +4044,7 @@ internal class LocalAcpRuntime(
                 requestId,
                 PendingElicitationRequest(sessionId = sessionId, response = response)
             )) {
-                serverRequestOwners.remove(requestId, activeAgentId(), sessionId)
+                serverRequestOwners.remove(requestId, activeAgentId(), sessionId, processKey)
             }
         }
     }
@@ -3934,6 +4063,9 @@ internal class LocalAcpRuntime(
         if (threadId in replaySuppressedThreads) return
         TaskRuntimeSettings.onTaskActivity()
         val isReplay = threadId in replayingThreads
+        if (!isReplay && update is SessionUpdate.UsageUpdate) {
+            personalization.onContextUsage(threadId, update.used.toLong())
+        }
         if (!isReplay && update is SessionUpdate.ConfigOptionUpdate) {
             sessions[threadId]?.let { session ->
                 runCatching { persistSessionConfiguration(session, update.configOptions) }
@@ -3984,11 +4116,18 @@ internal class LocalAcpRuntime(
                     markTurnTiming(threadId, resolvedId, "first_reasoning")
                 is SessionUpdate.AgentMessageChunk -> {
                     update.messageId?.let { lastAssistantMessageIds[turnIdentity] = it }
+                    val text = (update.content as? ContentBlock.Text)?.text
+                    if (!isReplay && text != null) {
+                        replyRenames.computeIfAbsent(turnIdentity) { AcpReplyRename() }
+                            .append(update.messageId?.value, text)
+                    }
                     markTurnTiming(threadId, resolvedId, "first_text")
                 }
                 is SessionUpdate.ToolCall,
-                is SessionUpdate.ToolCallUpdate ->
+                is SessionUpdate.ToolCallUpdate -> {
+                    replyRenames[turnIdentity]?.endMessage()
                     markTurnTiming(threadId, resolvedId, "first_tool")
+                }
                 else -> Unit
             }
         }
@@ -4065,8 +4204,8 @@ internal class LocalAcpRuntime(
      * The manager intentionally exposes one shared ACP event stream to the
      * Flutter and WebChat consumers. Mark local events at this internal
      * boundary so a late event from an otherwise still-connected ACP process
-     * cannot be attributed to whichever profile is selected now. The marker
-     * is removed by AgentRuntimeManager before the public event is delivered.
+     * cannot be attributed to whichever profile is selected now. The markers
+     * are removed by AgentRuntimeManager before the public event is delivered.
      */
     private suspend fun emitHostMessage(
         message: Map<String, Any?>,
@@ -4076,6 +4215,7 @@ internal class LocalAcpRuntime(
         onMessage(
             LinkedHashMap(message).apply {
                 put("_sourceAgentId", activeAgentId())
+                put("_sourceProcessKey", processKey)
             }
         )
     }
@@ -4086,6 +4226,31 @@ internal class LocalAcpRuntime(
             .flatMap { it.headers }
             .filter { it.name == VirtualScreens.MCP_SESSION_HEADER }
             .forEach { VirtualScreens.mcpSessions.bind(it.value, session.sessionId.value) }
+    }
+
+    /** The Agent may not accept each setting of the previous session any more. The chat still goes on. */
+    private suspend fun registerNewSession(session: ClientSession, cwd: String, configuration: Map<String, String>) {
+        val sessionId = session.sessionId.value
+        if (configuration.isEmpty()) return registerSession(session, cwd)
+        // One rejected setting must not cost the chat its model and effort as well.
+        val main = setOf("acp.config:model", "acp.config:reasoning_effort")
+        for (kept in listOf(
+            configuration,
+            configuration.filterKeys { !it.startsWith("acp.config:") || it in main },
+        )) {
+            profileStore.saveSessionConfiguration(sessionId, kept)
+            try {
+                return registerSession(session, cwd)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "The settings of the previous session were not applied: ${error.javaClass.simpleName}")
+                // The failed registration released it.
+                bindVirtualScreenKey(session)
+            }
+        }
+        profileStore.saveSessionConfiguration(sessionId, configuration.filterKeys { !it.startsWith("acp.config:") })
+        registerSession(session, cwd)
     }
 
     private suspend fun registerSession(session: ClientSession, cwd: String) {
@@ -4111,6 +4276,8 @@ internal class LocalAcpRuntime(
                 val raw = Json.parseToJsonElement(encoded) as JsonPrimitive
                 val value: Any = if (raw.isString) raw.content else checkNotNull(raw.booleanOrNull)
                 val configId = key.removePrefix("acp.config:")
+                // The conversation's stored limit owns this value. A replayed copy could be older.
+                if (configId == "context_window") continue
                 val options = sessionConfigOptions(session)
                 val option = options.firstOrNull { it.id.value == configId }
                     ?: options.firstOrNull {
@@ -4128,11 +4295,19 @@ internal class LocalAcpRuntime(
                         continue
                     }
                 }
-                setConfigOption(mapOf(
-                    "sessionId" to sessionId,
-                    "configId" to configId,
-                    "value" to value,
-                ))
+                try {
+                    setConfigOption(mapOf(
+                        "sessionId" to sessionId,
+                        "configId" to configId,
+                        "value" to value,
+                    ))
+                } catch (error: Exception) {
+                    // The process can run on the Provider of another conversation, which lacks this model.
+                    // The conversation still opens, and its next prompt sets the model again.
+                    if (error is CancellationException || configId !in modelConfigIds ||
+                        !hostSetsModelBeforePrompt(ownerProfile())) throw error
+                    Log.w(TAG, "The saved model was not restored: ${error.javaClass.simpleName}")
+                }
             }
             if (keptAgentThoughtLevel) persistSessionConfiguration(session)
         } catch (error: Throwable) {
@@ -4309,12 +4484,10 @@ internal class LocalAcpRuntime(
 
     companion object {
         private const val TAG = "LocalAcpRuntime"
-        private const val INITIALIZE_TIMEOUT_MS = 90_000L
         private const val PROCESS_CLOSE_TIMEOUT_MS = 1_500L
         private const val CONNECT_CANCEL_TIMEOUT_MS = 2_000L
         private const val CANCEL_REQUEST_TIMEOUT_MS = 2_000L
         private const val CANCEL_JOIN_TIMEOUT_MS = 2_000L
-        private const val COMMAND_PROBE_TIMEOUT_MS = 20_000L
     }
 }
 
@@ -4340,7 +4513,6 @@ internal enum class AcpPermissionBehavior {
 /** Set by unattended callers: a missing or permissive policy must not allow. */
 internal const val REQUIRE_APPROVAL_ARG = "requireApproval"
 
-/** Time to reach the phone before an unanswered request is denied. */
 private const val REQUIRED_APPROVAL_TIMEOUT_MS = 10 * 60_000L
 
 /**
@@ -4555,10 +4727,63 @@ internal fun encodeAcpExtensionResponse(
     }
 }.toString()
 
+private val PROCESS_STAT_PATTERN = Regex("^\\d+ \\([^)]*\\) \\S+ (\\d+)")
+
+/** Inherited by every process of a launch; tells setups running the same command apart. */
+internal const val ACP_PROCESS_OWNER_ENV = "OMNIBOT_ACP_AGENT_ID"
+
+/** Processes launched as [processKey] and their descendants, never those of another setup or process. */
+internal fun collectAcpProcessIds(
+    profile: AcpAgentProfile,
+    procDirectory: File = File("/proc"),
+    processKey: String = profile.id,
+): List<Int> {
+    if (profile.command.isBlank()) return emptyList()
+    val owner = "$ACP_PROCESS_OWNER_ENV=$processKey"
+    val parentByPid = mutableMapOf<Int, Int>()
+    val commandByPid = mutableMapOf<Int, String>()
+    procDirectory.listFiles().orEmpty().forEach { entry ->
+        val pid = entry.name.toIntOrNull() ?: return@forEach
+        val stat = runCatching {
+            File(entry, "stat").readText(StandardCharsets.UTF_8)
+        }.getOrNull() ?: return@forEach
+        val match = PROCESS_STAT_PATTERN.find(stat) ?: return@forEach
+        val parentPid = match.groupValues[1].toIntOrNull() ?: return@forEach
+        val command = runCatching {
+            String(File(entry, "cmdline").readBytes(), StandardCharsets.UTF_8)
+                .replace('\u0000', ' ')
+        }.getOrNull().orEmpty()
+        parentByPid[pid] = parentPid
+        commandByPid[pid] = command
+    }
+    val roots = commandByPid
+        .asSequence()
+        .filter { (_, command) -> command.contains(profile.command) }
+        .filter { (pid, _) ->
+            runCatching {
+                String(File(procDirectory, "$pid/environ").readBytes(), StandardCharsets.UTF_8)
+            }.getOrNull().orEmpty().split('\u0000').contains(owner)
+        }
+        .map { (pid, _) -> pid }
+        .toSet()
+    val managed = LinkedHashSet<Int>()
+    var frontier = roots
+    while (frontier.isNotEmpty()) {
+        managed.addAll(frontier)
+        frontier = parentByPid
+            .asSequence()
+            .filter { (pid, parentPid) -> parentPid in frontier && pid !in managed }
+            .map { (pid, _) -> pid }
+            .toSet()
+    }
+    return managed.toList()
+}
+
 private class AcpProcessConnection(
     private val context: Context,
     private val scope: CoroutineScope,
     private val profile: AcpAgentProfile,
+    private val processKey: String,
     private val distribution: TerminalDistribution.Spec,
     private val environment: Map<String, String>,
     private val onExtensionRequest: suspend (
@@ -4627,7 +4852,7 @@ private class AcpProcessConnection(
         Log.i("LocalAcpRuntime", "Launching ACP process profile=${profile.id} command=$command")
         val started = TerminalManager.getInstance(context).startLongLivedProcess(
             command = command,
-            executorKey = "acp-agent-${profile.id}",
+            executorKey = "acp-agent-$processKey",
             redirectErrorStream = false,
             extraEnvironment = environment,
             distribution = distribution,
@@ -4723,8 +4948,10 @@ private class AcpProcessConnection(
     }
 
     private fun appendDiagnostic(message: String) {
+        // Redact whole lines: a later cut could leave a part of a credential.
+        val redacted = AgentRuntimeErrorSupport.redactSecrets(message, launchEnvironmentSecrets(environment))
         synchronized(stderrLock) {
-            stderrTail.addLast(message)
+            stderrTail.addLast(redacted)
             while (
                 stderrTail.size > MAX_STDERR_LINES ||
                 stderrTail.sumOf(String::length) > MAX_STDERR_CHARS
@@ -4771,6 +4998,7 @@ private class AcpProcessConnection(
     }
 
     override fun exitDescription(exitCode: Int?): String {
+        AcpHarnessAdapters.forProfile(profile).processExitGuidance(exitCode)?.let { return it }
         val summary = diagnosticSummary()
         return buildString {
             append("ACP process exited before initialize completed")
@@ -4800,7 +5028,7 @@ private class AcpProcessConnection(
     override suspend fun close() {
         closing = true
         val current = process
-        val processTree = collectManagedProcessIds(profile.command)
+        val processTree = collectAcpProcessIds(profile, processKey = processKey)
         Log.i(
             "LocalAcpRuntime",
             "Closing ACP process profile=${profile.id} alive=${current?.isAlive == true} " +
@@ -4853,47 +5081,11 @@ private class AcpProcessConnection(
         // Android, destroying the Java Process wrapper can reap only the
         // linker/proot parent and leave Node alive. Re-scan once after the
         // parent shutdown and terminate any descendants that survived it.
-        killProcessTree(collectManagedProcessIds(profile.command))
+        killProcessTree(collectAcpProcessIds(profile, processKey = processKey))
         readerJob = null
         stderrJob = null
         waitJob = null
         inputChannel.close()
-    }
-
-    private fun collectManagedProcessIds(commandToken: String): List<Int> {
-        if (commandToken.isBlank()) return emptyList()
-        val parentByPid = mutableMapOf<Int, Int>()
-        val commandByPid = mutableMapOf<Int, String>()
-        File("/proc").listFiles().orEmpty().forEach { entry ->
-            val pid = entry.name.toIntOrNull() ?: return@forEach
-            val stat = runCatching {
-                File(entry, "stat").readText(StandardCharsets.UTF_8)
-            }.getOrNull() ?: return@forEach
-            val match = PROCESS_STAT_PATTERN.find(stat) ?: return@forEach
-            val parentPid = match.groupValues[1].toIntOrNull() ?: return@forEach
-            val command = runCatching {
-                String(File(entry, "cmdline").readBytes(), StandardCharsets.UTF_8)
-                    .replace('\u0000', ' ')
-            }.getOrNull().orEmpty()
-            parentByPid[pid] = parentPid
-            commandByPid[pid] = command
-        }
-        val roots = commandByPid
-            .asSequence()
-            .filter { (_, command) -> command.contains(commandToken) }
-            .map { (pid, _) -> pid }
-            .toSet()
-        val managed = LinkedHashSet<Int>()
-        var frontier = roots
-        while (frontier.isNotEmpty()) {
-            managed.addAll(frontier)
-            frontier = parentByPid
-                .asSequence()
-                .filter { (pid, parentPid) -> parentPid in frontier && pid !in managed }
-                .map { (pid, _) -> pid }
-                .toSet()
-        }
-        return managed.toList()
     }
 
     private fun killProcessTree(processIds: List<Int>) {
@@ -4916,7 +5108,6 @@ private class AcpProcessConnection(
     }.flowOn(Dispatchers.IO)
 
     companion object {
-        private val PROCESS_STAT_PATTERN = Regex("^\\d+ \\([^)]*\\) \\S+ (\\d+)")
         private const val MAX_STDERR_LINES = 60
         private const val MAX_STDERR_CHARS = 6_000
     }
@@ -5012,6 +5203,18 @@ private fun SessionConfigOption.Select.flatOptions() = when (val value = options
 private fun SessionConfigOption.currentValuePayload(): Any? = when (this) {
     is SessionConfigOption.Select -> currentValue.value
     is SessionConfigOption.BooleanOption -> currentValue
+}
+
+private val ACP_COMMAND_TEXT = Regex("^/[A-Za-z][\\w:.-]*(?=\\s|$)")
+
+internal fun isAcpCommandText(text: String): Boolean =
+    ACP_COMMAND_TEXT.containsMatchIn(text.trim())
+
+/** The name in a `/rename <name>` prompt; a bare `/rename` leaves the name to the Agent. */
+internal fun acpRenameCommandTitle(text: String): String? {
+    val command = ACP_COMMAND_TEXT.find(text.trim())?.value ?: return null
+    if (!command.equals("/rename", ignoreCase = true)) return null
+    return text.trim().removePrefix(command).trim().takeIf { it.isNotEmpty() }
 }
 
 internal fun resolveTurnTerminalStatus(
@@ -5166,7 +5369,7 @@ internal fun managedAgentHealthFromProbe(
             AcpAgentHealth(
                 status = AcpAgentHealth.STATUS_OFFLINE,
                 installed = true,
-                error = "Harness 健康检查失败，请点击“安装官方 Harness”重新初始化。",
+                error = t("Harness 健康检查失败，请点击“安装官方 Harness”重新初始化。", "The Harness health check failed. Tap \"Install official Harness\" to initialize it again."),
                 checkedAt = checkedAt,
             )
         }
@@ -5284,3 +5487,5 @@ internal fun standardAcpPermissionToolCallPayload(
 ): Map<String, Any?> = Json.encodeToJsonElement(
     SessionUpdate.ToolCallUpdate.serializer(), toolCall,
 ).jsonObject.mapValues { (_, value) -> jsonToAny(value) }
+
+private fun t(zh: String, en: String): String = if (AppLocaleManager.isEnglish()) en else zh

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:intl/intl.dart';
+import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/features/memory/pages/memory_center/widgets/memory_card.dart';
 import '../../../models/memory_model.dart';
 
@@ -130,9 +131,9 @@ class MemoryCardList extends StatelessWidget {
     final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
 
     if (section == '今天') {
-      return '今天 ${DateFormat('HH:mm').format(date)}';
+      return LegacyTextLocalizer.localize('今天 ${DateFormat('HH:mm').format(date)}');
     } else if (section == '昨天') {
-      return '昨天 ${DateFormat('HH:mm').format(date)}';
+      return LegacyTextLocalizer.localize('昨天 ${DateFormat('HH:mm').format(date)}');
     } else {
       return DateFormat('yyyy/MM/dd HH:mm').format(date);
     }
@@ -144,21 +145,21 @@ class MemoryCardList extends StatelessWidget {
   ) {
     final Map<String, List<MemoryCardModel>> grouped = {};
     for (final card in cards) {
-      String section = '未知日期';
+      String section = LegacyTextLocalizer.localize('未知日期');
       final today = DateTime.now();
       final cardDate = DateTime.fromMillisecondsSinceEpoch(card.updatedAt);
       if (cardDate.year == today.year &&
           cardDate.month == today.month &&
           cardDate.day == today.day) {
-        section = '今天';
+        section = LegacyTextLocalizer.localize('今天');
       }
       // 如果时间是昨天，分为一组
       else if (cardDate.year == today.year &&
           cardDate.month == today.month &&
           cardDate.day == today.day - 1) {
-        section = '昨天';
+        section = LegacyTextLocalizer.localize('昨天');
       } else {
-        section = '三天前';
+        section = LegacyTextLocalizer.localize('三天前');
       }
       grouped.putIfAbsent(section, () => []).add(card);
     }

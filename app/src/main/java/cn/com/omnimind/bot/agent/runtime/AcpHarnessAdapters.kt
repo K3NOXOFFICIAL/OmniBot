@@ -37,6 +37,9 @@ internal interface AcpHarnessAdapter {
     /** Failure declared by the adapter on this owning ACP PromptResponse. */
     fun promptFailure(meta: JsonObject?): String? = null
 
+    /** User guidance for an exit code the Harness documents; null keeps the generic diagnostic. */
+    fun processExitGuidance(exitCode: Int?): String? = null
+
     fun normalizeStdioLine(line: String): String = line
 
     /** Resolve a Provider model only against values advertised by this session. */

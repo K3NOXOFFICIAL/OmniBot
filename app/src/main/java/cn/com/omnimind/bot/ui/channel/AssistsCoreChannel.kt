@@ -143,6 +143,12 @@ class AssistsCoreChannel {
                 "getChatPromptSetting" -> {
                     assistsCoreManager!!.getChatPromptSetting(call, result)
                 }
+                "getAgentPersonalization" -> {
+                    assistsCoreManager!!.getAgentPersonalization(call, result)
+                }
+                "saveAgentPersonalization" -> {
+                    assistsCoreManager!!.saveAgentPersonalization(call, result)
+                }
                 "saveAgentSoulSetting" -> {
                     assistsCoreManager!!.saveAgentSoulSetting(call, result)
                 }
@@ -300,6 +306,9 @@ class AssistsCoreChannel {
                 "replaceConversationMessages" -> {
                     assistsCoreManager!!.replaceConversationMessages(call, result)
                 }
+                "branchConversation" -> {
+                    assistsCoreManager!!.branchConversation(call, result)
+                }
                 "upsertConversationUiCard" -> {
                     assistsCoreManager!!.upsertConversationUiCard(call, result)
                 }
@@ -317,6 +326,9 @@ class AssistsCoreChannel {
                 }
                 "updateConversation" -> {
                     assistsCoreManager!!.updateConversation(call, result)
+                }
+                "getConversationPromptTokenThreshold" -> {
+                    assistsCoreManager!!.getConversationPromptTokenThreshold(call, result)
                 }
                 "updateConversationPromptTokenThreshold" -> {
                     assistsCoreManager!!.updateConversationPromptTokenThreshold(call, result)
