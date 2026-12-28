@@ -15,7 +15,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -41,9 +40,7 @@ class RemoteMcpConfigChannel {
                             val rows = coroutineScope {
                                 RemoteMcpConfigStore.listServers().map { config -> async {
                                     val discovered = if (!config.enabled) null else try {
-                                        withTimeoutOrNull(10_000) {
-                                            RemoteMcpDiscoveryRegistry.discoverServer(config)
-                                        }
+                                        RemoteMcpDiscoveryRegistry.discoverServerForDisplay(config)
                                     } catch (error: CancellationException) {
                                         throw error
                                     } catch (_: Exception) { null }
