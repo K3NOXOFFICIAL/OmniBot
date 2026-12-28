@@ -259,4 +259,85 @@ $$
     expect(find.byType(Table), findsOneWidget);
     expect(find.textContaining('###'), findsNothing);
   });
+
+
+  for (final scale in [1.0, 1.3]) {
+    testWidgets('short inline code stays in its sentence at scale $scale', (
+      tester,
+    ) async {
+      const style = TextStyle(fontSize: 14);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: const Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 700,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      OmnibotMarkdownBody(
+                        key: ValueKey('code'),
+                        data: 'aaa bbb `run`. ccc ddd',
+                        baseStyle: style,
+                      ),
+                      OmnibotMarkdownBody(
+                        key: ValueKey('plain'),
+                        data: 'aaa',
+                        baseStyle: style,
+                      ),
+                      Text('run', key: ValueKey('ref'), style: style),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final paragraph = find.byKey(const ValueKey('code'));
+      final plain = tester.getSize(find.byKey(const ValueKey('plain')));
+      expect(find.byType(Wrap).evaluate().length, lessThanOrEqualTo(2));
+      expect(find.textContaining('. ccc'), findsOneWidget);
+      expect(
+        tester.getSize(paragraph).height,
+        closeTo(plain.height, 0.5),
+      );
+      final pill = tester.getRect(
+        find.descendant(of: paragraph, matching: find.byType(Ink)),
+      );
+      final line = tester.getRect(paragraph);
+      expect(pill.top, greaterThanOrEqualTo(line.top));
+      expect(pill.bottom, lessThanOrEqualTo(line.bottom));
+      // Scaled once, not by the paragraph and again by its own text.
+      final reference = tester.getSize(find.byKey(const ValueKey('ref')));
+      expect(pill.height, lessThan(reference.height * 1.5));
+    });
+  }
+
+  testWidgets('inline code continues a wrapped line', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 240,
+              child: OmnibotMarkdownBody(
+                data: 'aaaa bbbb cccc dddd eeee `run` ffff gggg hhhh',
+                baseStyle: TextStyle(fontSize: 14),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // As its own box the code would start a new line at the left edge.
+    expect(tester.getTopLeft(find.byType(Ink)).dx, greaterThan(30));
+    expect(tester.takeException(), isNull);
+  });
 }

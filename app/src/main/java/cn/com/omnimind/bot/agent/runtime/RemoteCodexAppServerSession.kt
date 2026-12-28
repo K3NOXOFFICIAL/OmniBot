@@ -245,6 +245,12 @@ internal class RemoteCodexAppServerSession(
                 ),
                 "terminal" to mapOf(
                     "create" to true
+                ),
+                "_meta" to mapOf(
+                    ACP_RENDER_CAPABILITY_KEY to mapOf(
+                        "version" to ACP_RENDER_CAPABILITY_VERSION,
+                        "formats" to ACP_RENDER_FORMATS
+                    )
                 )
             )
         )
