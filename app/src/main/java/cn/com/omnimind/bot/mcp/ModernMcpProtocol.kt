@@ -1,6 +1,7 @@
 package cn.com.omnimind.bot.mcp
 
 import android.content.Context
+import cn.com.omnimind.bot.vscreen.VirtualScreens
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -140,6 +141,7 @@ internal object ModernMcpProtocol {
             return
         }
 
+        val virtualScreenKey = call.request.headers[VirtualScreens.MCP_SESSION_HEADER]
         when (method) {
             "server/discover" -> respondResult(
                 call,
@@ -165,7 +167,7 @@ internal object ModernMcpProtocol {
             )
 
             "tools/list" -> {
-                val tools = AndroidDeviceMcpServer.modernToolDescriptors(context, scope)
+                val tools = AndroidDeviceMcpServer.modernToolDescriptors(context, scope, virtualScreenKey)
                 respondResult(
                     call,
                     id,
@@ -201,6 +203,7 @@ internal object ModernMcpProtocol {
                     scope = scope,
                     name = toolName,
                     arguments = arguments,
+                    virtualScreenKey = virtualScreenKey,
                 )
                 val resultJson = McpJson
                     .encodeToJsonElement(CallToolResult.serializer(), result)

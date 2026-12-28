@@ -2119,4 +2119,128 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'Permissão de acessibilidade GUI do Android';
+
+  @override
+  String get vscreenTitle => 'Tela virtual';
+
+  @override
+  String get vscreenSubtitle =>
+      'Permitir que agentes usem apps em uma tela privada';
+
+  @override
+  String get vscreenSwitchDesc =>
+      'Os agentes usam apps em uma tela privada e a sua fica livre.';
+
+  @override
+  String get vscreenUnavailable =>
+      'A tela virtual precisa do Shizuku ou de acesso root.';
+
+  @override
+  String get vscreenOpenPermissions => 'Abrir permissões';
+
+  @override
+  String get vscreenLoadFailed => 'Não foi possível carregar a tela virtual.';
+
+  @override
+  String get vscreenRetry => 'Tentar novamente';
+
+  @override
+  String get vscreenActionFailed => 'Não funcionou. Tente novamente.';
+
+  @override
+  String get vscreenNoApp => 'Nenhum app aberto';
+
+  @override
+  String vscreenOwner(String name) {
+    return 'Em uso por $name';
+  }
+
+  @override
+  String vscreenLastAction(String action) {
+    return 'Última ação: $action';
+  }
+
+  @override
+  String get vscreenYouControl => 'Você está no controle. O agente aguarda.';
+
+  @override
+  String get vscreenTakeControl => 'Assumir controle';
+
+  @override
+  String get vscreenHandBack => 'Devolver';
+
+  @override
+  String get vscreenStop => 'Parar';
+
+  @override
+  String vscreenPictureLabel(String app) {
+    return 'Imagem ao vivo da tela virtual: $app';
+  }
+
+  @override
+  String get vscreenNoPicture => 'Sem imagem';
+
+  @override
+  String get vscreenBlockedTitle => 'Este app está bloqueado';
+
+  @override
+  String get vscreenBlockedDesc =>
+      'A imagem não é exibida e os agentes não podem usá-lo.';
+
+  @override
+  String get vscreenTextHint => 'Texto para digitar';
+
+  @override
+  String get vscreenSendText => 'Enviar texto';
+
+  @override
+  String get vscreenKeyBack => 'Voltar';
+
+  @override
+  String get vscreenKeyRecents => 'Recentes';
+
+  @override
+  String get vscreenBlockedApps => 'Apps bloqueados';
+
+  @override
+  String get vscreenBlockedAppsDesc =>
+      'Os agentes não podem abrir nem ver estes apps.';
+
+  @override
+  String get vscreenBlockApp => 'Bloquear um app';
+
+  @override
+  String get vscreenSearchApps => 'Pesquisar apps';
+
+  @override
+  String get vscreenNoApps => 'Nenhum app encontrado';
+
+  @override
+  String get vscreenAppsLoadFailed => 'Não foi possível carregar os apps.';
+
+  @override
+  String get vscreenAlwaysBlocked => 'Sempre bloqueado';
+
+  @override
+  String vscreenUnblockApp(String name) {
+    return 'Desbloquear $name';
+  }
+
+  @override
+  String vscreenUnblockTitle(String name) {
+    return 'Desbloquear $name?';
+  }
+
+  @override
+  String get vscreenUnblockDesc =>
+      'Os agentes poderão abrir este app e ver o conteúdo.';
+
+  @override
+  String get vscreenUnblock => 'Desbloquear';
+
+  @override
+  String get vscreenKeyDelete => 'Apagar';
+
+  @override
+  String get vscreenKeyEnter => 'Enter';
 }

@@ -1974,4 +1974,122 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get permissionAccessibilityAndroidGui => 'Android GUI 无障碍权限';
+
+  @override
+  String get vscreenTitle => '虚拟屏幕';
+
+  @override
+  String get vscreenSubtitle => '让 Agent 在私有屏幕上使用应用';
+
+  @override
+  String get vscreenSwitchDesc => 'Agent 在私有屏幕上使用应用，不影响你的屏幕。';
+
+  @override
+  String get vscreenUnavailable => '虚拟屏幕需要 Shizuku 或 root 权限。';
+
+  @override
+  String get vscreenOpenPermissions => '打开权限设置';
+
+  @override
+  String get vscreenLoadFailed => '无法加载虚拟屏幕。';
+
+  @override
+  String get vscreenRetry => '重试';
+
+  @override
+  String get vscreenActionFailed => '操作失败，请重试。';
+
+  @override
+  String get vscreenNoApp => '未打开应用';
+
+  @override
+  String vscreenOwner(String name) {
+    return '使用者：$name';
+  }
+
+  @override
+  String vscreenLastAction(String action) {
+    return '上次操作：$action';
+  }
+
+  @override
+  String get vscreenYouControl => '你正在控制，Agent 正在等待。';
+
+  @override
+  String get vscreenTakeControl => '接管控制';
+
+  @override
+  String get vscreenHandBack => '交还控制';
+
+  @override
+  String get vscreenStop => '停止';
+
+  @override
+  String vscreenPictureLabel(String app) {
+    return '虚拟屏幕实时画面：$app';
+  }
+
+  @override
+  String get vscreenNoPicture => '没有画面';
+
+  @override
+  String get vscreenBlockedTitle => '此应用已被屏蔽';
+
+  @override
+  String get vscreenBlockedDesc => '不会显示其画面，Agent 也无法使用。';
+
+  @override
+  String get vscreenTextHint => '要输入的文字';
+
+  @override
+  String get vscreenSendText => '发送文字';
+
+  @override
+  String get vscreenKeyBack => '返回';
+
+  @override
+  String get vscreenKeyRecents => '最近任务';
+
+  @override
+  String get vscreenBlockedApps => '已屏蔽的应用';
+
+  @override
+  String get vscreenBlockedAppsDesc => 'Agent 无法打开或查看这些应用。';
+
+  @override
+  String get vscreenBlockApp => '屏蔽应用';
+
+  @override
+  String get vscreenSearchApps => '搜索应用';
+
+  @override
+  String get vscreenNoApps => '未找到应用';
+
+  @override
+  String get vscreenAppsLoadFailed => '无法加载应用列表。';
+
+  @override
+  String get vscreenAlwaysBlocked => '始终屏蔽';
+
+  @override
+  String vscreenUnblockApp(String name) {
+    return '取消屏蔽 $name';
+  }
+
+  @override
+  String vscreenUnblockTitle(String name) {
+    return '取消屏蔽 $name？';
+  }
+
+  @override
+  String get vscreenUnblockDesc => '之后 Agent 可以打开此应用并查看其内容。';
+
+  @override
+  String get vscreenUnblock => '取消屏蔽';
+
+  @override
+  String get vscreenKeyDelete => '删除';
+
+  @override
+  String get vscreenKeyEnter => '回车';
 }

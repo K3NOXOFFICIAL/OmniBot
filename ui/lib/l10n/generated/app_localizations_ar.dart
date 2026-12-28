@@ -2071,4 +2071,127 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'إذن إمكانية الوصول لواجهة Android';
+
+  @override
+  String get vscreenTitle => 'الشاشة الافتراضية';
+
+  @override
+  String get vscreenSubtitle =>
+      'السماح للوكلاء باستخدام التطبيقات على شاشة خاصة';
+
+  @override
+  String get vscreenSwitchDesc =>
+      'يستخدم الوكلاء التطبيقات على شاشة خاصة وتبقى شاشتك لك.';
+
+  @override
+  String get vscreenUnavailable =>
+      'تحتاج الشاشة الافتراضية إلى Shizuku أو صلاحية الجذر.';
+
+  @override
+  String get vscreenOpenPermissions => 'فتح الأذونات';
+
+  @override
+  String get vscreenLoadFailed => 'تعذر تحميل الشاشة الافتراضية.';
+
+  @override
+  String get vscreenRetry => 'إعادة المحاولة';
+
+  @override
+  String get vscreenActionFailed => 'لم ينجح ذلك. حاول مرة أخرى.';
+
+  @override
+  String get vscreenNoApp => 'لا يوجد تطبيق مفتوح';
+
+  @override
+  String vscreenOwner(String name) {
+    return 'يستخدمها $name';
+  }
+
+  @override
+  String vscreenLastAction(String action) {
+    return 'آخر إجراء: $action';
+  }
+
+  @override
+  String get vscreenYouControl => 'أنت المتحكم الآن والوكيل ينتظر.';
+
+  @override
+  String get vscreenTakeControl => 'تولي التحكم';
+
+  @override
+  String get vscreenHandBack => 'إعادة التحكم';
+
+  @override
+  String get vscreenStop => 'إيقاف';
+
+  @override
+  String vscreenPictureLabel(String app) {
+    return 'صورة مباشرة للشاشة الافتراضية: $app';
+  }
+
+  @override
+  String get vscreenNoPicture => 'لا توجد صورة';
+
+  @override
+  String get vscreenBlockedTitle => 'هذا التطبيق محظور';
+
+  @override
+  String get vscreenBlockedDesc => 'لا تظهر صورته ولا يمكن للوكلاء استخدامه.';
+
+  @override
+  String get vscreenTextHint => 'النص المراد كتابته';
+
+  @override
+  String get vscreenSendText => 'إرسال النص';
+
+  @override
+  String get vscreenKeyBack => 'رجوع';
+
+  @override
+  String get vscreenKeyRecents => 'التطبيقات الأخيرة';
+
+  @override
+  String get vscreenBlockedApps => 'التطبيقات المحظورة';
+
+  @override
+  String get vscreenBlockedAppsDesc =>
+      'لا يمكن للوكلاء فتح هذه التطبيقات أو رؤيتها.';
+
+  @override
+  String get vscreenBlockApp => 'حظر تطبيق';
+
+  @override
+  String get vscreenSearchApps => 'البحث عن تطبيقات';
+
+  @override
+  String get vscreenNoApps => 'لم يتم العثور على تطبيقات';
+
+  @override
+  String get vscreenAppsLoadFailed => 'تعذر تحميل التطبيقات.';
+
+  @override
+  String get vscreenAlwaysBlocked => 'محظور دائمًا';
+
+  @override
+  String vscreenUnblockApp(String name) {
+    return 'إلغاء حظر $name';
+  }
+
+  @override
+  String vscreenUnblockTitle(String name) {
+    return 'إلغاء حظر $name؟';
+  }
+
+  @override
+  String get vscreenUnblockDesc =>
+      'سيتمكن الوكلاء عندها من فتح هذا التطبيق ورؤية محتواه.';
+
+  @override
+  String get vscreenUnblock => 'إلغاء الحظر';
+
+  @override
+  String get vscreenKeyDelete => 'حذف';
+
+  @override
+  String get vscreenKeyEnter => 'إدخال';
 }

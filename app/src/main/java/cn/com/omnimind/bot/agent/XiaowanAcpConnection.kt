@@ -1022,6 +1022,7 @@ private class XiaowanAgentSession(
                     this@XiaowanAgentSession.cancel()
                     cn.com.omnimind.baselib.privileged.PrivilegedCapabilityManager
                         .closeExistingAcpSession(sessionId.value)
+                    cn.com.omnimind.bot.vscreen.VirtualScreens.onSessionClosed(sessionId.value)
                     mcpSession.close()
                     onClosed(sessionId.value)
                     cleanupComplete = true
@@ -1870,14 +1871,15 @@ internal class XiaowanAcpEventBridge(
                 replayMessages += assistantMessage
                 UUID.randomUUID().toString()
             }
-            if (replayToolIds.add(toolCallId)) replayMessages += toolResultMessage
+            val savedResult = toolResultMessage.withoutVirtualScreenPicture(assistantMessage)
+            if (replayToolIds.add(toolCallId)) replayMessages += savedResult
             emitUpdate(SessionUpdate.ToolCallUpdate(
                 toolCallId = ToolCallId(toolCallId),
                 _meta = acpPresentationMeta("modelReplay" to mapOf(
                     "modelAssistantMessageId" to messageId,
                     "modelToolCallId" to toolCallId,
                     "modelAssistantMessageJson" to Json.encodeToString(assistantMessage),
-                    "modelToolResultMessageJson" to Json.encodeToString(toolResultMessage),
+                    "modelToolResultMessageJson" to Json.encodeToString(savedResult),
                 )),
             ))
         }
@@ -2457,12 +2459,29 @@ internal fun toolResultAcpPayload(result: ToolExecutionResult): JsonObject {
                 // Only presentation uses the file reference; the model's tool
                 // continuation still receives result.imageDataUrl unchanged.
                 payload["imageUrl"] = localImage.androidPath
-            } else {
+            } else if (!result.toolName.startsWith("vscreen_")) {
+                // Virtual screen pictures stay in memory; this payload is saved as history.
                 payload["imageDataUrl"] = result.imageDataUrl
             }
         }
     }
     return jsonObjectFromMap(payload)
+}
+
+internal const val VIRTUAL_SCREEN_PICTURE_NOT_SAVED = "[virtual screen picture not saved]"
+
+/** The replay is saved as history, so a virtual screen picture stays with the running turn only. */
+private fun ChatCompletionMessage.withoutVirtualScreenPicture(assistant: ChatCompletionMessage): ChatCompletionMessage {
+    val toolName = assistant.toolCalls?.firstOrNull { it.id == toolCallId }?.function?.name
+    val parts = content as? JsonArray
+    if (parts == null || toolName?.startsWith("vscreen_") != true) return this
+    return copy(content = JsonArray(parts.map { part ->
+        if ((part as? JsonObject)?.get("type") != JsonPrimitive("image_url")) part
+        else buildJsonObject {
+            put("type", "text")
+            put("text", VIRTUAL_SCREEN_PICTURE_NOT_SAVED)
+        }
+    }))
 }
 
 private fun jsonElementFromJsonText(text: String): JsonElement = runCatching {

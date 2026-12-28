@@ -6,6 +6,7 @@ import cn.com.omnimind.bot.mcp.McpServerState
 import cn.com.omnimind.bot.mcp.RemoteMcpConfigStore
 import cn.com.omnimind.bot.mcp.RemoteMcpServerConfig
 import cn.com.omnimind.bot.mcp.RemoteMcpTransport
+import cn.com.omnimind.bot.vscreen.VirtualScreens
 import com.agentclientprotocol.model.HttpHeader
 import com.agentclientprotocol.model.McpServer
 
@@ -21,6 +22,7 @@ private const val LOCAL_AGENT_MCP_HOST = "127.0.0.1"
 internal fun buildLocalAgentAcpMcpServers(
     supportsHttp: Boolean,
     state: McpServerState,
+    sessionKey: String? = null,
 ): List<McpServer> {
     if (!supportsHttp) return emptyList()
     require(state.running) { "Omnibot MCP server is not running." }
@@ -30,11 +32,12 @@ internal fun buildLocalAgentAcpMcpServers(
         McpServer.Http(
             name = LOCAL_AGENT_MCP_SERVER_NAME,
             url = localAgentMcpUrl(state),
-            headers = listOf(
+            headers = listOfNotNull(
                 HttpHeader(
                     name = "Authorization",
                     value = "Bearer ${state.token}"
-                )
+                ),
+                sessionKey?.let { HttpHeader(name = VirtualScreens.MCP_SESSION_HEADER, value = it) },
             )
         )
     )

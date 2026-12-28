@@ -53,6 +53,32 @@ class XiaowanAcpPresentationBridgeTest {
     }
 
     @Test
+    fun `saved Gemini replay drops only virtual screen pictures`() = runBlocking {
+        val updates = mutableListOf<SessionUpdate>()
+        val bridge = XiaowanAcpEventBridge(acpEventBridgeTestContext(), updates::add)
+        val state = cn.com.omnimind.baselib.llm.ChatCompletionProtocolState(
+            gemini = cn.com.omnimind.baselib.llm.GeminiMessageProtocolState(sourceProvider = "provider", steps = JsonArray(emptyList())),
+        )
+        val content = Json.parseToJsonElement(
+            """[{"type":"text","text":"elements"},{"type":"image_url","image_url":{"url":"data:image/jpeg;base64,PICTURE"}}]""",
+        )
+        for (name in listOf("vscreen_look", "browser_use")) {
+            val assistant = cn.com.omnimind.baselib.llm.ChatCompletionMessage(
+                "assistant", protocolState = state,
+                toolCalls = listOf(cn.com.omnimind.baselib.llm.AssistantToolCall(
+                    name, function = cn.com.omnimind.baselib.llm.AssistantToolCallFunction(name, "{}"),
+                )),
+            )
+            bridge.onToolReplayReady(name, assistant, cn.com.omnimind.baselib.llm.ChatCompletionMessage("tool", content, toolCallId = name))
+        }
+        val saved = updates.map { (it as SessionUpdate.ToolCallUpdate)._meta.toString() }
+        assertFalse(saved[0].contains("PICTURE"))
+        assertTrue(saved[0].contains("elements") && saved[0].contains("picture not saved"))
+        assertTrue(saved[1].contains("PICTURE"))
+        assertEquals(listOf(false, true), bridge.modelReplayMessages().filter { it.role == "tool" }.map { it.content.toString().contains("PICTURE") })
+    }
+
+    @Test
     fun `ACP keeps artifact purpose and logs remain explicitly linkable`() = runBlocking {
         val file = ArtifactRef(
             id = "report", uri = "omnibot://workspace/report.txt", title = "report.txt",

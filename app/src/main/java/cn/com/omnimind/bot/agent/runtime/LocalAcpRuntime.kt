@@ -2,6 +2,10 @@
 
 package cn.com.omnimind.bot.agent.runtime
 
+import com.agentclientprotocol.protocol.JsonRpcException
+import cn.com.omnimind.baselib.i18n.AppLocaleManager
+import cn.com.omnimind.bot.vscreen.VirtualScreens
+import cn.com.omnimind.bot.agent.AgentPromptSettingsStore
 import android.content.Context
 import android.util.Base64
 import android.util.Log
@@ -531,6 +535,7 @@ internal class LocalAcpRuntime(
     // projected onto the existing message rather than a duplicate empty row.
     private val lastAssistantMessageIds =
         ConcurrentHashMap<AcpTurnIdentity, MessageId>()
+    private val virtualScreenEcho = AcpVirtualScreenEcho()
     /** Redacted, in-memory timing state for the active local ACP turns. */
     private val turnTimings = ConcurrentHashMap<AcpTurnIdentity, AcpTurnTiming>()
     // Keep the Android foreground lease keyed by the same opaque ACP turn id
@@ -1154,6 +1159,7 @@ internal class LocalAcpRuntime(
             terminal.readerJob.cancel()
         }
         terminalProcesses.clear()
+        sessions.keys.toList().forEach(VirtualScreens::onSessionClosed)
         sessions.clear()
         sessionCwds.clear()
         // These maps are scoped to one ACP transport. A Harness is allowed
@@ -1161,6 +1167,7 @@ internal class LocalAcpRuntime(
         // would drop valid updates or treat a new turn as already finished.
         sessionEventSequences.clear()
         lastAssistantMessageIds.clear()
+        virtualScreenEcho.clear()
         sessionPermissionBehaviors.clear()
         pendingHandoffConversationIds.clear()
         replayingThreads.clear()
@@ -1447,7 +1454,9 @@ internal class LocalAcpRuntime(
         // Match the SDK: a rejected/failed close does not detach the session.
         session.close()
         if (sessions.remove(sessionId, session)) {
+            VirtualScreens.onSessionClosed(sessionId)
             sessionCwds.remove(sessionId)
+            virtualScreenEcho.forgetSession(sessionId)
             sessionPermissionBehaviors.remove(sessionId)
         }
     }
@@ -1493,7 +1502,9 @@ internal class LocalAcpRuntime(
         // Delete is the acknowledged operation. A follow-up close can fail
         // because the Agent has already removed that session.
         sessions.remove(sessionId)
+        VirtualScreens.onSessionClosed(sessionId)
         sessionCwds.remove(sessionId)
+        virtualScreenEcho.forgetSession(sessionId)
         sessionPermissionBehaviors.remove(sessionId)
         pendingHandoffConversationIds.remove(sessionId)
         profileStore.unbindSession(sessionId)
@@ -1919,6 +1930,7 @@ internal class LocalAcpRuntime(
                     sessionCreationParameters(cwd, args),
                     operationsFactory()
                 ).also {
+                    bindVirtualScreenKey(it)
                     registerSession(it, cwd)
                     Log.i(
                         TAG,
@@ -1998,6 +2010,7 @@ internal class LocalAcpRuntime(
                 sessionCreationParameters(cwd, args),
                 operationsFactory()
             )
+            bindVirtualScreenKey(forked)
             registerSession(forked, cwd)
             profileStore.bindSession(forked.sessionId.value, activeAgentId())
             val conversationId = bindingRepository.ensureBinding(
@@ -2049,6 +2062,7 @@ internal class LocalAcpRuntime(
                     require(refreshed.sessionId.value == threadId) {
                         "agent_owner_conflict: ACP refresh returned a different session for $threadId."
                     }
+                    bindVirtualScreenKey(refreshed)
                     registerSession(refreshed, cwd)
                     return@withLock sessionPayload(refreshed, bindingRepository.getBindingByThreadId(threadId)?.conversationId)
                 }
@@ -2097,6 +2111,7 @@ internal class LocalAcpRuntime(
             require(restored.sessionId.value == threadId) {
                 "agent_owner_conflict: ACP restore returned a different session for $threadId."
             }
+            bindVirtualScreenKey(restored)
             registerSession(restored, cwd)
             Log.i(
                 TAG,
@@ -3215,6 +3230,7 @@ internal class LocalAcpRuntime(
                 sessionCreationParameters(cwd),
                 operationsFactory()
             ).also { session ->
+                bindVirtualScreenKey(session)
                 registerSession(session, cwd)
                 profileStore.bindSession(session.sessionId.value, activeAgentId())
                 catalogSessionId = session.sessionId.value
@@ -3257,7 +3273,8 @@ internal class LocalAcpRuntime(
             }
             buildLocalAgentAcpMcpServers(
                 supportsHttp = shouldDeclareLocalServer,
-                state = mcpState
+                state = mcpState,
+                sessionKey = if (shouldDeclareLocalServer) VirtualScreens.mcpSessions.issue(profile.name) else null,
             ) + buildConfiguredRemoteAcpMcpServers(
                 supportsHttp = supportsHttp,
                 supportsSse = supportsSse,
@@ -3913,7 +3930,7 @@ internal class LocalAcpRuntime(
         // Forward the official ACP notification envelope. The host UI may
         // project it into cards, but the wire shape remains ACP and never
         // becomes an app-owned item/turn/acp event vocabulary.
-        val notification = update.toAcpSessionNotification(threadId) ?: return
+        val notification = update.toAcpSessionNotification(threadId)?.let(virtualScreenEcho::filter) ?: return
         val acceptedUpdate = if (update is SessionUpdate.SessionInfoUpdate && update.title != null) {
             val id = bindingRepository.getBindingByThreadId(threadId)?.conversationId
             val title = id?.let { DatabaseHelper.getConversationById(it)?.title }
@@ -3992,6 +4009,14 @@ internal class LocalAcpRuntime(
         )
     }
 
+    /** Call before [registerSession], which releases the key again when it fails. */
+    private fun bindVirtualScreenKey(session: ClientSession) {
+        session.parameters.mcpServers.filterIsInstance<com.agentclientprotocol.model.McpServer.Http>()
+            .flatMap { it.headers }
+            .filter { it.name == VirtualScreens.MCP_SESSION_HEADER }
+            .forEach { VirtualScreens.mcpSessions.bind(it.value, session.sessionId.value) }
+    }
+
     private suspend fun registerSession(session: ClientSession, cwd: String) {
         val sessionId = session.sessionId.value
         sessions[sessionId] = session
@@ -4041,7 +4066,9 @@ internal class LocalAcpRuntime(
             if (keptAgentThoughtLevel) persistSessionConfiguration(session)
         } catch (error: Throwable) {
             sessions.remove(sessionId, session)
+            VirtualScreens.onSessionClosed(sessionId)
             sessionCwds.remove(sessionId)
+            virtualScreenEcho.forgetSession(sessionId)
             runCatching { profileStore.saveSessionConfiguration(sessionId, saved) }
                 .onFailure(error::addSuppressed)
             throw error

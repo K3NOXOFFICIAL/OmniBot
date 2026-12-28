@@ -43,6 +43,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -560,6 +561,35 @@ class AgentRuntimeManager private constructor(
             }
             connectedProfiles.forEach { profile ->
                 localRuntimeFor(profile.id).disconnect()
+            }
+        }
+    }
+
+    private var idleMcpReload: Job? = null
+
+    /**
+     * Like [invalidateMcpConfiguration], but a running reply keeps its Agent.
+     * That Agent reconnects with the new tool list after its last turn ends.
+     */
+    fun reloadMcpConfigurationWhenIdle() {
+        synchronized(this) {
+            idleMcpReload?.cancel()
+            idleMcpReload = scope.launch {
+                val connected = acpAgentProfileStore.list().map { it.id }
+                    .filter { localAcpRuntimes[it]?.isConnected == true }
+                disconnectWhenIdle(
+                    connected,
+                    isBusy = { localAcpRuntimes[it]?.hasActiveTurns() == true },
+                    disconnect = { id ->
+                        sessionMutex.withLock {
+                            // A turn may have started while this waited for the lock.
+                            if (localAcpRuntimes[id]?.hasActiveTurns() == true) return@withLock false
+                            invalidateLocalProbeCache()
+                            localAcpRuntimes[id]?.disconnect()
+                            true
+                        }
+                    },
+                )
             }
         }
     }

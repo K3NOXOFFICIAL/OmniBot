@@ -3797,6 +3797,222 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'Android GUI 无障碍权限'**
   String get permissionAccessibilityAndroidGui;
+
+  /// No description provided for @vscreenTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'虚拟屏幕'**
+  String get vscreenTitle;
+
+  /// No description provided for @vscreenSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'让 Agent 在私有屏幕上使用应用'**
+  String get vscreenSubtitle;
+
+  /// No description provided for @vscreenSwitchDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'Agent 在私有屏幕上使用应用，不影响你的屏幕。'**
+  String get vscreenSwitchDesc;
+
+  /// No description provided for @vscreenUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'虚拟屏幕需要 Shizuku 或 root 权限。'**
+  String get vscreenUnavailable;
+
+  /// No description provided for @vscreenOpenPermissions.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开权限设置'**
+  String get vscreenOpenPermissions;
+
+  /// No description provided for @vscreenLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法加载虚拟屏幕。'**
+  String get vscreenLoadFailed;
+
+  /// No description provided for @vscreenRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get vscreenRetry;
+
+  /// No description provided for @vscreenActionFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'操作失败，请重试。'**
+  String get vscreenActionFailed;
+
+  /// No description provided for @vscreenNoApp.
+  ///
+  /// In zh, this message translates to:
+  /// **'未打开应用'**
+  String get vscreenNoApp;
+
+  /// No description provided for @vscreenOwner.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用者：{name}'**
+  String vscreenOwner(String name);
+
+  /// No description provided for @vscreenLastAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次操作：{action}'**
+  String vscreenLastAction(String action);
+
+  /// No description provided for @vscreenYouControl.
+  ///
+  /// In zh, this message translates to:
+  /// **'你正在控制，Agent 正在等待。'**
+  String get vscreenYouControl;
+
+  /// No description provided for @vscreenTakeControl.
+  ///
+  /// In zh, this message translates to:
+  /// **'接管控制'**
+  String get vscreenTakeControl;
+
+  /// No description provided for @vscreenHandBack.
+  ///
+  /// In zh, this message translates to:
+  /// **'交还控制'**
+  String get vscreenHandBack;
+
+  /// No description provided for @vscreenStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止'**
+  String get vscreenStop;
+
+  /// No description provided for @vscreenPictureLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'虚拟屏幕实时画面：{app}'**
+  String vscreenPictureLabel(String app);
+
+  /// No description provided for @vscreenNoPicture.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有画面'**
+  String get vscreenNoPicture;
+
+  /// No description provided for @vscreenBlockedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'此应用已被屏蔽'**
+  String get vscreenBlockedTitle;
+
+  /// No description provided for @vscreenBlockedDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'不会显示其画面，Agent 也无法使用。'**
+  String get vscreenBlockedDesc;
+
+  /// No description provided for @vscreenTextHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'要输入的文字'**
+  String get vscreenTextHint;
+
+  /// No description provided for @vscreenSendText.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送文字'**
+  String get vscreenSendText;
+
+  /// No description provided for @vscreenKeyBack.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回'**
+  String get vscreenKeyBack;
+
+  /// No description provided for @vscreenKeyRecents.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近任务'**
+  String get vscreenKeyRecents;
+
+  /// No description provided for @vscreenBlockedApps.
+  ///
+  /// In zh, this message translates to:
+  /// **'已屏蔽的应用'**
+  String get vscreenBlockedApps;
+
+  /// No description provided for @vscreenBlockedAppsDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'Agent 无法打开或查看这些应用。'**
+  String get vscreenBlockedAppsDesc;
+
+  /// No description provided for @vscreenBlockApp.
+  ///
+  /// In zh, this message translates to:
+  /// **'屏蔽应用'**
+  String get vscreenBlockApp;
+
+  /// No description provided for @vscreenSearchApps.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索应用'**
+  String get vscreenSearchApps;
+
+  /// No description provided for @vscreenNoApps.
+  ///
+  /// In zh, this message translates to:
+  /// **'未找到应用'**
+  String get vscreenNoApps;
+
+  /// No description provided for @vscreenAppsLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法加载应用列表。'**
+  String get vscreenAppsLoadFailed;
+
+  /// No description provided for @vscreenAlwaysBlocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'始终屏蔽'**
+  String get vscreenAlwaysBlocked;
+
+  /// No description provided for @vscreenUnblockApp.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消屏蔽 {name}'**
+  String vscreenUnblockApp(String name);
+
+  /// No description provided for @vscreenUnblockTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消屏蔽 {name}？'**
+  String vscreenUnblockTitle(String name);
+
+  /// No description provided for @vscreenUnblockDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'之后 Agent 可以打开此应用并查看其内容。'**
+  String get vscreenUnblockDesc;
+
+  /// No description provided for @vscreenUnblock.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消屏蔽'**
+  String get vscreenUnblock;
+
+  /// No description provided for @vscreenKeyDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除'**
+  String get vscreenKeyDelete;
+
+  /// No description provided for @vscreenKeyEnter.
+  ///
+  /// In zh, this message translates to:
+  /// **'回车'**
+  String get vscreenKeyEnter;
 }
 
 class _AppLocalizationsDelegate

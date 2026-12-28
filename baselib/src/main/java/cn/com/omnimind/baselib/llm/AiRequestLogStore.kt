@@ -66,9 +66,23 @@ object AiRequestLogStore {
         .create()
     private val listType = object : TypeToken<List<AiRequestLogEntry>>() {}.type
 
+    // JPEG, PNG, WebP and GIF base64. Every provider wraps it differently, and JSON may escape "/".
+    private val imageData = Regex("""(?:\\*/9j\\*/|iVBORw0KGgo|UklGR|R0lGOD)[A-Za-z0-9+/=\\]{64,}+""")
+
+    /** This log is on disk; pictures, such as those of the virtual screen, must not be. */
+    fun withoutImageData(text: String, marker: String = "[image data not saved]"): String = imageData.replace(text) { match ->
+        // Trailing backslashes escape the quote that ends the picture.
+        marker + match.value.takeLastWhile { it == '\\' }
+    }
+
     @Synchronized
-    fun append(entry: AiRequestLogEntry) {
+    fun append(rawEntry: AiRequestLogEntry) {
         val mmkv = MMKV.defaultMMKV() ?: return
+        val entry = rawEntry.copy(
+            requestJson = withoutImageData(rawEntry.requestJson),
+            responseJson = withoutImageData(rawEntry.responseJson),
+            errorMessage = rawEntry.errorMessage?.let { withoutImageData(it) },
+        )
         val current = readEntriesLocked(mmkv)
         val updated = buildList {
             add(entry)

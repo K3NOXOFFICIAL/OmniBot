@@ -247,6 +247,9 @@
             android:windowSoftInputMode="adjustResize" />
 
         <receiver
+            android:name="cn.com.omnimind.bot.vscreen.VirtualScreenStopReceiver"
+            android:exported="false" />
+        <receiver
             android:name="cn.com.omnimind.bot.agent.AgentAlarmReceiver"
             android:enabled="true"
             android:exported="false" />
