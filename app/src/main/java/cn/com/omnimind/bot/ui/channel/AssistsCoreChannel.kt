@@ -191,6 +191,18 @@ class AssistsCoreChannel {
                 "upsertWorkspaceScheduledTask" -> {
                     assistsCoreManager!!.upsertWorkspaceScheduledTask(call, result)
                 }
+                "duplicateWorkspaceScheduledTask" -> {
+                    assistsCoreManager!!.duplicateWorkspaceScheduledTask(call, result)
+                }
+                "runWorkspaceScheduledTaskNow" -> {
+                    assistsCoreManager!!.runWorkspaceScheduledTaskNow(call, result)
+                }
+                "listWorkspaceScheduledTaskRuns" -> {
+                    assistsCoreManager!!.listWorkspaceScheduledTaskRuns(call, result)
+                }
+                "previewWorkspaceScheduledTaskRecurrence" -> {
+                    assistsCoreManager!!.previewWorkspaceScheduledTaskRecurrence(call, result)
+                }
                 "deleteWorkspaceScheduledTask" -> {
                     assistsCoreManager!!.deleteWorkspaceScheduledTask(call, result)
                 }

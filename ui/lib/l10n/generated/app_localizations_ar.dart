@@ -2071,4 +2071,20 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'إذن إمكانية الوصول لواجهة Android';
+
+  @override
+  String get scheduleTaskAskBeforePrivileged =>
+      'السؤال قبل الإجراءات ذات الامتيازات';
+
+  @override
+  String get scheduleTaskCreate => 'مهمة مجدولة جديدة';
+
+  @override
+  String get scheduleTaskTitleLabel => 'العنوان';
+
+  @override
+  String get scheduleTaskPromptLabel => 'الموجّه';
+
+  @override
+  String get scheduleTaskPromptRequired => 'مطلوب: ما يجب أن يفعله الوكيل';
 }

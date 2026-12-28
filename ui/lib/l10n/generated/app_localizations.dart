@@ -3797,6 +3797,36 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'Android GUI 无障碍权限'**
   String get permissionAccessibilityAndroidGui;
+
+  /// No description provided for @scheduleTaskAskBeforePrivileged.
+  ///
+  /// In zh, this message translates to:
+  /// **'执行特权操作前询问'**
+  String get scheduleTaskAskBeforePrivileged;
+
+  /// No description provided for @scheduleTaskCreate.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建定时任务'**
+  String get scheduleTaskCreate;
+
+  /// No description provided for @scheduleTaskTitleLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'标题'**
+  String get scheduleTaskTitleLabel;
+
+  /// No description provided for @scheduleTaskPromptLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'提示词'**
+  String get scheduleTaskPromptLabel;
+
+  /// No description provided for @scheduleTaskPromptRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'必填：智能体要执行的内容'**
+  String get scheduleTaskPromptRequired;
 }
 
 class _AppLocalizationsDelegate

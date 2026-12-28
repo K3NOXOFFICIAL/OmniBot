@@ -2091,4 +2091,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get permissionAccessibilityAndroidGui =>
       'Android GUI Accessibility permission';
+
+  @override
+  String get scheduleTaskAskBeforePrivileged => 'Ask before privileged actions';
+
+  @override
+  String get scheduleTaskCreate => 'New scheduled task';
+
+  @override
+  String get scheduleTaskTitleLabel => 'Title';
+
+  @override
+  String get scheduleTaskPromptLabel => 'Prompt';
+
+  @override
+  String get scheduleTaskPromptRequired => 'Required: what the agent should do';
 }

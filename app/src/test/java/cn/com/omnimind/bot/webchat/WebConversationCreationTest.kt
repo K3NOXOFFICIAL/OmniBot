@@ -1,6 +1,9 @@
 package cn.com.omnimind.bot.webchat
 
+import cn.com.omnimind.bot.agent.runtime.AcpPermissionBehavior
+import cn.com.omnimind.bot.agent.runtime.REQUIRE_APPROVAL_ARG
 import cn.com.omnimind.bot.agent.runtime.acpProfileStoreTestContext
+import cn.com.omnimind.bot.agent.runtime.resolveAcpPermissionBehavior
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -225,6 +228,44 @@ class WebConversationCreationTest {
         assertEquals("deepseek-v4-pro", arguments["model"])
         assertEquals("high", arguments["effort"])
         assertEquals("chat_only", arguments["conversationMode"])
+    }
+
+    @Test
+    fun `a run that asks requests approval instead of full access`() {
+        val arguments = buildWebAgentTurnArguments(
+            conversationId = 42L,
+            userMessage = "hi",
+            attachments = emptyList(),
+            cwd = null,
+            approval = WebAgentRunApproval.ASK
+        )
+
+        assertEquals("on-request", arguments["approvalPolicy"])
+        assertEquals(mapOf("type" to "workspaceWrite"), arguments["sandboxPolicy"])
+        assertEquals(true, arguments[REQUIRE_APPROVAL_ARG])
+        assertEquals(AcpPermissionBehavior.ASK_USER, resolveAcpPermissionBehavior(arguments))
+    }
+
+    @Test
+    fun `startRun forwards the approval choice to the prompt`() {
+        fun promptWith(approval: WebAgentRunApproval) =
+            capturePromptArguments(temporaryFolder.root) { bridge ->
+                bridge.startRun(
+                    taskId = "task",
+                    conversationId = 42L,
+                    userMessage = "hi",
+                    attachments = emptyList(),
+                    cwd = null,
+                    approval = approval
+                )
+            }
+
+        val asking = promptWith(WebAgentRunApproval.ASK)
+        assertEquals(true, asking[REQUIRE_APPROVAL_ARG])
+        assertEquals("on-request", asking["approvalPolicy"])
+        val allowing = promptWith(WebAgentRunApproval.ALLOW_WITHOUT_PROMPT)
+        assertNull(allowing[REQUIRE_APPROVAL_ARG])
+        assertEquals("never", allowing["approvalPolicy"])
     }
 
     @Test

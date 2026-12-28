@@ -297,6 +297,11 @@ internal fun isAllowedAcpPermissionOutcome(response: JsonElement?): Boolean {
     return optionId == "allow_once" || optionId == "allow_always"
 }
 
+/** Set by the host for runs whose consequential tools wait for the user. */
+internal fun xiaowanRequiresToolApproval(meta: JsonElement?): Boolean =
+    ((meta as? JsonObject)?.get(cn.com.omnimind.bot.agent.runtime.REQUIRE_APPROVAL_ARG) as? JsonPrimitive)
+        ?.contentOrNull == "true"
+
 private class XiaowanAgentSupport(
     private val context: Context,
     private val scope: CoroutineScope,
@@ -901,6 +906,7 @@ private class XiaowanAgentSession(
             historyMessagesOverride = messages.toList().takeIf { conversationId == null },
             acpSessionId = sessionId.value,
             promptInbox = promptInbox,
+            requireToolApproval = xiaowanRequiresToolApproval(_meta),
         )
         if (result is AgentResult.Error) {
             val error = result.exception

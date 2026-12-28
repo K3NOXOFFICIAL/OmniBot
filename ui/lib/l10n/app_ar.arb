@@ -615,5 +615,10 @@
   "authCheckingPermissions": "جارٍ فحص الأذونات...",
   "authContinueTask": "متابعة المهمة",
   "permissionAccessibility": "إذن إمكانية الوصول",
-  "permissionAccessibilityAndroidGui": "إذن إمكانية الوصول لواجهة Android"
+  "permissionAccessibilityAndroidGui": "إذن إمكانية الوصول لواجهة Android",
+  "scheduleTaskAskBeforePrivileged": "السؤال قبل الإجراءات ذات الامتيازات",
+  "scheduleTaskCreate": "مهمة مجدولة جديدة",
+  "scheduleTaskTitleLabel": "العنوان",
+  "scheduleTaskPromptLabel": "الموجّه",
+  "scheduleTaskPromptRequired": "مطلوب: ما يجب أن يفعله الوكيل"
 }

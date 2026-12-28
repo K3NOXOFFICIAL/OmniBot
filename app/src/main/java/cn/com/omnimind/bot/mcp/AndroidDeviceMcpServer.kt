@@ -407,7 +407,7 @@ internal object AndroidDeviceMcpServer {
             )
         }
         "file_transfer" -> McpToolExecutors.executeFileTransfer(arguments)
-        "schedule_task_create" -> WorkspaceScheduledTaskScheduler(context).upsertTask(arguments)
+        "schedule_task_create" -> WorkspaceScheduledTaskScheduler(context).upsertTaskFromAgent(arguments)
         "schedule_task_list" -> {
             val tasks = WorkspaceScheduledTaskScheduler(context).listTasks()
             val requestedLimit = (arguments["limit"] as? Number)?.toInt()

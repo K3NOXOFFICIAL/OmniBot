@@ -35,20 +35,11 @@ object TaskRuntime {
             return false
         }
         activeTaskIds.remove(normalizedTaskId)
-        if (activeTaskIds.isNotEmpty()) return true
-
-        return runCatching {
-            context.applicationContext.stopService(
-                Intent(context.applicationContext, TaskRuntimeService::class.java),
-            )
-            true
-        }.onFailure { error ->
-            OmniLog.w(
-                TAG,
-                "Unable to stop task runtime taskId=$normalizedTaskId: ${error.message}",
-            )
-        }.getOrDefault(false)
+        TaskRuntimeService.stopIfIdle()
+        return true
     }
+
+    internal fun isIdle(): Boolean = activeTaskIds.isEmpty()
 
     private fun sendStartCommand(context: Context): Boolean {
         val intent = Intent(context.applicationContext, TaskRuntimeService::class.java).apply {

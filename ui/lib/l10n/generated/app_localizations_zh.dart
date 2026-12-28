@@ -1974,4 +1974,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get permissionAccessibilityAndroidGui => 'Android GUI 无障碍权限';
+
+  @override
+  String get scheduleTaskAskBeforePrivileged => '执行特权操作前询问';
+
+  @override
+  String get scheduleTaskCreate => '新建定时任务';
+
+  @override
+  String get scheduleTaskTitleLabel => '标题';
+
+  @override
+  String get scheduleTaskPromptLabel => '提示词';
+
+  @override
+  String get scheduleTaskPromptRequired => '必填：智能体要执行的内容';
 }

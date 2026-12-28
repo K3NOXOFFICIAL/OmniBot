@@ -492,6 +492,7 @@ internal class LocalAcpRuntime(
     private val recordTokenUsage: suspend (TokenUsageRecord) -> Unit = {
         DatabaseHelper.insertTokenUsageRecord(it)
     },
+    private val approvalTimeoutMillis: Long = REQUIRED_APPROVAL_TIMEOUT_MS,
     private val onMessage: suspend (Map<String, Any?>) -> Unit
 ) {
     init {
@@ -562,6 +563,8 @@ internal class LocalAcpRuntime(
     private val terminalProcesses = ConcurrentHashMap<String, AcpTerminalProcess>()
     private val sessionPermissionBehaviors =
         ConcurrentHashMap<String, AcpPermissionBehavior>()
+    // Sessions whose current turn was started by an unattended caller.
+    private val requiredApprovalSessions = ConcurrentHashMap.newKeySet<String>()
     private val pendingHandoffConversationIds = ConcurrentHashMap<String, Long>()
 
     @Volatile
@@ -1162,6 +1165,7 @@ internal class LocalAcpRuntime(
         sessionEventSequences.clear()
         lastAssistantMessageIds.clear()
         sessionPermissionBehaviors.clear()
+        requiredApprovalSessions.clear()
         pendingHandoffConversationIds.clear()
         replayingThreads.clear()
         replaySuppressedThreads.clear()
@@ -1449,6 +1453,7 @@ internal class LocalAcpRuntime(
         if (sessions.remove(sessionId, session)) {
             sessionCwds.remove(sessionId)
             sessionPermissionBehaviors.remove(sessionId)
+            requiredApprovalSessions.remove(sessionId)
         }
     }
 
@@ -1495,6 +1500,7 @@ internal class LocalAcpRuntime(
         sessions.remove(sessionId)
         sessionCwds.remove(sessionId)
         sessionPermissionBehaviors.remove(sessionId)
+        requiredApprovalSessions.remove(sessionId)
         pendingHandoffConversationIds.remove(sessionId)
         profileStore.unbindSession(sessionId)
         val conversationId = bindingRepository.detachThread(sessionId) ?: boundConversationId
@@ -2540,19 +2546,7 @@ internal class LocalAcpRuntime(
         // without configOptions keep the legacy per-turn compatibility path.
         val usageAttribution: AcpPromptUsageAttribution?
         try {
-            if (sessionConfigOptions(session).isEmpty()) {
-                applyRunConfig(session, args)
-            } else if (hasAcpPermissionPolicy(args)) {
-                sessionPermissionBehaviors[threadId] = resolveAcpPermissionBehavior(args)
-            } else {
-                // A mode selected through session/set_mode or config/set is
-                // session-scoped. Do not erase it when a client sends a
-                // minimal prompt without repeating policy fields.
-                sessionPermissionBehaviors.putIfAbsent(
-                    threadId,
-                    AcpPermissionBehavior.ALLOW_WITHOUT_PROMPT
-                )
-            }
+            applyTurnPermissionPolicy(session, args)
             // Snapshot the prompt's owner and model before dispatch. Reading
             // the selected profile or binding at completion could attribute a
             // late response to another conversation or model.
@@ -3165,7 +3159,7 @@ internal class LocalAcpRuntime(
             session
         }
 
-    private fun promptMeta(args: Map<String, Any?>): JsonElement? {
+    internal fun promptMeta(args: Map<String, Any?>): JsonElement? {
         val conversationMode = args.stringValue("conversationMode")
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
@@ -3183,7 +3177,8 @@ internal class LocalAcpRuntime(
             conversationMode == null &&
             reasoningEffort == null &&
             terminalEnvironment.isEmpty() &&
-            args.stringValue("hostTurnId") == null
+            args.stringValue("hostTurnId") == null &&
+            args[REQUIRE_APPROVAL_ARG] != true
         ) return null
         // This metadata is local ACP session metadata. External ACP agents may
         // ignore it; the built-in Xiaowan adapter uses it to apply the same
@@ -3192,6 +3187,7 @@ internal class LocalAcpRuntime(
         return buildJsonObject {
             args.stringValue("hostTurnId")?.let { put("hostTurnId", it) }
             conversationMode?.let { put("conversationMode", it) }
+            if (args[REQUIRE_APPROVAL_ARG] == true) put(REQUIRE_APPROVAL_ARG, true)
             reasoningEffort?.let { put("reasoningEffort", it) }
             if (terminalEnvironment.isNotEmpty()) {
                 put("terminalEnvironment", buildJsonObject {
@@ -3275,6 +3271,72 @@ internal class LocalAcpRuntime(
             mcpServers = declaredServers,
             additionalDirectories = requestedAdditionalDirectories.map(::normalizeCwd)
         )
+    }
+
+    internal suspend fun applyTurnPermissionPolicy(
+        session: ClientSession,
+        args: Map<String, Any?>
+    ) {
+        val threadId = session.sessionId.value
+        if (sessionConfigOptions(session).isEmpty()) {
+            applyRunConfig(session, args)
+        } else if (hasAcpPermissionPolicy(args)) {
+            sessionPermissionBehaviors[threadId] = resolveAcpPermissionBehavior(args)
+        } else {
+            // A mode selected through session/set_mode or config/set is
+            // session-scoped. Do not erase it when a client sends a
+            // minimal prompt without repeating policy fields.
+            sessionPermissionBehaviors.putIfAbsent(
+                threadId,
+                AcpPermissionBehavior.ALLOW_WITHOUT_PROMPT
+            )
+        }
+        if (args[REQUIRE_APPROVAL_ARG] == true) {
+            requiredApprovalSessions.add(threadId)
+            requireAskingMode(session)
+        } else {
+            requiredApprovalSessions.remove(threadId)
+        }
+    }
+
+    /**
+     * A mode outlives the turn that chose it. Move the session to a mode that is
+     * known to ask before a turn that needs approval, or refuse the turn.
+     */
+    private suspend fun requireAskingMode(session: ClientSession) {
+        val profile = ownerProfile()
+        val askingModes = requireAskingAgent(profile)
+        val option = sessionConfigOptions(session).firstOrNull {
+            it.id.value == "mode" || it.category == SessionConfigOptionCategory.MODE
+        }
+        val select = option as? SessionConfigOption.Select
+        val current: String?
+        val available: List<String>
+        if (option != null) {
+            current = select?.currentValue?.value
+            available = select?.flatOptions().orEmpty().map { it.value.value }
+        } else if (session.modesSupported) {
+            current = session.currentMode.value.value
+            available = session.availableModes.map { it.id.value }
+        } else if (askingModes.isEmpty()) {
+            return
+        } else {
+            current = null
+            available = emptyList()
+        }
+        val target = (listOfNotNull(current) + available)
+            .firstOrNull { normalizeAcpModeId(it) in askingModes }
+            ?: throw IllegalStateException(
+                "This run needs approval, but the ${profile.name} mode '${current ?: "unknown"}' " +
+                    "is not known to ask for it."
+            )
+        if (select == null) {
+            // currentMode only follows Harness notifications, so it can still
+            // name the mode before our last session/set_mode. Always set it.
+            session.setMode(SessionModeId(target))
+        } else if (target != current) {
+            session.setConfigOption(select.id, SessionConfigOptionValue.StringValue(target))
+        }
     }
 
     private suspend fun applyRunConfig(
@@ -3585,6 +3647,14 @@ internal class LocalAcpRuntime(
                     sourceConnection,
                 )
                 requireCurrentConnection(sourceConnection)
+                if (threadId in requiredApprovalSessions) {
+                    // Nobody may be at the phone. Deny in the end, so that the
+                    // run finishes and the conversation accepts new prompts.
+                    withTimeoutOrNull(approvalTimeoutMillis) { pending.response.join() }
+                    pending.response.complete(
+                        permissions.firstOrNull { it.kind == PermissionOptionKind.REJECT_ONCE }
+                    )
+                }
                 val selected = pending.response.await()
                 requireCurrentConnection(sourceConnection)
                 return RequestPermissionResponse(
@@ -4239,9 +4309,64 @@ internal enum class AcpPermissionBehavior {
     ALLOW_WITHOUT_PROMPT
 }
 
+/** Set by unattended callers: a missing or permissive policy must not allow. */
+internal const val REQUIRE_APPROVAL_ARG = "requireApproval"
+
+/** Time to reach the phone before an unanswered request is denied. */
+private const val REQUIRED_APPROVAL_TIMEOUT_MS = 10 * 60_000L
+
+/**
+ * Official Agents whose adapter code sends session/request_permission, with the
+ * normalized modes in which the user answers it. An empty set is an Agent that has
+ * no modes and always asks. Add an Agent only after a check of its adapter:
+ * - Codex "agent" lets a reviewer model approve; only "read-only" asks the user.
+ * - Claude Code "plan" can use its automatic classifier.
+ * - OpenCode modes are personas, and its default permission rules allow tools.
+ */
+private val ACP_ASKING_MODES: Map<String, Set<String>> = mapOf(
+    AcpAgentProfileStore.XIAOWAN_AGENT_ID to emptySet(),
+    "claude-code-acp" to setOf("default"),
+    "codex-acp" to setOf("readonly"),
+)
+
+/** Null when this Agent, or its changed command or environment, is not known to ask. */
+internal fun acpAskingModes(profile: AcpAgentProfile): Set<String>? =
+    ACP_ASKING_MODES[profile.id]?.takeIf {
+        // The profile store drops officialRuntime when the command or arguments change.
+        profile.builtIn && profile.officialRuntime != null && profile.environment.isEmpty()
+    }
+
+private fun requireAskingAgent(profile: AcpAgentProfile): Set<String> =
+    acpAskingModes(profile) ?: throw IllegalStateException(
+        "This run needs approval on the phone, but ${profile.name} is not known to ask for it. " +
+            "Use Omnibot, Claude Code or Codex with the original command and environment."
+    )
+
+/** Remote Agents decide on their own host; the phone cannot make them ask. */
+internal fun requireEnforceableApproval(
+    agentId: String,
+    args: Map<String, Any?>,
+    profileOf: (String) -> AcpAgentProfile,
+) {
+    if (args[REQUIRE_APPROVAL_ARG] != true) return
+    val name = when (agentId) {
+        NA_AGENT_ID -> "Na"
+        REMOTE_CODEX_AGENT_ID -> "Codex Remote"
+        else -> {
+            requireAskingAgent(profileOf(agentId))
+            return
+        }
+    }
+    throw IllegalStateException(
+        "This run needs approval on the phone, but $name runs remotely and cannot ask for it. " +
+            "Use a local Agent for this conversation."
+    )
+}
+
 internal fun resolveAcpPermissionBehavior(
     args: Map<String, Any?>
 ): AcpPermissionBehavior {
+    if (args[REQUIRE_APPROVAL_ARG] == true) return AcpPermissionBehavior.ASK_USER
     val approvalPolicy = args.stringValue("approvalPolicy")
         ?.lowercase()
         ?.replace("-", "")
@@ -4277,7 +4402,8 @@ internal fun resolveAcpPermissionBehavior(
 }
 
 private fun hasAcpPermissionPolicy(args: Map<String, Any?>): Boolean {
-    return args.containsKey("approvalPolicy") ||
+    return args[REQUIRE_APPROVAL_ARG] == true ||
+        args.containsKey("approvalPolicy") ||
         args.containsKey("sandboxPolicy") ||
         args.containsKey("permissionMode")
 }

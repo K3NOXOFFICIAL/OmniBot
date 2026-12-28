@@ -136,7 +136,13 @@ void main() {
     await tester.pumpAndSettle();
     tester.view.viewInsets = const FakeViewPadding(bottom: 320);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '45');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(OmniGlassAlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '45',
+    );
     await tester.tap(find.text('确定'));
     await tester.pumpAndSettle();
     expect(find.byType(OmniGlassAlertDialog), findsNothing);
@@ -202,5 +208,143 @@ void main() {
     expect(result?.countdownMinutes, 30);
     expect(result?.id, existing.id);
     expect(tester.takeException(), isNull);
+  });
+
+  group('confirming an existing task', () {
+    Future<ScheduledTask?> confirm(
+      WidgetTester tester,
+      ScheduledTask task, {
+      Future<void> Function()? edit,
+    }) async {
+      ScheduledTask? result;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async {
+                  result = await ScheduleTaskSheet.show(
+                    context: context,
+                    existingTask: task,
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await edit?.call();
+      await tester.tap(find.byKey(const ValueKey('schedule-task-confirm')));
+      await tester.pumpAndSettle();
+      return result;
+    }
+
+    ScheduledTask fixed(
+      String fixedTime, {
+      bool repeatDaily = false,
+      bool? ask,
+    }) => ScheduledTask(
+      id: 'fixed',
+      title: 'Fixed',
+      type: ScheduledTaskType.fixedTime,
+      fixedTime: fixedTime,
+      repeatDaily: repeatDaily,
+      createdAt: 1,
+      askBeforePrivilegedActions: ask,
+    );
+
+    final ask = find.byKey(const ValueKey('schedule-task-ask-privileged'));
+
+    testWidgets('keeps the stored approval choice unless toggled', (
+      tester,
+    ) async {
+      expect(
+        (await confirm(tester, fixed('08:00')))?.askBeforePrivilegedActions,
+        isNull,
+      );
+      expect(
+        (await confirm(
+          tester,
+          fixed('08:00', ask: true),
+        ))?.askBeforePrivilegedActions,
+        isTrue,
+      );
+    });
+
+    testWidgets('toggling approval saves the choice in both tabs', (
+      tester,
+    ) async {
+      Future<void> toggle() async {
+        await tester.ensureVisible(ask);
+        await tester.pumpAndSettle();
+        await tester.tap(ask);
+        await tester.pumpAndSettle();
+      }
+
+      expect(
+        (await confirm(
+          tester,
+          fixed('08:00'),
+          edit: toggle,
+        ))?.askBeforePrivilegedActions,
+        isTrue,
+      );
+      final countdown = ScheduledTask(
+        id: 'countdown',
+        title: 'Countdown',
+        type: ScheduledTaskType.countdown,
+        countdownMinutes: 30,
+        createdAt: 1,
+        askBeforePrivilegedActions: true,
+      );
+      expect(
+        (await confirm(
+          tester,
+          countdown,
+          edit: toggle,
+        ))?.askBeforePrivilegedActions,
+        isFalse,
+      );
+    });
+
+    testWidgets('editing a paused task keeps it paused', (tester) async {
+      final paused = ScheduledTask(
+        id: 'paused',
+        title: 'Paused',
+        type: ScheduledTaskType.countdown,
+        countdownMinutes: 30,
+        isEnabled: false,
+        createdAt: 1,
+      );
+      expect((await confirm(tester, paused))?.isEnabled, isFalse);
+      expect((await confirm(tester, fixed('08:00')))?.isEnabled, isTrue);
+    });
+
+    testWidgets('keeps the date of a future one-shot', (tester) async {
+      final now = DateTime.now();
+      final at = DateTime(now.year, now.month, now.day + 3, 18, 5);
+      final result = await confirm(tester, fixed(at.toUtc().toIso8601String()));
+      expect(DateTime.parse(result!.fixedTime!), at);
+      expect(result.nextExecutionTime, at.millisecondsSinceEpoch);
+    });
+
+    testWidgets('drops the date when it is past or the task repeats', (
+      tester,
+    ) async {
+      final past = await confirm(tester, fixed('2020-01-02T18:05:00'));
+      expect(past?.fixedTime, '18:05');
+      expect(
+        past!.nextExecutionTime,
+        greaterThan(DateTime.now().millisecondsSinceEpoch),
+      );
+      final daily = await confirm(
+        tester,
+        fixed('2999-01-02T18:05:00', repeatDaily: true),
+      );
+      expect(daily?.fixedTime, '18:05');
+    });
   });
 }

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui/models/scheduled_task.dart';
 import 'package:ui/services/assists_core_service.dart';
 import 'package:ui/services/scheduled_task_scheduler_service.dart';
+import 'package:ui/services/scheduled_task_storage_service.dart';
 import 'package:ui/services/storage_service.dart';
 
 void main() {
@@ -100,4 +101,55 @@ void main() {
       expect(tasks.map((t) => t['isEnabled']), [false, true]);
     }
   });
+
+  test('a storage load error neither syncs nor overwrites tasks', () async {
+    final stored = [_storedTask('kept'), '{not json'];
+    SharedPreferences.setMockInitialValues({'scheduled_tasks': stored});
+    await StorageService.init();
+    final calls = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(AssistsMessageService.assistCore, (
+      call,
+    ) async {
+      calls.add(call.method);
+      return {'count': 0};
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(
+        AssistsMessageService.assistCore,
+        null,
+      ),
+    );
+    await ScheduledTaskSchedulerService.initialize();
+    expect(calls, isEmpty);
+    expect(await ScheduledTaskStorageService.deleteScheduledTask('x'), isFalse);
+    expect(StorageService.getStringList('scheduled_tasks'), stored);
+  });
+
+  test('saving keeps tasks that native code added after startup', () async {
+    SharedPreferences.setMockInitialValues({
+      'scheduled_tasks': [_storedTask('ui')],
+    });
+    await StorageService.init();
+    // Replaces the platform store only; the cached Dart instance stays stale.
+    SharedPreferences.setMockInitialValues({
+      'scheduled_tasks': [_storedTask('ui'), _storedTask('agent')],
+    });
+    expect(
+      await ScheduledTaskStorageService.deleteScheduledTask('ui'),
+      isTrue,
+    );
+    final tasks = await ScheduledTaskStorageService.loadScheduledTasks();
+    expect(tasks.map((task) => task.id), ['agent']);
+  });
 }
+
+String _storedTask(String id) => jsonEncode({
+  'id': id,
+  'title': id,
+  'targetKind': 'subagent',
+  'subagentPrompt': 'Return cerulean.',
+  'type': 'countdown',
+  'countdownMinutes': 60,
+});

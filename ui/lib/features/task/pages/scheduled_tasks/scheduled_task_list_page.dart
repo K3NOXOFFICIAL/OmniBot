@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:ui/widgets/omni_menu.dart';
 import 'package:ui/widgets/omni_adaptive_layout.dart';
 import 'package:ui/widgets/omni_segmented_slider.dart';
 import 'package:ui/widgets/omni_glass.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:ui/features/task/pages/scheduled_tasks/widgets/schedule_task_sheet.dart';
+import 'package:ui/features/task/pages/scheduled_tasks/widgets/scheduled_task_runs_view.dart';
 import 'package:ui/models/scheduled_task.dart';
 import 'package:ui/services/assists_core_service.dart';
 import 'package:ui/services/scheduled_task_scheduler_service.dart';
@@ -14,6 +18,10 @@ import 'package:ui/utils/ui.dart';
 import 'package:ui/widgets/common_app_bar.dart';
 import 'package:ui/widgets/settings_ui.dart';
 import 'package:ui/l10n/legacy_text_localizer.dart';
+import 'package:ui/l10n/l10n.dart';
+import 'package:ui/widgets/omni_circle_button.dart';
+
+enum _TaskAction { runNow, pause, resume, duplicate, edit, history }
 
 /// 定时任务列表页面
 class ScheduledTaskListPage extends StatefulWidget {
@@ -368,21 +376,139 @@ class _ScheduledTaskListPageState extends State<ScheduledTaskListPage> {
     });
   }
 
-  Future<void> _editScheduledTask(ScheduledTask task) async {
+  /// [shown] is what the sheet edits; [task] is restored if saving fails.
+  Future<void> _editScheduledTask(
+    ScheduledTask task, {
+    ScheduledTask? shown,
+  }) async {
     final result = await ScheduleTaskSheet.show(
       context: context,
-      existingTask: task,
+      existingTask: shown ?? task,
     );
 
     if (result != null) {
       await ScheduledTaskStorageService.updateScheduledTask(result);
-      ScheduledTaskSchedulerService.scheduleTask(result);
+      final saved = await ScheduledTaskSchedulerService.saveTask(result);
+      if (!saved) await ScheduledTaskStorageService.updateScheduledTask(task);
       await _reloadScheduledTasksOnly();
 
-      if (mounted) {
+      if (!mounted) return;
+      if (saved) {
         _showSuccessOverlay(result);
+      } else {
+        showToast(
+          _text('Could not save this schedule', '无法保存该计划'),
+          type: ToastType.error,
+        );
       }
     }
+  }
+
+  /// New tasks are saved only by the native scheduler, which writes the list.
+  Future<void> _createScheduledTask() async {
+    final result = await ScheduleTaskSheet.show(context: context);
+    if (result == null) return;
+    final saved = await ScheduledTaskSchedulerService.saveTask(result);
+    await _reloadScheduledTasksOnly();
+    if (!mounted) return;
+    if (saved) {
+      _showSuccessOverlay(result);
+    } else {
+      showToast(
+        _text('Could not save this schedule', '无法保存该计划'),
+        type: ToastType.error,
+      );
+    }
+  }
+
+  static String _text(String en, String zh) =>
+      LegacyTextLocalizer.isEnglish ? en : zh;
+
+  Future<void> _openTaskMenu(
+    BuildContext anchorContext,
+    ScheduledTask task,
+  ) async {
+    final box = anchorContext.findRenderObject()! as RenderBox;
+    final action = await showOmniMenu<_TaskAction>(
+      context: context,
+      sourceContext: anchorContext,
+      anchor: box.localToGlobal(Offset.zero) & box.size,
+      items: [
+        for (final (action, label) in [
+          (_TaskAction.runNow, _text('Run now', '立即执行')),
+          if (task.isEnabled)
+            (_TaskAction.pause, _text('Pause', '暂停'))
+          else
+            (_TaskAction.resume, _text('Resume', '恢复')),
+          (_TaskAction.duplicate, _text('Duplicate', '复制')),
+          (_TaskAction.edit, _text('Edit', '编辑')),
+          (_TaskAction.history, _text('Run history', '运行记录')),
+        ])
+          OmniPopupMenuItem(value: action, child: Text(label)),
+      ],
+    );
+    if (action == null || !mounted) return;
+    try {
+      await _runTaskAction(action, task);
+    } on PlatformException catch (e) {
+      showToast(
+        e.message ?? _text('Action failed', '操作失败'),
+        type: ToastType.error,
+      );
+    }
+  }
+
+  Future<void> _runTaskAction(_TaskAction action, ScheduledTask task) async {
+    switch (action) {
+      case _TaskAction.runNow:
+        final started = await ScheduledTaskSchedulerService.runNow(task.id);
+        showToast(
+          started
+              ? _text('Task started', '任务已开始')
+              : _text('This task is already running', '该任务正在执行'),
+        );
+      case _TaskAction.pause:
+      case _TaskAction.resume:
+        final saved = await ScheduledTaskSchedulerService.saveTask(
+          task.copyWith(isEnabled: action == _TaskAction.resume),
+        );
+        await _reloadScheduledTasksOnly();
+        // A one-shot whose time has passed needs a new time first.
+        if (!saved && mounted) {
+          await _editScheduledTask(
+            task,
+            shown: task.copyWith(isEnabled: action == _TaskAction.resume),
+          );
+        }
+      case _TaskAction.duplicate:
+        await ScheduledTaskSchedulerService.duplicateTask(
+          task.id,
+          _text('${task.title} (copy)', '${task.title}（副本）'),
+        );
+        await _reloadScheduledTasksOnly();
+      case _TaskAction.edit:
+        await _editScheduledTask(task);
+      case _TaskAction.history:
+        await ScheduledTaskRunsView.show(
+          context,
+          title: task.title,
+          taskId: task.id,
+        );
+    }
+  }
+
+  /// Runs of one-time tasks, which leave the list once they have run.
+  Widget _buildFinishedTasksButton() {
+    final title = _text('Finished one-time tasks', '已完成的一次性任务');
+    return TextButton.icon(
+      key: const ValueKey('scheduled-tasks-finished'),
+      onPressed: () => ScheduledTaskRunsView.show(context, title: title),
+      icon: const Icon(LucideIcons.history, size: 16),
+      label: Text(title),
+      style: TextButton.styleFrom(
+        foregroundColor: context.omniPalette.textSecondary,
+      ),
+    );
   }
 
   @override
@@ -393,6 +519,17 @@ class _ScheduledTaskListPageState extends State<ScheduledTaskListPage> {
       appBar: CommonAppBar(
         title: LegacyTextLocalizer.isEnglish ? 'Scheduled' : '定时',
         primary: true,
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 12),
+            child: OmniCircleButton(
+              key: const ValueKey('scheduled-task-create'),
+              tooltip: context.l10n.scheduleTaskCreate,
+              icon: LucideIcons.plus,
+              onPressed: _createScheduledTask,
+            ),
+          ),
+        ],
       ),
       body: OmniContentWidth(
         child: Column(
@@ -501,6 +638,8 @@ class _ScheduledTaskListPageState extends State<ScheduledTaskListPage> {
                   : AppColors.text50,
             ),
           ),
+          const SizedBox(height: 16),
+          _buildFinishedTasksButton(),
         ],
       ),
     );
@@ -549,8 +688,9 @@ class _ScheduledTaskListPageState extends State<ScheduledTaskListPage> {
   Widget _buildTaskList() {
     return ListView.builder(
       padding: edgeToEdgeScrollPadding(context, const EdgeInsets.all(16)),
-      itemCount: _scheduledTasks.length,
+      itemCount: _scheduledTasks.length + 1,
       itemBuilder: (context, index) {
+        if (index == _scheduledTasks.length) return _buildFinishedTasksButton();
         final task = _scheduledTasks[index];
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -772,6 +912,29 @@ class _ScheduledTaskListPageState extends State<ScheduledTaskListPage> {
                 ),
               ),
             ],
+          ),
+          Positioned(
+            top: 0,
+            right: 32,
+            child: Builder(
+              builder: (anchorContext) => GestureDetector(
+                key: ValueKey('scheduled-task-menu-${task.id}'),
+                onTap: () => _openTaskMenu(anchorContext, task),
+                behavior: HitTestBehavior.opaque,
+                child: Semantics(
+                  button: true,
+                  label: _text('Task actions', '任务操作'),
+                  child: SizedBox.square(
+                    dimension: 32,
+                    child: Icon(
+                      LucideIcons.ellipsis,
+                      size: 16,
+                      color: secondaryTextColor,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
           Positioned(
             top: 0,

@@ -186,6 +186,7 @@ class OmniAgentExecutor(
         historyMessagesOverride: List<ChatCompletionMessage>? = null,
         acpSessionId: String? = null,
         promptInbox: AgentPromptInbox? = null,
+        requireToolApproval: Boolean = false,
     ): AgentResult {
         var toolRouter: AgentToolRouter? = null
         var pluginSession: OmniPluginSession? = null
@@ -303,12 +304,14 @@ class OmniAgentExecutor(
             )
             toolRouter = AgentToolRouter(
                 context = context,
+                conversationId = conversationId,
                 scope = scope,
                 scheduleToolBridge = scheduleToolBridge,
                 workspaceManager = workspaceManager,
                 subagentDispatcher = subagentDispatcher,
                 toolCatalog = toolRegistry,
                 terminalDistribution = terminalDistribution,
+                requireToolApproval = requireToolApproval,
                 capabilityModules = buildList {
                     addAll(sessionCapabilityModules)
                     if (activePluginSession != null) {
