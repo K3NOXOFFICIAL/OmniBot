@@ -2784,6 +2784,7 @@ class AgentRuntimeManager private constructor(
     }
 
     private fun emitEvent(event: Map<String, Any?>) {
+        TaskRuntimeSettings.onTaskActivity()
         val delivered = if (event["eventId"]?.toString()?.isNotBlank() == true) {
             event
         } else {
