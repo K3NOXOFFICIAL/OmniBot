@@ -483,42 +483,42 @@
   "alpineSshpass": "مساعد كلمة مرور SSH",
   "alpineOpenSshServer": "خادم OpenSSH",
   "alpineDetectFailed": "فشل فحص بيئة الطرفية",
-  "alpineBootTasksLoadFailed": "فشل تحميل مهام بدء التشغيل",
+  "alpineBootTasksLoadFailed": "تعذر تحميل الخدمات",
   "alpineConfigOpenFailed": "فشل فتح إعدادات بيئة الطرفية",
-  "alpineBootTaskAdded": "تمت إضافة مهمة بدء التشغيل",
-  "alpineBootTaskUpdated": "تم تحديث مهمة بدء التشغيل",
-  "alpineBootTaskSaveFailed": "فشل حفظ مهمة بدء التشغيل",
+  "alpineBootTaskAdded": "تمت إضافة الخدمة",
+  "alpineBootTaskUpdated": "تم تحديث الخدمة",
+  "alpineBootTaskSaveFailed": "تعذر حفظ الخدمة",
   "alpineBootEnabled": "تم تفعيل التشغيل التلقائي عند فتح التطبيق",
   "alpineBootDisabled": "تم تعطيل التشغيل التلقائي",
-  "alpineBootTaskUpdateFailed": "فشل تحديث المهمة",
-  "alpineDeleteBootTask": "حذف مهمة بدء التشغيل",
+  "alpineBootTaskUpdateFailed": "تعذر تحديث الخدمة",
+  "alpineDeleteBootTask": "حذف الخدمة",
   "alpineDeleteBootTaskMsg": "حذف \"{name}\"؟",
-  "alpineBootTaskDeleted": "تم حذف مهمة بدء التشغيل",
-  "alpineBootTaskDeleteFailed": "فشل حذف المهمة",
+  "alpineBootTaskDeleted": "تم حذف الخدمة",
+  "alpineBootTaskDeleteFailed": "تعذر حذف الخدمة",
   "alpineCommandSent": "تم إرسال أمر البدء",
-  "alpineStartFailed": "فشل بدء المهمة",
+  "alpineStartFailed": "تعذر بدء الخدمة",
   "alpineDetecting": "جارٍ فحص البيئة",
   "alpineStartConfig": "بدء الإعداد ({count} عناصر)",
   "alpineAllReady": "الكل جاهز",
   "alpineDetectingDesc": "فحص معلومات إصدارات أدوات التطوير الشائعة في نظام الطرفية المحدد.",
   "alpineReadyCount": "{ready}/{total} عناصر جاهزة في نظام الطرفية المحدد. تحقق من العناصر المفقودة وقم بإعدادها تلقائياً في ReTerminal.",
-  "alpineBootTasks": "مهام بدء التشغيل",
-  "alpineBootTasksDesc": "عند فتح Omnibot، يتم فحص المهام المفعلة في الخلفية وتُبدأ الأوامر في جلسة ReTerminal المقابلة. مناسبة للخدمات المستمرة.",
-  "alpineAddTask": "إضافة مهمة",
+  "alpineBootTasks": "الخدمات",
+  "alpineBootTasksDesc": "أوامر تستمر في العمل داخل الطرفية. تبدأ الخدمات المفعلة عند فتح Omnibot.",
+  "alpineAddTask": "إضافة خدمة",
   "alpineOpenTerminal": "فتح الطرفية",
-  "alpineNoTasksDesc": "لا توجد مهام. يمكنك إضافة أوامر مستمرة مثل `python app.py` أو `node server.js` أو `./start.sh`.",
-  "alpineBootOnAppOpen": "البدء بعد فتح التطبيق عند التشغيل",
+  "alpineNoTasksDesc": "لا توجد خدمات بعد. أضف أمرا يجب أن يستمر في العمل، مثل `python app.py` أو `node server.js`.",
+  "alpineBootOnAppOpen": "تبدأ مع التطبيق",
   "alpineNotEnabled": "غير مفعل",
   "alpineRunning": "قيد التشغيل",
-  "alpineStartNow": "ابدأ الآن",
+  "alpineStartNow": "بدء",
   "alpineEdit": "تعديل",
   "alpineVersionDetected": "تم اكتشاف الإصدار",
   "alpineVersionNotFound": "غير مكتشف",
-  "alpineTaskNameHint": "أدخل اسم المهمة",
+  "alpineTaskNameHint": "أدخل اسم الخدمة",
   "alpineCommandHint": "أدخل أمر البدء",
-  "alpineEditBootTask": "تعديل مهمة بدء التشغيل",
-  "alpineAddBootTask": "إضافة مهمة بدء التشغيل",
-  "alpineTaskName": "اسم المهمة",
+  "alpineEditBootTask": "تعديل الخدمة",
+  "alpineAddBootTask": "إضافة خدمة",
+  "alpineTaskName": "اسم الخدمة",
   "alpineTaskNameExample": "مثال: خدمة API محلية",
   "alpineStartCommand": "أمر البدء",
   "alpineCommandExample": "مثال: python app.py أو pnpm start",
@@ -711,5 +711,75 @@
   "backupErrorWrongPassword": "كلمة مرور خاطئة أو تم تعديل الملف",
   "backupErrorWrite": "فشل الاستيراد وتمت استعادة إعداداتك السابقة.",
   "backupErrorRestore": "فشل الاستيراد وتعذرت استعادة إعداداتك السابقة بالكامل. تحقق من إعداداتك.",
-  "backupErrorGeneric": "فشلت عملية النسخ الاحتياطي"
+  "backupErrorGeneric": "فشلت عملية النسخ الاحتياطي",
+  "serviceStateStopped": "متوقفة",
+  "serviceStateUnhealthy": "غير سليمة",
+  "serviceStateRestarting": "تتم إعادة التشغيل",
+  "serviceStateGaveUp": "توقفت المحاولات",
+  "serviceRestartCount": "مرات إعادة التشغيل: {count}",
+  "@serviceRestartCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceStop": "إيقاف",
+  "serviceRestart": "إعادة التشغيل",
+  "serviceStopFailed": "تعذر إيقاف الخدمة",
+  "serviceRestartFailed": "تعذرت إعادة تشغيل الخدمة",
+  "serviceGaveUpDesc": "توقفت المراقبة بعد محاولات إعادة تشغيل كثيرة.",
+  "serviceExitCode": "رمز الخروج {code}.",
+  "@serviceExitCode": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceStartAfterReboot": "البدء بعد إعادة تشغيل الجهاز",
+  "serviceStartAfterRebootDesc": "يشمل الخدمات المفعلة التي تعمل مراقبتها.",
+  "serviceStartAfterRebootFailed": "تعذر تغيير إعداد إعادة التشغيل",
+  "serviceWatchdog": "المراقبة",
+  "serviceWatchdogDesc": "تعيد تشغيل الخدمة عند تعطلها أو فشل فحص سلامتها. الخدمة التي تنتهي بشكل طبيعي تبقى متوقفة.",
+  "serviceRestartDelay": "مهلة إعادة التشغيل (بالثواني)",
+  "serviceRestartDelayHelp": "الانتظار قبل أول إعادة تشغيل، ثم تطول المدة لاحقا.",
+  "serviceMaxRestarts": "أقصى عدد للمرات",
+  "serviceWindowMinutes": "خلال (بالدقائق)",
+  "serviceMaxRestartsHelp": "إذا زاد العدد عن ذلك خلال هذه المدة، تتوقف المراقبة عن المحاولة.",
+  "serviceHealthCheck": "فحص السلامة",
+  "serviceHealthNone": "بدون",
+  "serviceHealthTcp": "المنفذ",
+  "serviceHealthHttp": "URL",
+  "serviceHealthCommand": "أمر",
+  "serviceHealthTcpHelp": "سليمة عندما يقبل هذا المنفذ على الجهاز الاتصال.",
+  "serviceHealthHttpHelp": "سليمة عندما يستجيب العنوان دون خطأ.",
+  "serviceHealthCheckCommand": "أمر الفحص",
+  "serviceHealthCommandHelp": "سليمة عندما ينتهي الأمر برمز الخروج 0.",
+  "serviceHealthInterval": "الفحص كل (بالثواني)",
+  "serviceHealthFailures": "مرات الفشل قبل إعادة التشغيل",
+  "serviceHealthFailuresHelp": "عدد مرات الفشل المتتالية التي تؤدي إلى إعادة التشغيل.",
+  "serviceRangeError": "أدخل رقما من {min} إلى {max}",
+  "@serviceRangeError": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceUrlError": "أدخل عنوان http أو https صالحا",
+  "serviceHealthCommandError": "أدخل أمر الفحص",
+  "serviceRestartNowTitle": "إعادة التشغيل الآن؟",
+  "serviceRestartNowDesc": "ستستخدم \"{name}\" الأمر أو المجلد الجديد بعد إعادة التشغيل.",
+  "@serviceRestartNowDesc": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceRestartLater": "لاحقا"
 }

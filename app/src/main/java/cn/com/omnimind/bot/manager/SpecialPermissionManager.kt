@@ -755,7 +755,8 @@ class SpecialPermissionManager(private val context: Context) {
                 withContext(Dispatchers.Main) {
                     result.success(
                         mapOf(
-                            "tasks" to tasks.map { it.toMap() }
+                            "tasks" to tasks,
+                            "startAfterReboot" to embeddedTerminalAutoStartManager.startAfterReboot
                         )
                     )
                 }
@@ -776,14 +777,10 @@ class SpecialPermissionManager(private val context: Context) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val snapshot = embeddedTerminalAutoStartManager.saveTask(
-                    id = call.argument<String>("id"),
-                    name = call.argument<String>("name").orEmpty(),
-                    command = call.argument<String>("command").orEmpty(),
-                    workingDirectory = call.argument<String>("workingDirectory"),
-                    enabled = call.argument<Boolean>("enabled") != false
+                    call.arguments<Map<String, Any?>>().orEmpty()
                 )
                 withContext(Dispatchers.Main) {
-                    result.success(snapshot.toMap())
+                    result.success(snapshot)
                 }
             } catch (e: Exception) {
                 OmniLog.e(TAG, "Error saving embedded terminal auto-start task", e)
@@ -816,6 +813,38 @@ class SpecialPermissionManager(private val context: Context) {
                         e.message
                     )
                 }
+            }
+        }
+    }
+
+    fun stopEmbeddedTerminalAutoStartTask(call: MethodCall, result: MethodChannel.Result) =
+        autoStartCall(result, "STOP_AUTO_START_TASK_FAILED") {
+            embeddedTerminalAutoStartManager.stopTask(call.argument<String>("id").orEmpty())
+            null
+        }
+
+    fun restartEmbeddedTerminalAutoStartTask(call: MethodCall, result: MethodChannel.Result) =
+        autoStartCall(result, "RESTART_AUTO_START_TASK_FAILED") {
+            embeddedTerminalAutoStartManager.restartTask(call.argument<String>("id").orEmpty()).toMap()
+        }
+
+    fun setEmbeddedTerminalStartAfterReboot(call: MethodCall, result: MethodChannel.Result) =
+        autoStartCall(result, "SAVE_START_AFTER_REBOOT_FAILED") {
+            embeddedTerminalAutoStartManager.startAfterReboot = call.argument<Boolean>("enabled") == true
+            null
+        }
+
+    private fun autoStartCall(
+        result: MethodChannel.Result,
+        errorCode: String,
+        action: suspend () -> Any?
+    ) {
+        CoroutineScope(Dispatchers.Main).launch {
+            try {
+                result.success(action())
+            } catch (e: Exception) {
+                OmniLog.e(TAG, "Terminal service call failed: $errorCode", e)
+                result.error(errorCode, e.message, null)
             }
         }
     }

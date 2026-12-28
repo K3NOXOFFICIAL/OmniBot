@@ -77,10 +77,15 @@ else
 fi
 export PIP_BREAK_SYSTEM_PACKAGES=1
 
+# Entries are package:file. Each package-manager query costs a PRoot process, so
+# only ask about a package when a file it installs is absent. Reading the live
+# rootfs needs no cache that could outlive a removed package or an edited list.
 if [ "$HEADLESS_MODE" != "1" ] && [ "$#" -eq 0 ]; then
     if [ "$TERMINAL_DISTRIBUTION" = "ubuntu" ]; then
         missing_packages=""
-        for pkg in bash ca-certificates nano; do
+        for entry in bash:/bin/bash ca-certificates:/usr/sbin/update-ca-certificates nano:/usr/bin/nano; do
+            [ -e "${entry#*:}" ] && continue
+            pkg="${entry%%:*}"
             if ! dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q 'install ok installed'; then
                 missing_packages="$missing_packages $pkg"
             fi
@@ -108,9 +113,10 @@ if [ "$HEADLESS_MODE" != "1" ] && [ "$#" -eq 0 ]; then
             printf '\033[34;1m[*]\033[0m Use \033[32m%s\033[0m to install new packages\n' "$PACKAGE_MANAGER_HINT"
         fi
     else
-        required_packages="bash gcompat glib nano"
         missing_packages=""
-        for pkg in $required_packages; do
+        for entry in bash:/bin/bash gcompat:/lib/libgcompat.so.0 glib:/usr/lib/libglib-2.0.so.0 nano:/usr/bin/nano; do
+            [ -e "${entry#*:}" ] && continue
+            pkg="${entry%%:*}"
             if ! apk info -e "$pkg" >/dev/null 2>&1; then
                 missing_packages="$missing_packages $pkg"
             fi

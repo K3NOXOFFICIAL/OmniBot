@@ -83,4 +83,18 @@
     <string name="music_state_completed">مكتمل</string>
     <string name="music_state_error">فشل التشغيل</string>
     <string name="music_state_stopped">متوقف</string>
+    <string name="service_watchdog_channel">مراقب الخدمات</string>
+    <string name="service_watchdog_alert_channel">تنبيهات مراقب الخدمات</string>
+    <string name="service_watchdog_stop">إيقاف</string>
+    <string name="service_watchdog_restart">إعادة التشغيل</string>
+    <string name="service_watchdog_gave_up_title">%1$s تتوقف باستمرار</string>
+    <string name="service_watchdog_gave_up_text">توقف المراقب عن المحاولة بعد عدد كبير من عمليات إعادة التشغيل.</string>
+    <plurals name="service_watchdog_count">
+        <item quantity="zero">الخدمات المراقَبة: %1$d</item>
+        <item quantity="one">الخدمات المراقَبة: %1$d</item>
+        <item quantity="two">الخدمات المراقَبة: %1$d</item>
+        <item quantity="few">الخدمات المراقَبة: %1$d</item>
+        <item quantity="many">الخدمات المراقَبة: %1$d</item>
+        <item quantity="other">الخدمات المراقَبة: %1$d</item>
+    </plurals>
 </resources>

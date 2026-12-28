@@ -12,6 +12,11 @@
     <string name="proot_mode_compatibility">التوافق (دون تسريع seccomp)</string>
     <string name="all_file_access">الوصول إلى جميع الملفات</string>
     <string name="all_file_access_desc">تفعيل الوصول إلى /sdcard و/storage</string>
+    <string name="section_sandbox_folders">مجلدات الهاتف في Linux</string>
+    <string name="mount_sdcard">إظهار /sdcard</string>
+    <string name="mount_sdcard_desc">يتحكم أيضًا في /mnt/mt و/mt. يسري على الجلسات الجديدة.</string>
+    <string name="mount_storage">إظهار /storage</string>
+    <string name="mount_storage_desc">يشمل بطاقات SD والتخزين المشترك في /storage/emulated/0. يسري على الجلسات الجديدة. هذه المفاتيح ليست حاجزًا أمنيًا.</string>
     <string name="text_size">حجم النص</string>
     <string name="font_hint">يتم دعم الخطوط أحادية العرض فقط. قد لا تظهر الخطوط التناسبية بشكل صحيح.</string>
     <string name="no_font_selected">لم يتم اختيار خط</string>

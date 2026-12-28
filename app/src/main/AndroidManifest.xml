@@ -335,6 +335,14 @@
             android:name="cn.com.omnimind.bot.terminal.EmbeddedTerminalInstallService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <service
+            android:name="cn.com.omnimind.bot.terminal.ServiceWatchdogService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="user_defined_terminal_services_kept_running_by_a_watchdog" />
+        </service>
         <activity
             android:name="cn.com.omnimind.bot.agent.BrowserFileChooserRequestActivity"
             android:exported="false"

@@ -526,42 +526,42 @@
   "alpineSshpass": "SSH 密码辅助工具",
   "alpineOpenSshServer": "OpenSSH 服务器",
   "alpineDetectFailed": "检测终端环境失败",
-  "alpineBootTasksLoadFailed": "读取自启动任务失败",
+  "alpineBootTasksLoadFailed": "加载服务失败",
   "alpineConfigOpenFailed": "打开终端环境配置失败",
-  "alpineBootTaskAdded": "已新增自启动任务",
-  "alpineBootTaskUpdated": "已更新自启动任务",
-  "alpineBootTaskSaveFailed": "保存自启动任务失败",
+  "alpineBootTaskAdded": "服务已添加",
+  "alpineBootTaskUpdated": "服务已更新",
+  "alpineBootTaskSaveFailed": "保存服务失败",
   "alpineBootEnabled": "已开启应用启动时自启动",
   "alpineBootDisabled": "已关闭自动启动",
-  "alpineBootTaskUpdateFailed": "更新任务失败",
-  "alpineDeleteBootTask": "删除自启动任务",
+  "alpineBootTaskUpdateFailed": "更新服务失败",
+  "alpineDeleteBootTask": "删除服务",
   "alpineDeleteBootTaskMsg": "确认删除\"{name}\"吗？",
-  "alpineBootTaskDeleted": "已删除自启动任务",
-  "alpineBootTaskDeleteFailed": "删除任务失败",
+  "alpineBootTaskDeleted": "服务已删除",
+  "alpineBootTaskDeleteFailed": "删除服务失败",
   "alpineCommandSent": "启动命令已发送",
-  "alpineStartFailed": "启动任务失败",
+  "alpineStartFailed": "启动服务失败",
   "alpineDetecting": "正在检测环境",
   "alpineStartConfig": "开始配置（{count} 项）",
   "alpineAllReady": "全部已就绪",
   "alpineDetectingDesc": "正在后台检测当前终端系统内常见开发环境的版本信息。",
   "alpineReadyCount": "当前终端系统已就绪 {ready}/{total} 项，可直接勾选缺失项并进入 ReTerminal 自动配置。",
-  "alpineBootTasks": "自启动任务",
-  "alpineBootTasksDesc": "打开 Omnibot 时会在后台检查已启用的任务，并在对应 ReTerminal 会话内启动命令，适合常驻服务。",
-  "alpineAddTask": "新增任务",
+  "alpineBootTasks": "服务",
+  "alpineBootTasksDesc": "在终端中持续运行的命令。打开 Omnibot 时会启动已启用的服务。",
+  "alpineAddTask": "新增服务",
   "alpineOpenTerminal": "打开终端",
-  "alpineNoTasksDesc": "暂无任务。你可以添加例如 `python app.py`、`node server.js`、`./start.sh` 之类的常驻命令。",
-  "alpineBootOnAppOpen": "开机打开 app 后启动",
+  "alpineNoTasksDesc": "暂无服务。你可以添加需要持续运行的命令，例如 `python app.py` 或 `node server.js`。",
+  "alpineBootOnAppOpen": "随应用启动",
   "alpineNotEnabled": "未启用",
-  "alpineRunning": "已在运行",
-  "alpineStartNow": "立即启动",
+  "alpineRunning": "运行中",
+  "alpineStartNow": "启动",
   "alpineEdit": "编辑",
   "alpineVersionDetected": "已检测到可用版本",
   "alpineVersionNotFound": "未检测到",
-  "alpineTaskNameHint": "请输入任务名称",
+  "alpineTaskNameHint": "请输入服务名称",
   "alpineCommandHint": "请输入启动命令",
-  "alpineEditBootTask": "编辑自启动任务",
-  "alpineAddBootTask": "新增自启动任务",
-  "alpineTaskName": "任务名称",
+  "alpineEditBootTask": "编辑服务",
+  "alpineAddBootTask": "新增服务",
+  "alpineTaskName": "服务名称",
   "alpineTaskNameExample": "例如：本地 API 服务",
   "alpineStartCommand": "启动命令",
   "alpineCommandExample": "例如：python app.py 或 pnpm start",
@@ -773,5 +773,75 @@
   "backupErrorWrongPassword": "密码错误，或文件已被修改",
   "backupErrorWrite": "导入失败，已恢复原有设置。",
   "backupErrorRestore": "导入失败，且原有设置未能完全恢复，请检查设置。",
-  "backupErrorGeneric": "备份操作失败"
+  "backupErrorGeneric": "备份操作失败",
+  "serviceStateStopped": "已停止",
+  "serviceStateUnhealthy": "异常",
+  "serviceStateRestarting": "正在重启",
+  "serviceStateGaveUp": "已放弃重启",
+  "serviceRestartCount": "重启次数：{count}",
+  "@serviceRestartCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceStop": "停止",
+  "serviceRestart": "重启",
+  "serviceStopFailed": "停止服务失败",
+  "serviceRestartFailed": "重启服务失败",
+  "serviceGaveUpDesc": "重启次数过多，守护已停止。",
+  "serviceExitCode": "退出码 {code}。",
+  "@serviceExitCode": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceStartAfterReboot": "重启设备后启动",
+  "serviceStartAfterRebootDesc": "适用于已启用且开启守护的服务。",
+  "serviceStartAfterRebootFailed": "更改重启设置失败",
+  "serviceWatchdog": "守护",
+  "serviceWatchdogDesc": "服务崩溃或健康检查失败时自动重启。正常结束的服务保持停止。",
+  "serviceRestartDelay": "重启延迟（秒）",
+  "serviceRestartDelayHelp": "首次重启前的等待时间，之后会逐渐延长。",
+  "serviceMaxRestarts": "最大重启次数",
+  "serviceWindowMinutes": "时间窗口（分钟）",
+  "serviceMaxRestartsHelp": "在该时间内超过此次数后，守护将放弃重启。",
+  "serviceHealthCheck": "健康检查",
+  "serviceHealthNone": "无",
+  "serviceHealthTcp": "端口",
+  "serviceHealthHttp": "URL",
+  "serviceHealthCommand": "命令",
+  "serviceHealthTcpHelp": "设备上的该端口可连接即为正常。",
+  "serviceHealthHttpHelp": "该地址正常响应即为正常。",
+  "serviceHealthCheckCommand": "检查命令",
+  "serviceHealthCommandHelp": "命令以退出码 0 结束即为正常。",
+  "serviceHealthInterval": "检查间隔（秒）",
+  "serviceHealthFailures": "重启前的失败次数",
+  "serviceHealthFailuresHelp": "连续失败达到此次数后重启。",
+  "serviceRangeError": "请输入 {min} 到 {max} 之间的数字",
+  "@serviceRangeError": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceUrlError": "请输入有效的 http 或 https 地址",
+  "serviceHealthCommandError": "请输入检查命令",
+  "serviceRestartNowTitle": "现在重启？",
+  "serviceRestartNowDesc": "“{name}”重启后才会使用新的命令或目录。",
+  "@serviceRestartNowDesc": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceRestartLater": "稍后"
 }

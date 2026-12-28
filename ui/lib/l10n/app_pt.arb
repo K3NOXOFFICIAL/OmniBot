@@ -526,42 +526,42 @@
   "alpineSshpass": "Auxiliar de senha SSH",
   "alpineOpenSshServer": "Servidor OpenSSH",
   "alpineDetectFailed": "Falha ao detectar o ambiente de terminal",
-  "alpineBootTasksLoadFailed": "Falha ao carregar tarefas de inicialização",
+  "alpineBootTasksLoadFailed": "Falha ao carregar os serviços",
   "alpineConfigOpenFailed": "Falha ao abrir a configuração do ambiente de terminal",
-  "alpineBootTaskAdded": "Tarefa de inicialização adicionada",
-  "alpineBootTaskUpdated": "Tarefa de inicialização atualizada",
-  "alpineBootTaskSaveFailed": "Falha ao salvar tarefa de inicialização",
+  "alpineBootTaskAdded": "Serviço adicionado",
+  "alpineBootTaskUpdated": "Serviço atualizado",
+  "alpineBootTaskSaveFailed": "Falha ao salvar o serviço",
   "alpineBootEnabled": "Início automático ativado ao abrir o app",
   "alpineBootDisabled": "Início automático desativado",
-  "alpineBootTaskUpdateFailed": "Falha ao atualizar tarefa",
-  "alpineDeleteBootTask": "Excluir tarefa de inicialização",
+  "alpineBootTaskUpdateFailed": "Falha ao atualizar o serviço",
+  "alpineDeleteBootTask": "Excluir serviço",
   "alpineDeleteBootTaskMsg": "Excluir \"{name}\"?",
-  "alpineBootTaskDeleted": "Tarefa de inicialização excluída",
-  "alpineBootTaskDeleteFailed": "Falha ao excluir tarefa",
+  "alpineBootTaskDeleted": "Serviço excluído",
+  "alpineBootTaskDeleteFailed": "Falha ao excluir o serviço",
   "alpineCommandSent": "Comando de inicialização enviado",
-  "alpineStartFailed": "Falha ao iniciar tarefa",
+  "alpineStartFailed": "Falha ao iniciar o serviço",
   "alpineDetecting": "Detectando ambiente",
   "alpineStartConfig": "Iniciar configuração ({count} itens)",
   "alpineAllReady": "Tudo pronto",
   "alpineDetectingDesc": "Detectando informações de versão das ferramentas de desenvolvimento no sistema de terminal selecionado.",
   "alpineReadyCount": "{ready}/{total} itens prontos no sistema de terminal selecionado. Marque os itens ausentes para configurar automaticamente no ReTerminal.",
-  "alpineBootTasks": "Tarefas de inicialização",
-  "alpineBootTasksDesc": "Ao abrir o Omnibot, as tarefas ativadas são verificadas em segundo plano e iniciadas na sessão correspondente do ReTerminal. Ideal para serviços contínuos.",
-  "alpineAddTask": "Adicionar tarefa",
+  "alpineBootTasks": "Serviços",
+  "alpineBootTasksDesc": "Comandos que continuam em execução no terminal. Os serviços ativados iniciam quando o Omnibot abre.",
+  "alpineAddTask": "Adicionar serviço",
   "alpineOpenTerminal": "Abrir terminal",
-  "alpineNoTasksDesc": "Nenhuma tarefa. Você pode adicionar comandos persistentes como `python app.py`, `node server.js` ou `./start.sh`.",
-  "alpineBootOnAppOpen": "Iniciar ao abrir o app",
+  "alpineNoTasksDesc": "Nenhum serviço ainda. Adicione um comando que deve continuar em execução, como `python app.py` ou `node server.js`.",
+  "alpineBootOnAppOpen": "Inicia com o app",
   "alpineNotEnabled": "Desativado",
   "alpineRunning": "Em execução",
-  "alpineStartNow": "Iniciar agora",
+  "alpineStartNow": "Iniciar",
   "alpineEdit": "Editar",
   "alpineVersionDetected": "Versão detectada",
   "alpineVersionNotFound": "Não detectado",
-  "alpineTaskNameHint": "Insira o nome da tarefa",
+  "alpineTaskNameHint": "Digite o nome do serviço",
   "alpineCommandHint": "Insira o comando de inicialização",
-  "alpineEditBootTask": "Editar tarefa de inicialização",
-  "alpineAddBootTask": "Adicionar tarefa de inicialização",
-  "alpineTaskName": "Nome da tarefa",
+  "alpineEditBootTask": "Editar serviço",
+  "alpineAddBootTask": "Adicionar serviço",
+  "alpineTaskName": "Nome do serviço",
   "alpineTaskNameExample": "ex.: Serviço de API local",
   "alpineStartCommand": "Comando de inicialização",
   "alpineCommandExample": "ex.: python app.py ou pnpm start",
@@ -773,5 +773,75 @@
   "backupErrorWrongPassword": "Senha incorreta ou arquivo alterado",
   "backupErrorWrite": "A importação falhou. Suas configurações antigas foram restauradas.",
   "backupErrorRestore": "A importação falhou e suas configurações antigas não foram totalmente restauradas. Verifique-as.",
-  "backupErrorGeneric": "A operação de backup falhou"
+  "backupErrorGeneric": "A operação de backup falhou",
+  "serviceStateStopped": "Parado",
+  "serviceStateUnhealthy": "Com falha",
+  "serviceStateRestarting": "Reiniciando",
+  "serviceStateGaveUp": "Desistiu",
+  "serviceRestartCount": "Reinícios: {count}",
+  "@serviceRestartCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceStop": "Parar",
+  "serviceRestart": "Reiniciar",
+  "serviceStopFailed": "Falha ao parar o serviço",
+  "serviceRestartFailed": "Falha ao reiniciar o serviço",
+  "serviceGaveUpDesc": "O monitor parou após muitos reinícios.",
+  "serviceExitCode": "Código de saída {code}.",
+  "@serviceExitCode": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceStartAfterReboot": "Iniciar após reinicialização",
+  "serviceStartAfterRebootDesc": "Vale para serviços ativados com o monitor ligado.",
+  "serviceStartAfterRebootFailed": "Falha ao alterar a opção de reinicialização",
+  "serviceWatchdog": "Monitor",
+  "serviceWatchdogDesc": "Reinicia o serviço quando ele trava ou falha na verificação. Um serviço que termina normalmente continua parado.",
+  "serviceRestartDelay": "Espera para reiniciar (segundos)",
+  "serviceRestartDelayHelp": "Espera antes do primeiro reinício. As próximas são maiores.",
+  "serviceMaxRestarts": "Máx. de reinícios",
+  "serviceWindowMinutes": "Em (minutos)",
+  "serviceMaxRestartsHelp": "Se passar desse número nesse período, o monitor desiste.",
+  "serviceHealthCheck": "Verificação de saúde",
+  "serviceHealthNone": "Nenhuma",
+  "serviceHealthTcp": "Porta",
+  "serviceHealthHttp": "URL",
+  "serviceHealthCommand": "Comando",
+  "serviceHealthTcpHelp": "Saudável quando esta porta do aparelho aceita conexão.",
+  "serviceHealthHttpHelp": "Saudável quando a URL responde sem erro.",
+  "serviceHealthCheckCommand": "Comando de verificação",
+  "serviceHealthCommandHelp": "Saudável quando o comando termina com código 0.",
+  "serviceHealthInterval": "Verificar a cada (segundos)",
+  "serviceHealthFailures": "Falhas antes de reiniciar",
+  "serviceHealthFailuresHelp": "Falhas seguidas que causam um reinício.",
+  "serviceRangeError": "Digite um número de {min} a {max}",
+  "@serviceRangeError": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceUrlError": "Digite uma URL http ou https válida",
+  "serviceHealthCommandError": "Digite o comando de verificação",
+  "serviceRestartNowTitle": "Reiniciar agora?",
+  "serviceRestartNowDesc": "\"{name}\" usará o novo comando ou pasta após reiniciar.",
+  "@serviceRestartNowDesc": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceRestartLater": "Mais tarde"
 }

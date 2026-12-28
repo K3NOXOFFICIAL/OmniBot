@@ -83,4 +83,15 @@
     <string name="music_state_completed">Concluído</string>
     <string name="music_state_error">Falha na reprodução</string>
     <string name="music_state_stopped">Parado</string>
+    <string name="service_watchdog_channel">Vigia de serviços</string>
+    <string name="service_watchdog_alert_channel">Alertas do vigia de serviços</string>
+    <string name="service_watchdog_stop">Parar</string>
+    <string name="service_watchdog_restart">Reiniciar</string>
+    <string name="service_watchdog_gave_up_title">%1$s para repetidamente</string>
+    <string name="service_watchdog_gave_up_text">O vigia desistiu após muitas reinicializações.</string>
+    <plurals name="service_watchdog_count">
+        <item quantity="one">Vigiando %1$d serviço</item>
+        <item quantity="many">Vigiando %1$d serviços</item>
+        <item quantity="other">Vigiando %1$d serviços</item>
+    </plurals>
 </resources>

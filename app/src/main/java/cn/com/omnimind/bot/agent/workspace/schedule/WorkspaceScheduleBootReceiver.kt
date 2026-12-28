@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import cn.com.omnimind.baselib.util.OmniLog
+import cn.com.omnimind.bot.terminal.ServiceWatchdogService
 
 class WorkspaceScheduleBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -22,6 +23,9 @@ class WorkspaceScheduleBootReceiver : BroadcastReceiver() {
             AgentAlarmToolService(context).reschedulePersistedExactRemindersIfPermitted()
         }.onFailure {
             OmniLog.e("WorkspaceScheduleBootReceiver", "reschedule failed: ${it.message}")
+        }
+        if (action == Intent.ACTION_BOOT_COMPLETED) {
+            ServiceWatchdogService.startAfterBootIfEnabled(context)
         }
     }
 }

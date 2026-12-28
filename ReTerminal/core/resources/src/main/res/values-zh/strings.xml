@@ -12,6 +12,11 @@
     <string name="proot_mode_compatibility">兼容模式（关闭 seccomp 加速）</string>
     <string name="all_file_access">完整文件访问</string>
     <string name="all_file_access_desc">启用对 /sdcard 和 /storage 的访问</string>
+    <string name="section_sandbox_folders">Linux 中的手机文件夹</string>
+    <string name="mount_sdcard">显示 /sdcard</string>
+    <string name="mount_sdcard_desc">同时控制 /mnt/mt 和 /mt。对新会话生效。</string>
+    <string name="mount_storage">显示 /storage</string>
+    <string name="mount_storage_desc">包含 SD 卡以及 /storage/emulated/0 共享存储。对新会话生效。这些开关不是安全边界。</string>
     <string name="text_size">文字大小</string>
     <string name="font_hint">仅支持等宽字体，非等宽字体可能无法正确渲染。</string>
     <string name="no_font_selected">未选择字体</string>

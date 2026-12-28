@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Execute the real host wrapper against a PRoot signal/stdio contract fixture."""
-import os, signal, subprocess, sys, tempfile, unittest, selectors
+import os, re, signal, subprocess, sys, tempfile, unittest, selectors
 from pathlib import Path
 
 SCRIPT=Path(__file__).resolve().parents[1]/'ReTerminal/core/main/src/main/assets/init-host.sh'
+INIT=SCRIPT.with_name('init.sh')
 
 def restore_host_signals():
     # JVM test workers can pass ignored or blocked signals to subprocesses.
@@ -89,6 +90,108 @@ class HostStopTest(unittest.TestCase):
                         self.assertNotEqual(result.returncode, 0)
                         self.assertIn('maintenance requires an installed', result.stderr)
                         self.assertEqual(before, snapshot(), 'Maintenance changed an unavailable rootfs')
+
+    def launch_arguments(self, directory, **overrides):
+        """Run the host wrapper with a linker that prints the PRoot command it receives."""
+        root = Path(directory)
+        for name in ('bin/sh', 'etc/os-release', '.omnibot-rootfs-ready'):
+            path = root / 'local/alpine' / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        linker = root / 'linker'
+        linker.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+        linker.chmod(0o755)
+        env = {**os.environ, 'PREFIX': directory, 'LINKER': str(linker),
+               'OMNIBOT_TERMINAL_DISTRIBUTION': 'alpine', **overrides}
+        result = subprocess.run(['/bin/sh', str(SCRIPT)], env=env, capture_output=True,
+                                text=True, timeout=5, preexec_fn=restore_host_signals)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.splitlines()
+
+    def binds(self, directory, **overrides):
+        arguments = self.launch_arguments(directory, **overrides)
+        return [value for flag, value in zip(arguments, arguments[1:]) if flag == '-b']
+
+    def test_every_mount_is_bound_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binds = self.binds(directory, OMNIBOT_HOST_WORKSPACE=directory + '/workspace')
+            self.assertIn(directory, binds)
+            self.assertEqual(sorted(set(binds)), sorted(binds))
+
+    def test_phone_folder_settings_select_only_phone_mounts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            shared = Path(directory, 'shared')
+            shared.mkdir()
+            workspace = directory + '/workspace'
+            phone = {'/sdcard', '/storage', f'{shared}:/mnt/mt', f'{shared}:/mt'}
+            base = {'OMNIBOT_HOST_WORKSPACE': workspace, 'OMNIBOT_MT_STORAGE_HOST': str(shared)}
+            default = set(self.binds(directory, **base))
+            self.assertLessEqual(phone | {f'{workspace}:/workspace', '/data', directory}, default)
+            for sdcard, storage, hidden in (
+                ('1', '1', set()),
+                ('0', '1', phone - {'/storage'}),
+                ('1', '0', {'/storage'}),
+                ('0', '0', phone),
+            ):
+                with self.subTest(sdcard=sdcard, storage=storage):
+                    binds = set(self.binds(directory, OMNIBOT_MOUNT_SDCARD=sdcard,
+                                           OMNIBOT_MOUNT_STORAGE=storage, **base))
+                    self.assertEqual(default - binds, hidden)
+                    self.assertLessEqual(binds, default)
+
+    def package_check(self, distribution, absent=(), installed=()):
+        """Run init.sh's startup check on a fake rootfs; return the package commands it ran."""
+        source = INIT.read_text()
+        start = source.index('if [ "$HEADLESS_MODE" != "1" ] && [ "$#" -eq 0 ]; then')
+        block = source[start:source.index('#fix linker warning')]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            entries = re.findall(r'([a-z-]+):(/[^ ;]+)', '\n'.join(
+                line for line in block.splitlines() if 'for entry in' in line))
+            for package, file in entries:
+                if package not in absent:
+                    path = root / file.lstrip('/')
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.touch()
+            block = re.sub(r'(for entry in .*)', lambda m: m[0].replace(':/', f':{root}/'), block)
+            stubs = root / 'stubs'
+            stubs.mkdir()
+            log = root / 'log'
+            log.touch()
+            known = ' '.join(installed)
+            for name in ('apk', 'dpkg-query', 'apt-get'):
+                stub = stubs / name
+                stub.write_text(f'''#!/bin/sh
+echo "{name} $*" >> "{log}"
+for last; do :; done
+case "{name} $1" in
+  "apk info") case " {known} " in *" $last "*) exit 0 ;; *) exit 1 ;; esac ;;
+  dpkg-query*) case " {known} " in *" $last "*) echo "install ok installed" ;; *) exit 1 ;; esac ;;
+esac
+''')
+                stub.chmod(0o755)
+            result = subprocess.run(
+                ['/bin/sh', '-c', 'set -e\n' + block],
+                env={'PATH': f'{stubs}:{os.environ["PATH"]}', 'HEADLESS_MODE': '0',
+                     'TERMINAL_DISTRIBUTION': distribution},
+                capture_output=True, text=True, timeout=5)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return log.read_text().splitlines()
+
+    def test_satisfied_rootfs_starts_without_package_queries(self):
+        for distribution in ('alpine', 'ubuntu'):
+            with self.subTest(distribution=distribution):
+                self.assertEqual(self.package_check(distribution), [])
+
+    def test_removed_package_is_reinstalled(self):
+        self.assertEqual(self.package_check('alpine', absent=['nano']),
+                         ['apk info -e nano', 'apk --wait 300 add --no-cache nano'])
+        self.assertEqual(self.package_check('ubuntu', absent=['nano'])[1:],
+                         ['apt-get update', 'apt-get install -y --no-install-recommends nano'])
+
+    def test_package_with_moved_file_is_not_reinstalled(self):
+        self.assertEqual(self.package_check('alpine', absent=['glib'], installed=['glib']),
+                         ['apk info -e glib'])
 
     def run_contract(self, cancel, maintenance=False):
         with tempfile.TemporaryDirectory() as directory:

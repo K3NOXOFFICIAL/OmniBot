@@ -19,6 +19,7 @@ import androidx.core.net.toUri
 import androidx.navigation.NavHostController
 import com.rk.components.compose.preferences.base.PreferenceGroup
 import com.rk.components.compose.preferences.base.PreferenceLayout
+import com.rk.components.compose.preferences.switch.PreferenceSwitch
 import com.rk.resources.drawables
 import com.rk.resources.strings
 import com.rk.settings.AlpinePackageMirror
@@ -47,6 +48,8 @@ fun Settings(navController: NavHostController) {
     var distribution by remember { mutableIntStateOf(Settings.terminal_distribution) }
     var inputMode by remember { mutableIntStateOf(Settings.input_mode) }
     var prootMode by remember { mutableStateOf(ProotSeccompCompatibility.getMode(context)) }
+    var mountSdcard by remember { mutableStateOf(Settings.mount_sdcard) }
+    var mountStorage by remember { mutableStateOf(Settings.mount_storage) }
 
     PreferenceLayout(label = stringResource(strings.settings)) {
         item {
@@ -129,6 +132,29 @@ fun Settings(navController: NavHostController) {
                     description = stringResource(strings.all_file_access_desc),
                     iconRes = drawables.ic_lucide_folder,
                 ) { openFileAccessSettings(context) }
+            }
+        }
+        item {
+            PreferenceGroup(
+                heading = stringResource(strings.section_sandbox_folders),
+                dividerStartIndent = 18.dp,
+            ) {
+                PreferenceSwitch(
+                    checked = mountSdcard,
+                    label = stringResource(strings.mount_sdcard),
+                    description = stringResource(strings.mount_sdcard_desc),
+                ) {
+                    Settings.mount_sdcard = it
+                    mountSdcard = it
+                }
+                PreferenceSwitch(
+                    checked = mountStorage,
+                    label = stringResource(strings.mount_storage),
+                    description = stringResource(strings.mount_storage_desc),
+                ) {
+                    Settings.mount_storage = it
+                    mountStorage = it
+                }
             }
         }
     }

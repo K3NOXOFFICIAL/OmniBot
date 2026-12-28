@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:ui/features/home/pages/termux_setting/terminal_action.dart';
+import 'package:ui/features/home/pages/termux_setting/terminal_services_controller.dart';
+import 'package:ui/features/home/pages/termux_setting/terminal_services_section.dart';
 import 'package:ui/l10n/l10n.dart';
 import 'package:ui/services/omnibot_resource_service.dart';
 import 'package:ui/services/special_permission.dart';
@@ -152,8 +154,6 @@ class _TermuxSettingPageState extends State<TermuxSettingPage>
   bool _isDistributionLoading = true;
   bool _isDistributionSwitching = false;
   bool _isDistributionCancelling = false;
-  bool _isAutoStartLoading = true;
-  bool _isAutoStartBusy = false;
   bool _isMountsLoading = true;
   bool _isMountsBusy = false;
   bool _hasInitializedSelection = false;
@@ -161,12 +161,12 @@ class _TermuxSettingPageState extends State<TermuxSettingPage>
   String? _startupInitError;
   int _inventoryRequest = 0;
   int _distributionRequest = 0;
-  String? _autoStartError;
   String? _mountsError;
   Map<String, EmbeddedTerminalSetupInventoryItem> _inventory =
       const <String, EmbeddedTerminalSetupInventoryItem>{};
-  List<EmbeddedTerminalAutoStartTask> _autoStartTasks =
-      const <EmbeddedTerminalAutoStartTask>[];
+  late final TerminalServicesController _services = TerminalServicesController(
+    waitUntilReady: waitForPageReady,
+  );
   List<WorkspaceMountEntry> _workspaceMounts = const <WorkspaceMountEntry>[];
   Set<String> _selectedPackageIds = <String>{};
   EmbeddedTerminalDistribution _selectedDistribution =
@@ -211,7 +211,6 @@ class _TermuxSettingPageState extends State<TermuxSettingPage>
   Color get _primaryTextColor => context.omniPalette.textPrimary;
   Color get _secondaryTextColor => context.omniPalette.textSecondary;
   Color get _tertiaryTextColor => context.omniPalette.textTertiary;
-  Color get _mutedSurfaceColor => context.omniPalette.surfaceSecondary;
 
   String get _workspaceMountSectionTitle => context.trLegacy('Workspace 挂载');
   String get _workspaceMountSectionDesc =>
@@ -283,7 +282,7 @@ class _TermuxSettingPageState extends State<TermuxSettingPage>
     _terminalInitProgressSubscription = embeddedTerminalInitProgressStream
         .listen(_handleTerminalInitProgress);
     unawaited(_loadDistributionAndInventory(selectMissingByDefault: true));
-    unawaited(_refreshAutoStartTasks());
+    unawaited(_services.refresh());
     unawaited(_refreshWorkspaceMounts());
   }
 
@@ -291,6 +290,7 @@ class _TermuxSettingPageState extends State<TermuxSettingPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_terminalInitProgressSubscription?.cancel());
+    _services.dispose();
     super.dispose();
   }
 
@@ -300,7 +300,7 @@ class _TermuxSettingPageState extends State<TermuxSettingPage>
       if (!_isDistributionSwitching) {
         unawaited(_loadDistributionAndInventory());
       }
-      unawaited(_refreshAutoStartTasks());
+      unawaited(_services.refresh());
       unawaited(_refreshWorkspaceMounts());
     }
   }
@@ -545,7 +545,7 @@ class _TermuxSettingPageState extends State<TermuxSettingPage>
     if (!mounted) return;
     await _refreshInventory(selectMissingByDefault: switched);
     if (switched && mounted) {
-      await _refreshAutoStartTasks();
+      await _services.refresh();
     }
   }
 
@@ -614,44 +614,6 @@ class _TermuxSettingPageState extends State<TermuxSettingPage>
         _hasInitializedSelection = true;
         _isDetecting = false;
         _detectError = context.l10n.alpineDetectFailed;
-      });
-    }
-  }
-
-  Future<void> _refreshAutoStartTasks() async {
-    if (!await waitForPageReady()) return;
-    if (mounted) {
-      setState(() {
-        _isAutoStartLoading = true;
-        _autoStartError = null;
-      });
-    }
-    try {
-      final tasks = await getEmbeddedTerminalAutoStartTasks();
-      if (!await waitForPageReady()) {
-        return;
-      }
-      setState(() {
-        _autoStartTasks = tasks.tasks;
-        _isAutoStartLoading = false;
-      });
-    } on PlatformException catch (e) {
-      if (!await waitForPageReady()) {
-        return;
-      }
-      setState(() {
-        _autoStartTasks = const <EmbeddedTerminalAutoStartTask>[];
-        _isAutoStartLoading = false;
-        _autoStartError = e.message ?? context.l10n.alpineBootTasksLoadFailed;
-      });
-    } catch (_) {
-      if (!await waitForPageReady()) {
-        return;
-      }
-      setState(() {
-        _autoStartTasks = const <EmbeddedTerminalAutoStartTask>[];
-        _isAutoStartLoading = false;
-        _autoStartError = context.l10n.alpineBootTasksLoadFailed;
       });
     }
   }
@@ -805,152 +767,6 @@ class _TermuxSettingPageState extends State<TermuxSettingPage>
     }
   }
 
-  Future<void> _openAutoStartTaskDialog({
-    EmbeddedTerminalAutoStartTask? task,
-  }) async {
-    final saveFailedMessage = context.l10n.alpineBootTaskSaveFailed;
-    final addedMessage = context.l10n.alpineBootTaskAdded;
-    final updatedMessage = context.l10n.alpineBootTaskUpdated;
-    final formResult = await showOmniGlassCardSheet<_AutoStartTaskFormResult>(
-      context: context,
-      builder: (dialogContext) => _AutoStartTaskDialog(task: task),
-    );
-    if (formResult == null || _isAutoStartBusy) {
-      return;
-    }
-    setState(() {
-      _isAutoStartBusy = true;
-    });
-    try {
-      await saveEmbeddedTerminalAutoStartTask(
-        id: task?.id,
-        name: formResult.name,
-        command: formResult.command,
-        workingDirectory: formResult.workingDirectory,
-        enabled: formResult.enabled,
-      );
-      await _refreshAutoStartTasks();
-      if (!mounted) return;
-      showToast(task == null ? addedMessage : updatedMessage);
-    } on PlatformException catch (e) {
-      showToast(e.message ?? saveFailedMessage, type: ToastType.error);
-    } catch (_) {
-      showToast(saveFailedMessage, type: ToastType.error);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isAutoStartBusy = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _toggleAutoStartTask(
-    EmbeddedTerminalAutoStartTask task,
-    bool enabled,
-  ) async {
-    if (_isAutoStartBusy) {
-      return;
-    }
-    final updateFailedMessage = context.l10n.alpineBootTaskUpdateFailed;
-    final enabledMessage = context.l10n.alpineBootEnabled;
-    final disabledMessage = context.l10n.alpineBootDisabled;
-    setState(() {
-      _isAutoStartBusy = true;
-    });
-    try {
-      await saveEmbeddedTerminalAutoStartTask(
-        id: task.id,
-        name: task.name,
-        command: task.command,
-        workingDirectory: task.workingDirectory,
-        enabled: enabled,
-      );
-      await _refreshAutoStartTasks();
-      if (!mounted) return;
-      showToast(enabled ? enabledMessage : disabledMessage);
-    } on PlatformException catch (e) {
-      showToast(e.message ?? updateFailedMessage, type: ToastType.error);
-    } catch (_) {
-      showToast(updateFailedMessage, type: ToastType.error);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isAutoStartBusy = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _deleteAutoStartTask(EmbeddedTerminalAutoStartTask task) async {
-    if (_isAutoStartBusy) {
-      return;
-    }
-    final deleteFailedMessage = context.l10n.alpineBootTaskDeleteFailed;
-    final deletedMessage = context.l10n.alpineBootTaskDeleted;
-    final confirmed = await AppDialog.confirm(
-      context,
-      title: context.l10n.alpineDeleteBootTask,
-      content: context.l10n.alpineDeleteBootTaskMsg(task.name),
-      cancelText: context.trLegacy('取消'),
-      confirmText: context.trLegacy('删除'),
-    );
-    if (confirmed != true || _isAutoStartBusy) {
-      return;
-    }
-    setState(() {
-      _isAutoStartBusy = true;
-    });
-    try {
-      await deleteEmbeddedTerminalAutoStartTask(task.id);
-      await _refreshAutoStartTasks();
-      if (!mounted) return;
-      showToast(deletedMessage);
-    } on PlatformException catch (e) {
-      showToast(e.message ?? deleteFailedMessage, type: ToastType.error);
-    } catch (_) {
-      showToast(deleteFailedMessage, type: ToastType.error);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isAutoStartBusy = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _runAutoStartTask(EmbeddedTerminalAutoStartTask task) async {
-    if (_isAutoStartBusy) {
-      return;
-    }
-    setState(() {
-      _isAutoStartBusy = true;
-    });
-    try {
-      final result = await runEmbeddedTerminalAutoStartTask(task.id);
-      await _refreshAutoStartTasks();
-      if (!mounted) return;
-      showToast(
-        result.message.isNotEmpty
-            ? result.message
-            : context.l10n.alpineCommandSent,
-      );
-    } on PlatformException catch (e) {
-      showToast(
-        e.message ?? context.l10n.alpineStartFailed,
-        type: ToastType.error,
-      );
-    } catch (_) {
-      showToast(context.l10n.alpineStartFailed, type: ToastType.error);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isAutoStartBusy = false;
-        });
-      }
-    }
-  }
-
   void _togglePackage(String packageId, bool? value) {
     performOmniSelectionHaptic();
     setState(() {
@@ -1028,7 +844,7 @@ class _TermuxSettingPageState extends State<TermuxSettingPage>
           ),
         ),
       ),
-      _buildAutoStartSection,
+      _buildServicesSection,
       _buildWorkspaceMountSection,
     ];
 
@@ -1050,7 +866,7 @@ class _TermuxSettingPageState extends State<TermuxSettingPage>
               onRefresh: () async {
                 if (_isDistributionSwitching || _isDistributionLoading) return;
                 await _refreshInventory();
-                await _refreshAutoStartTasks();
+                await _services.refresh();
               },
               child: ListView.separated(
                 scrollCacheExtent: const ScrollCacheExtent.pixels(0),
@@ -1408,204 +1224,13 @@ class _TermuxSettingPageState extends State<TermuxSettingPage>
     );
   }
 
-  Widget _buildAutoStartSection() {
+  Widget _buildServicesSection() {
     return _buildSectionCard(
       title: context.l10n.alpineBootTasks,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.l10n.alpineBootTasksDesc,
-            style: TextStyle(
-              color: _secondaryTextColor,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              height: 1.6,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: TerminalAction(
-                  onPressed: _isAutoStartBusy
-                      ? null
-                      : () => _openAutoStartTaskDialog(),
-                  icon: const Icon(LucideIcons.plus),
-                  label: Text(context.l10n.alpineAddTask),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TerminalAction(
-                  onPressed: _isAutoStartBusy
-                      ? null
-                      : () => openNativeTerminal(),
-                  icon: const Icon(LucideIcons.squareTerminal),
-                  label: Text(context.l10n.alpineOpenTerminal),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (_autoStartError != null) ...[
-            _buildErrorCard(_autoStartError!),
-          ] else if (_isAutoStartLoading) ...[
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: CircularProgressIndicator(strokeWidth: 2.2),
-              ),
-            ),
-          ] else if (_autoStartTasks.isEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                context.l10n.alpineNoTasksDesc,
-                style: TextStyle(
-                  color: _tertiaryTextColor,
-                  fontSize: 12,
-                  height: 1.5,
-                ),
-              ),
-            ),
-          ] else ...[
-            for (int index = 0; index < _autoStartTasks.length; index++) ...[
-              _buildAutoStartTaskTile(_autoStartTasks[index]),
-              if (index != _autoStartTasks.length - 1)
-                const Divider(height: 20, thickness: 0.6),
-            ],
-          ],
-        ],
+      child: TerminalServicesSection(
+        controller: _services,
+        errorBuilder: _buildErrorCard,
       ),
-    );
-  }
-
-  Widget _buildAutoStartTaskTile(EmbeddedTerminalAutoStartTask task) {
-    final workingDirectory = task.workingDirectory?.trim();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    task.name,
-                    style: TextStyle(
-                      color: _primaryTextColor,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      OmniStatusTag(
-                        label: task.enabled
-                            ? context.l10n.alpineBootOnAppOpen
-                            : context.l10n.alpineNotEnabled,
-                        tone: task.enabled
-                            ? OmniStatusTone.info
-                            : OmniStatusTone.neutral,
-                      ),
-                      OmniStatusTag(
-                        label: task.running
-                            ? context.trLegacy('运行中')
-                            : context.trLegacy('空闲'),
-                        tone: task.running
-                            ? OmniStatusTone.success
-                            : OmniStatusTone.neutral,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            OmniSettingsSwitch(
-              value: task.enabled,
-              enabled: !_isAutoStartBusy,
-              onToggle: (value) => _toggleAutoStartTask(task, value),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: LiquidGlassScope.of(context)
-                ? _primaryTextColor.withValues(alpha: 0.05)
-                : _mutedSurfaceColor,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: context.omniPalette.borderSubtle),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                task.command,
-                style: TextStyle(
-                  color: _primaryTextColor,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  height: 1.6,
-                ),
-              ),
-              if (workingDirectory != null && workingDirectory.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  context.l10n.alpineWorkDirValue(workingDirectory),
-                  style: TextStyle(
-                    color: _secondaryTextColor,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 4,
-          children: [
-            TerminalAction(
-              inline: true,
-              onPressed: _isAutoStartBusy
-                  ? null
-                  : () => _runAutoStartTask(task),
-              icon: const Icon(LucideIcons.play, size: 18),
-              label: Text(
-                task.running
-                    ? context.l10n.alpineRunning
-                    : context.l10n.alpineStartNow,
-              ),
-            ),
-            TerminalAction(
-              inline: true,
-              onPressed: _isAutoStartBusy
-                  ? null
-                  : () => _openAutoStartTaskDialog(task: task),
-              icon: const Icon(LucideIcons.pencil, size: 18),
-              label: Text(context.l10n.alpineEdit),
-            ),
-            TerminalAction(
-              inline: true,
-              onPressed: _isAutoStartBusy
-                  ? null
-                  : () => _deleteAutoStartTask(task),
-              icon: const Icon(LucideIcons.trash2, size: 18),
-              label: Text(context.trLegacy('删除')),
-            ),
-          ],
-        ),
-      ],
     );
   }
 
@@ -1705,150 +1330,6 @@ class _TermuxSettingPageState extends State<TermuxSettingPage>
           OmniGlassCard(padding: padding, child: child),
         ],
       ),
-    );
-  }
-}
-
-class _AutoStartTaskFormResult {
-  const _AutoStartTaskFormResult({
-    required this.name,
-    required this.command,
-    required this.workingDirectory,
-    required this.enabled,
-  });
-
-  final String name;
-  final String command;
-  final String? workingDirectory;
-  final bool enabled;
-}
-
-class _AutoStartTaskDialog extends StatefulWidget {
-  const _AutoStartTaskDialog({this.task});
-
-  final EmbeddedTerminalAutoStartTask? task;
-
-  @override
-  State<_AutoStartTaskDialog> createState() => _AutoStartTaskDialogState();
-}
-
-class _AutoStartTaskDialogState extends State<_AutoStartTaskDialog> {
-  late final TextEditingController _nameController;
-  late final TextEditingController _commandController;
-  late final TextEditingController _workingDirectoryController;
-  late bool _enabled;
-
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController(text: widget.task?.name ?? '');
-    _commandController = TextEditingController(
-      text: widget.task?.command ?? '',
-    );
-    _workingDirectoryController = TextEditingController(
-      text: widget.task?.workingDirectory ?? '/workspace',
-    );
-    _enabled = widget.task?.enabled ?? true;
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _commandController.dispose();
-    _workingDirectoryController.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final name = _nameController.text.trim();
-    final command = _commandController.text.trim();
-    final workingDirectory = _workingDirectoryController.text.trim();
-    if (name.isEmpty) {
-      showToast(context.l10n.alpineTaskNameHint, type: ToastType.error);
-      return;
-    }
-    if (command.isEmpty) {
-      showToast(context.l10n.alpineCommandHint, type: ToastType.error);
-      return;
-    }
-    Navigator.of(context).pop(
-      _AutoStartTaskFormResult(
-        name: name,
-        command: command,
-        workingDirectory: workingDirectory.isEmpty ? null : workingDirectory,
-        enabled: _enabled,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final editing = widget.task != null;
-    return OmniGlassAlertDialog(
-      title: Text(
-        editing
-            ? context.l10n.alpineEditBootTask
-            : context.l10n.alpineAddBootTask,
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: _nameController,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: context.l10n.alpineTaskName,
-                hintText: context.l10n.alpineTaskNameExample,
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _commandController,
-              minLines: 3,
-              maxLines: 5,
-              decoration: InputDecoration(
-                labelText: context.l10n.alpineStartCommand,
-                hintText: context.l10n.alpineCommandExample,
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _workingDirectoryController,
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(
-                labelText: context.l10n.alpineWorkDir,
-                hintText: '/workspace',
-              ),
-            ),
-            const SizedBox(height: 14),
-            OmniSettingsTile(
-              padding: EdgeInsets.zero,
-              title: context.l10n.alpineBootAutoStart,
-              translateText: false,
-              trailing: OmniSettingsSwitch(
-                value: _enabled,
-                onToggle: (value) => setState(() => _enabled = value),
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TerminalAction(
-          inline: true,
-          onPressed: () => Navigator.of(context).pop(),
-          label: Text(context.trLegacy('取消')),
-        ),
-        TerminalAction(
-          primary: true,
-          onPressed: _submit,
-          label: Text(
-            editing ? context.trLegacy('保存') : context.trLegacy('创建'),
-          ),
-        ),
-      ],
     );
   }
 }

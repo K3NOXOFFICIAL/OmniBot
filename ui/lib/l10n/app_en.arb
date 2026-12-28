@@ -526,42 +526,42 @@
   "alpineSshpass": "SSH Password Helper",
   "alpineOpenSshServer": "OpenSSH Server",
   "alpineDetectFailed": "Failed to detect terminal environment",
-  "alpineBootTasksLoadFailed": "Failed to load boot tasks",
+  "alpineBootTasksLoadFailed": "Failed to load services",
   "alpineConfigOpenFailed": "Failed to open terminal environment config",
-  "alpineBootTaskAdded": "Boot task added",
-  "alpineBootTaskUpdated": "Boot task updated",
-  "alpineBootTaskSaveFailed": "Failed to save boot task",
+  "alpineBootTaskAdded": "Service added",
+  "alpineBootTaskUpdated": "Service updated",
+  "alpineBootTaskSaveFailed": "Failed to save the service",
   "alpineBootEnabled": "Enabled auto-start on app launch",
   "alpineBootDisabled": "Disabled auto-start",
-  "alpineBootTaskUpdateFailed": "Failed to update task",
-  "alpineDeleteBootTask": "Delete Boot Task",
+  "alpineBootTaskUpdateFailed": "Failed to update the service",
+  "alpineDeleteBootTask": "Delete service",
   "alpineDeleteBootTaskMsg": "Delete \"{name}\"?",
-  "alpineBootTaskDeleted": "Boot task deleted",
-  "alpineBootTaskDeleteFailed": "Failed to delete task",
+  "alpineBootTaskDeleted": "Service deleted",
+  "alpineBootTaskDeleteFailed": "Failed to delete the service",
   "alpineCommandSent": "Start command sent",
-  "alpineStartFailed": "Failed to start task",
+  "alpineStartFailed": "Failed to start the service",
   "alpineDetecting": "Detecting environment",
   "alpineStartConfig": "Start configuration ({count} items)",
   "alpineAllReady": "All ready",
   "alpineDetectingDesc": "Detecting version info of common development tools in the selected terminal system.",
   "alpineReadyCount": "{ready}/{total} items ready in the selected terminal system. Check missing items and auto-configure in ReTerminal.",
-  "alpineBootTasks": "Boot Tasks",
-  "alpineBootTasksDesc": "When Omnibot opens, enabled tasks are checked in the background and commands are started in the corresponding ReTerminal session. Suitable for persistent services.",
-  "alpineAddTask": "Add Task",
+  "alpineBootTasks": "Services",
+  "alpineBootTasksDesc": "Commands that keep running in the terminal. Enabled services start when Omnibot opens.",
+  "alpineAddTask": "Add service",
   "alpineOpenTerminal": "Open Terminal",
-  "alpineNoTasksDesc": "No tasks. You can add persistent commands like `python app.py`, `node server.js`, or `./start.sh`.",
-  "alpineBootOnAppOpen": "Start after app opens on boot",
+  "alpineNoTasksDesc": "No services yet. Add a command that should keep running, such as `python app.py` or `node server.js`.",
+  "alpineBootOnAppOpen": "Starts with the app",
   "alpineNotEnabled": "Not enabled",
   "alpineRunning": "Running",
-  "alpineStartNow": "Start Now",
+  "alpineStartNow": "Start",
   "alpineEdit": "Edit",
   "alpineVersionDetected": "Version detected",
   "alpineVersionNotFound": "Not detected",
-  "alpineTaskNameHint": "Enter task name",
+  "alpineTaskNameHint": "Enter a service name",
   "alpineCommandHint": "Enter start command",
-  "alpineEditBootTask": "Edit Boot Task",
-  "alpineAddBootTask": "Add Boot Task",
-  "alpineTaskName": "Task Name",
+  "alpineEditBootTask": "Edit service",
+  "alpineAddBootTask": "Add service",
+  "alpineTaskName": "Service name",
   "alpineTaskNameExample": "e.g., Local API service",
   "alpineStartCommand": "Start Command",
   "alpineCommandExample": "e.g., python app.py or pnpm start",
@@ -773,5 +773,75 @@
   "backupErrorWrongPassword": "Wrong password, or the file was changed",
   "backupErrorWrite": "The import failed. Your old settings were restored.",
   "backupErrorRestore": "The import failed and your old settings could not be restored completely. Check your settings.",
-  "backupErrorGeneric": "The backup operation failed"
+  "backupErrorGeneric": "The backup operation failed",
+  "serviceStateStopped": "Stopped",
+  "serviceStateUnhealthy": "Unhealthy",
+  "serviceStateRestarting": "Restarting",
+  "serviceStateGaveUp": "Gave up",
+  "serviceRestartCount": "Restarts: {count}",
+  "@serviceRestartCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceStop": "Stop",
+  "serviceRestart": "Restart",
+  "serviceStopFailed": "Failed to stop the service",
+  "serviceRestartFailed": "Failed to restart the service",
+  "serviceGaveUpDesc": "The watchdog stopped after too many restarts.",
+  "serviceExitCode": "Exit code {code}.",
+  "@serviceExitCode": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceStartAfterReboot": "Start after reboot",
+  "serviceStartAfterRebootDesc": "Covers enabled services with the watchdog on.",
+  "serviceStartAfterRebootFailed": "Failed to change the reboot setting",
+  "serviceWatchdog": "Watchdog",
+  "serviceWatchdogDesc": "Restarts the service when it crashes or fails its health check. A service that ends normally stays stopped.",
+  "serviceRestartDelay": "Restart delay (seconds)",
+  "serviceRestartDelayHelp": "Wait before the first restart. Later waits get longer.",
+  "serviceMaxRestarts": "Max restarts",
+  "serviceWindowMinutes": "Within (minutes)",
+  "serviceMaxRestartsHelp": "After more restarts than this in that time, the watchdog gives up.",
+  "serviceHealthCheck": "Health check",
+  "serviceHealthNone": "None",
+  "serviceHealthTcp": "Port",
+  "serviceHealthHttp": "URL",
+  "serviceHealthCommand": "Command",
+  "serviceHealthTcpHelp": "Healthy when this port on the device accepts a connection.",
+  "serviceHealthHttpHelp": "Healthy when the URL answers without an error.",
+  "serviceHealthCheckCommand": "Check command",
+  "serviceHealthCommandHelp": "Healthy when the command ends with exit code 0.",
+  "serviceHealthInterval": "Check every (seconds)",
+  "serviceHealthFailures": "Failures before restart",
+  "serviceHealthFailuresHelp": "Failed checks in a row that trigger a restart.",
+  "serviceRangeError": "Enter a number from {min} to {max}",
+  "@serviceRangeError": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceUrlError": "Enter a valid http or https URL",
+  "serviceHealthCommandError": "Enter a check command",
+  "serviceRestartNowTitle": "Restart now?",
+  "serviceRestartNowDesc": "\"{name}\" uses the new command or folder after a restart.",
+  "@serviceRestartNowDesc": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceRestartLater": "Later"
 }

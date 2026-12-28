@@ -83,4 +83,13 @@
     <string name="music_state_completed">已完成</string>
     <string name="music_state_error">播放失败</string>
     <string name="music_state_stopped">已停止</string>
+    <string name="service_watchdog_channel">服务看护</string>
+    <string name="service_watchdog_alert_channel">服务看护提醒</string>
+    <string name="service_watchdog_stop">停止</string>
+    <string name="service_watchdog_restart">重启</string>
+    <string name="service_watchdog_gave_up_title">%1$s 反复停止</string>
+    <string name="service_watchdog_gave_up_text">重启次数过多，已停止自动重启。</string>
+    <plurals name="service_watchdog_count">
+        <item quantity="other">正在看护 %1$d 个服务</item>
+    </plurals>
 </resources>

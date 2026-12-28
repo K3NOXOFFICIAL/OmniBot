@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.ServiceConnection
+import androidx.core.content.ContextCompat
 import com.rk.settings.WorkingMode
 import com.rk.terminal.runtime.TerminalCommand
 import com.rk.terminal.runtime.TerminalDistribution
@@ -150,6 +151,128 @@ class TerminalSessionServiceTest {
         } finally {
             controller.destroy()
         }
+    }
+
+    @Test
+    fun listenerTellsAnExitFromARequestedClose() {
+        val controller = Robolectric.buildService(SessionService::class.java).create()
+        val events = mutableListOf<String>()
+        SessionService.headlessSessionListener = object : SessionService.HeadlessSessionListener {
+            override fun onExited(id: String, session: TerminalSession) { events += "exit $id" }
+            override fun onClosed(id: String) { events += "close $id" }
+        }
+        try {
+            val binder = controller.get().onBind(null) as SessionService.SessionBinder
+            Mockito.mockConstruction(TerminalSession::class.java).use {
+                fun open(id: String) = binder.createHeadlessSession(
+                    id, application, WorkingMode.ALPINE, closeOnDetachedExit = true
+                ).session
+                HeadlessTerminalSessionClient.onSessionFinished(open("crashed"))
+                val stopped = open("stopped")
+                binder.terminateSession("stopped")
+                HeadlessTerminalSessionClient.onSessionFinished(stopped)
+                open("all")
+                binder.terminateAllSessions()
+            }
+            assertEquals(listOf("exit crashed", "close stopped", "close all"), events)
+        } finally {
+            SessionService.headlessSessionListener = null
+            controller.destroy()
+        }
+    }
+
+    private fun recordEvents(events: MutableList<String>) {
+        SessionService.headlessSessionListener = object : SessionService.HeadlessSessionListener {
+            override fun onExited(id: String, session: TerminalSession) { events += "exit $id" }
+            override fun onClosed(id: String) { events += "close $id" }
+            override fun onAllClosed() { events += "all closed" }
+        }
+    }
+
+    @Test
+    fun closeAllIsReportedEvenWithoutASession() {
+        val controller = Robolectric.buildService(SessionService::class.java).create()
+        val events = mutableListOf<String>()
+        recordEvents(events)
+        try {
+            (controller.get().onBind(null) as SessionService.SessionBinder).terminateAllSessions()
+            assertEquals(listOf("all closed"), events)
+        } finally {
+            SessionService.headlessSessionListener = null
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun aSessionWhoseFirstCommandFailsIsDiscardedSilently() = runBlocking {
+        val controller = Robolectric.buildService(SessionService::class.java).create()
+        val events = mutableListOf<String>()
+        recordEvents(events)
+        try {
+            val binder = controller.get().onBind(null) as SessionService.SessionBinder
+            Mockito.mockConstruction(TerminalSession::class.java).use {
+                val access = binder.createHeadlessSession(
+                    "autostart_task", application, WorkingMode.ALPINE, closeOnDetachedExit = true
+                )
+                val failure = runCatching {
+                    ReTerminalSessionBridge.sendFirstCommand(access) { error("disk full") }
+                }.exceptionOrNull()
+                assertEquals("disk full", failure?.message)
+                assertNull(binder.getSession("autostart_task"))
+                assertTrue(events.isEmpty())
+            }
+        } finally {
+            SessionService.headlessSessionListener = null
+            controller.destroy()
+        }
+    }
+
+    /** Runs [block] with a session that was opened while Android refused the foreground start. */
+    private fun withRefusedForeground(
+        block: (SessionService, SessionService.SessionBinder, MutableList<String>, allow: () -> Unit) -> Unit
+    ) {
+        val controller = Robolectric.buildService(SessionService::class.java).create()
+        val events = mutableListOf<String>()
+        recordEvents(events)
+        SessionService.hostKeepsForeground = true
+        var refuse = true
+        try {
+            Mockito.mockStatic(ContextCompat::class.java) { call ->
+                if (refuse && call.method.name == "startForegroundService") error("refused")
+                call.callRealMethod()
+            }.use {
+                val binder = controller.get().onBind(null) as SessionService.SessionBinder
+                binder.createSession("one", application, WorkingMode.ANDROID)
+                assertFalse(shadowOf(controller.get()).isLastForegroundNotificationAttached)
+                block(controller.get(), binder, events) { refuse = false }
+            }
+        } finally {
+            SessionService.hostKeepsForeground = false
+            controller.destroy()
+            SessionService.headlessSessionListener = null
+        }
+    }
+
+    @Test
+    fun refusedForegroundIsRetriedWithTheNextSession() = withRefusedForeground { service, binder, _, allow ->
+        allow()
+        binder.createSession("two", application, WorkingMode.ANDROID)
+        assertTrue(shadowOf(service).isLastForegroundNotificationAttached)
+    }
+
+    @Test
+    fun refusedForegroundIsRetriedBeforeTheHostLeaves() = withRefusedForeground { service, _, _, allow ->
+        allow()
+        SessionService.releaseHost()
+        assertTrue(shadowOf(service).isLastForegroundNotificationAttached)
+        assertFalse(SessionService.hostKeepsForeground)
+    }
+
+    @Test
+    fun sessionsThatDieWithTheServiceAreReportedAsClosed() = withRefusedForeground { service, _, events, _ ->
+        SessionService.releaseHost()
+        service.onDestroy()
+        assertEquals(listOf("close one"), events)
     }
 
     @Test
