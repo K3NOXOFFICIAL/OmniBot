@@ -57,6 +57,8 @@ class _AgentRunGroupMessageState extends State<AgentRunGroupMessage>
   late final Animation<double> _lift;
   bool _isNotifyingParentDuringAnimation = false;
   final Set<String> _expandedToolGroupKeys = <String>{};
+  final Map<String, (ChatMessageModel, Object, MessageBubble)> _bubbleCache =
+      {};
   ValueNotifier<AgentRunTimelineGroup>? _detailsGroup;
   ModalRoute<void>? _detailsRoute;
 
@@ -99,6 +101,7 @@ class _AgentRunGroupMessageState extends State<AgentRunGroupMessage>
     super.didUpdateWidget(oldWidget);
     if (widget.group.taskId != oldWidget.group.taskId) {
       _expandedToolGroupKeys.clear();
+      _bubbleCache.clear();
       _dismissDetails();
     } else if (_detailsGroup case final details?) {
       final group = widget.group;
@@ -288,30 +291,66 @@ class _AgentRunGroupMessageState extends State<AgentRunGroupMessage>
     return null;
   }
 
+  /// One streamed chunk replaces one message, but refreshes the whole group.
+  /// Returning the same widget for unchanged messages lets Flutter skip their
+  /// subtrees, so the cost of a chunk does not grow with the steps in a run.
+  MessageBubble _reuseBubble(
+    ChatMessageModel message,
+    Object variant,
+    MessageBubble Function() create,
+  ) {
+    final inputs = (
+      variant,
+      widget.group.isRunning,
+      widget.useAcpPresentation,
+      widget.onBeforeTaskExecute,
+      widget.onCancelTask,
+      widget.parentScrollController,
+      widget.onParentScrollHandoff,
+      widget.onRequestAuthorize,
+      widget.onStreamingTextLayoutChanged,
+      widget.visualProfile,
+      widget.appearanceConfig,
+    );
+    final cached = _bubbleCache[message.id];
+    if (cached != null &&
+        identical(cached.$1, message) &&
+        cached.$2 == inputs) {
+      return cached.$3;
+    }
+    final bubble = create();
+    _bubbleCache[message.id] = (message, inputs, bubble);
+    return bubble;
+  }
+
   Widget _buildVisibleMessageBubble(
     ChatMessageModel message, {
     bool forceTextFinal = false,
   }) {
-    return MessageBubble(
-      allowSpeechProvider: true,
-      key: ValueKey('agent-run-${widget.group.taskId}-${message.id}'),
-      message: message,
-      // Only the newest prose entry can still be receiving chunks. Older
-      // prose entries are historical even while the outer run continues; if
-      // their source snapshot lacks an explicit terminal frame, rebuilding
-      // them inside the fold must not replay the typewriter animation.
-      forceTextFinal: forceTextFinal || !widget.group.isRunning,
-      onBeforeTaskExecute: widget.onBeforeTaskExecute,
-      onCancelTask: widget.onCancelTask,
-      onRetryAgentMessage: () => widget.onRetryAgentMessage?.call(message),
-      enableThinkingCollapse: false,
-      useAgentToolPresentation: widget.useAcpPresentation,
-      parentScrollController: widget.parentScrollController,
-      onParentScrollHandoff: widget.onParentScrollHandoff,
-      onRequestAuthorize: widget.onRequestAuthorize,
-      onStreamingTextLayoutChanged: widget.onStreamingTextLayoutChanged,
-      visualProfile: widget.visualProfile,
-      appearanceConfig: widget.appearanceConfig,
+    return _reuseBubble(
+      message,
+      ('visible', forceTextFinal),
+      () => MessageBubble(
+        allowSpeechProvider: true,
+        key: ValueKey('agent-run-${widget.group.taskId}-${message.id}'),
+        message: message,
+        // Only the newest prose entry can still be receiving chunks. Older
+        // prose entries are historical even while the outer run continues; if
+        // their source snapshot lacks an explicit terminal frame, rebuilding
+        // them inside the fold must not replay the typewriter animation.
+        forceTextFinal: forceTextFinal || !widget.group.isRunning,
+        onBeforeTaskExecute: widget.onBeforeTaskExecute,
+        onCancelTask: widget.onCancelTask,
+        onRetryAgentMessage: () => widget.onRetryAgentMessage?.call(message),
+        enableThinkingCollapse: false,
+        useAgentToolPresentation: widget.useAcpPresentation,
+        parentScrollController: widget.parentScrollController,
+        onParentScrollHandoff: widget.onParentScrollHandoff,
+        onRequestAuthorize: widget.onRequestAuthorize,
+        onStreamingTextLayoutChanged: widget.onStreamingTextLayoutChanged,
+        visualProfile: widget.visualProfile,
+        appearanceConfig: widget.appearanceConfig,
+      ),
     );
   }
 
@@ -454,28 +493,32 @@ class _AgentRunGroupMessageState extends State<AgentRunGroupMessage>
         firstThinkingMessageId != null &&
         message.id == firstThinkingMessageId &&
         (widget.useAcpPresentation || !widget.group.isRunning);
-    return MessageBubble(
-      allowSpeechProvider: true,
-      key: ValueKey('agent-run-${widget.group.taskId}-${message.id}'),
-      message: message,
-      forceTextFinal: !widget.group.isRunning,
-      onBeforeTaskExecute: widget.onBeforeTaskExecute,
-      onCancelTask: widget.onCancelTask,
-      onRetryAgentMessage: () => widget.onRetryAgentMessage?.call(message),
-      enableThinkingCollapse: true,
-      // While the run itself is finishing, let the outer 320 ms fold own the
-      // transition. Running the thinking card's 170 ms height/opacity collapse
-      // at the same time multiplies both animations and looks like a flash.
-      // Historical reasoning is opened in the separate details sheet.
-      thinkingAutoCollapseOnComplete: widget.group.isRunning,
-      useAgentToolPresentation: widget.useAcpPresentation,
-      showThinkingAvatarOverride: hideAvatar ? false : null,
-      parentScrollController: widget.parentScrollController,
-      onParentScrollHandoff: widget.onParentScrollHandoff,
-      onRequestAuthorize: widget.onRequestAuthorize,
-      onStreamingTextLayoutChanged: widget.onStreamingTextLayoutChanged,
-      visualProfile: widget.visualProfile,
-      appearanceConfig: widget.appearanceConfig,
+    return _reuseBubble(
+      message,
+      ('process', hideAvatar),
+      () => MessageBubble(
+        allowSpeechProvider: true,
+        key: ValueKey('agent-run-${widget.group.taskId}-${message.id}'),
+        message: message,
+        forceTextFinal: !widget.group.isRunning,
+        onBeforeTaskExecute: widget.onBeforeTaskExecute,
+        onCancelTask: widget.onCancelTask,
+        onRetryAgentMessage: () => widget.onRetryAgentMessage?.call(message),
+        enableThinkingCollapse: true,
+        // While the run itself is finishing, let the outer 320 ms fold own the
+        // transition. Running the thinking card's 170 ms height/opacity collapse
+        // at the same time multiplies both animations and looks like a flash.
+        // Historical reasoning is opened in the separate details sheet.
+        thinkingAutoCollapseOnComplete: widget.group.isRunning,
+        useAgentToolPresentation: widget.useAcpPresentation,
+        showThinkingAvatarOverride: hideAvatar ? false : null,
+        parentScrollController: widget.parentScrollController,
+        onParentScrollHandoff: widget.onParentScrollHandoff,
+        onRequestAuthorize: widget.onRequestAuthorize,
+        onStreamingTextLayoutChanged: widget.onStreamingTextLayoutChanged,
+        visualProfile: widget.visualProfile,
+        appearanceConfig: widget.appearanceConfig,
+      ),
     );
   }
 

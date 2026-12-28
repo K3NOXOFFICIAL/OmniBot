@@ -10,6 +10,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:ui/features/home/pages/chat/tool_activity_utils.dart';
 import 'package:ui/features/home/pages/command_overlay/widgets/cards/agent_tool_transcript.dart';
 import 'package:ui/features/home/pages/command_overlay/widgets/cards/agent_diff_viewer.dart';
+import 'package:ui/features/home/pages/command_overlay/widgets/message_bubble.dart';
 import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/services/app_background_service.dart';
 import 'package:ui/services/agent_diff_parser.dart';
@@ -414,7 +415,14 @@ class _AgentToolCardWithImagePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final images = _resolveAgentToolPreviewImages(cardData);
+    final tile = Size(
+      math.min(220, MediaQuery.sizeOf(context).width * 0.62).toDouble(),
+      136,
+    );
+    final images = _resolveAgentToolPreviewImages(
+      cardData,
+      (source) => coverThumbnail(context, source, tile),
+    );
     if (images.isEmpty) {
       return child;
     }
@@ -447,11 +455,8 @@ class _AgentToolCardWithImagePreview extends StatelessWidget {
                   tag: heroTags[index],
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: SizedBox(
-                      width: math
-                          .min(220, MediaQuery.sizeOf(context).width * 0.62)
-                          .toDouble(),
-                      height: 136,
+                    child: SizedBox.fromSize(
+                      size: tile,
                       child: images[index].thumbnail,
                     ),
                   ),
@@ -473,6 +478,7 @@ class _AgentToolPreviewImage {
 
 List<_AgentToolPreviewImage> _resolveAgentToolPreviewImages(
   Map<String, dynamic> cardData,
+  ImageProvider Function(ImageProvider source) thumbnailOf,
 ) {
   final candidates = <dynamic>[
     cardData['imageDataUrl'],
@@ -504,36 +510,31 @@ List<_AgentToolPreviewImage> _resolveAgentToolPreviewImages(
       return;
     }
     if (value.startsWith('data:image/')) {
-      final comma = value.indexOf(',');
-      if (comma < 0 || comma == value.length - 1) {
-        return;
-      }
-      try {
-        final bytes = base64Decode(value.substring(comma + 1));
-        images.add(
-          _AgentToolPreviewImage(
-            source: MemoryImageSource(bytes),
-            thumbnail: Image.memory(
-              bytes,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              errorBuilder: (_, _, _) => const ColoredBox(
-                color: Color(0xFFE9EEF5),
-                child: Icon(Icons.broken_image_outlined),
-              ),
+      final bytes = MessageBubble.decodeDataUrlBytes(value);
+      if (bytes == null) return;
+      final thumbnail = thumbnailOf(MemoryImage(bytes));
+      images.add(
+        _AgentToolPreviewImage(
+          source: MemoryImageSource(bytes, placeholder: thumbnail),
+          thumbnail: Image(
+            image: thumbnail,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => const ColoredBox(
+              color: Color(0xFFE9EEF5),
+              child: Icon(Icons.broken_image_outlined),
             ),
           ),
-        );
-      } catch (_) {
-        return;
-      }
+        ),
+      );
       return;
     }
     if (value.startsWith('http://') || value.startsWith('https://')) {
+      final thumbnail = thumbnailOf(NetworkImage(value));
       images.add(
         _AgentToolPreviewImage(
-          source: NetworkImageSource(value),
-          thumbnail: Image.network(value, fit: BoxFit.cover),
+          source: NetworkImageSource(value, placeholder: thumbnail),
+          thumbnail: Image(image: thumbnail, fit: BoxFit.cover),
         ),
       );
       return;
@@ -545,10 +546,11 @@ List<_AgentToolPreviewImage> _resolveAgentToolPreviewImages(
         lower.endsWith('.jpeg') ||
         lower.endsWith('.webp') ||
         lower.endsWith('.gif')) {
+      final thumbnail = thumbnailOf(FileImage(File(value)));
       images.add(
         _AgentToolPreviewImage(
-          source: FileImageSource(value),
-          thumbnail: Image.file(File(value), fit: BoxFit.cover),
+          source: FileImageSource(value, placeholder: thumbnail),
+          thumbnail: Image(image: thumbnail, fit: BoxFit.cover),
         ),
       );
     }
@@ -1238,37 +1240,42 @@ class _FlowingInlineToolTitleState extends State<_FlowingInlineToolTitle>
     final highlightColor = context.isDarkTheme
         ? Colors.white.withValues(alpha: 0.42)
         : Colors.white.withValues(alpha: 0.62);
-    return AnimatedBuilder(
-      animation: _controller,
-      child: widget.child,
-      builder: (context, child) {
-        return ShaderMask(
-          blendMode: BlendMode.srcIn,
-          shaderCallback: (bounds) {
-            final textWidth = bounds.width <= 0 ? 1.0 : bounds.width;
-            final shimmerWidth = (textWidth * 0.72)
-                .clamp(52.0, 180.0)
-                .toDouble();
-            final travelDistance = textWidth + shimmerWidth;
-            final shimmerLeft =
-                bounds.left - shimmerWidth + travelDistance * _controller.value;
-            return LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [widget.baseColor, highlightColor, widget.baseColor],
-              stops: const [0.08, 0.5, 0.92],
-            ).createShader(
-              Rect.fromLTWH(
-                shimmerLeft,
-                bounds.top,
-                shimmerWidth,
-                bounds.height,
-              ),
-            );
-          },
-          child: child,
-        );
-      },
+    // Repaint only the animated part on each tick, not the message around it.
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        child: widget.child,
+        builder: (context, child) {
+          return ShaderMask(
+            blendMode: BlendMode.srcIn,
+            shaderCallback: (bounds) {
+              final textWidth = bounds.width <= 0 ? 1.0 : bounds.width;
+              final shimmerWidth = (textWidth * 0.72)
+                  .clamp(52.0, 180.0)
+                  .toDouble();
+              final travelDistance = textWidth + shimmerWidth;
+              final shimmerLeft =
+                  bounds.left -
+                  shimmerWidth +
+                  travelDistance * _controller.value;
+              return LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [widget.baseColor, highlightColor, widget.baseColor],
+                stops: const [0.08, 0.5, 0.92],
+              ).createShader(
+                Rect.fromLTWH(
+                  shimmerLeft,
+                  bounds.top,
+                  shimmerWidth,
+                  bounds.height,
+                ),
+              );
+            },
+            child: child,
+          );
+        },
+      ),
     );
   }
 }
@@ -2059,37 +2066,42 @@ class _FlowingToolTitleTextState extends State<_FlowingToolTitleText>
         ? Colors.white.withValues(alpha: 0.42)
         : Colors.white.withValues(alpha: 0.62);
 
-    return AnimatedBuilder(
-      animation: _controller,
-      child: child,
-      builder: (context, child) {
-        return ShaderMask(
-          blendMode: BlendMode.srcIn,
-          shaderCallback: (bounds) {
-            final textWidth = bounds.width <= 0 ? 1.0 : bounds.width;
-            final shimmerWidth = (textWidth * 0.72)
-                .clamp(52.0, 180.0)
-                .toDouble();
-            final travelDistance = textWidth + shimmerWidth;
-            final shimmerLeft =
-                bounds.left - shimmerWidth + travelDistance * _controller.value;
-            return LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [baseColor, highlightColor, baseColor],
-              stops: const [0.08, 0.5, 0.92],
-            ).createShader(
-              Rect.fromLTWH(
-                shimmerLeft,
-                bounds.top,
-                shimmerWidth,
-                bounds.height,
-              ),
-            );
-          },
-          child: child,
-        );
-      },
+    // Repaint only the animated part on each tick, not the message around it.
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        child: child,
+        builder: (context, child) {
+          return ShaderMask(
+            blendMode: BlendMode.srcIn,
+            shaderCallback: (bounds) {
+              final textWidth = bounds.width <= 0 ? 1.0 : bounds.width;
+              final shimmerWidth = (textWidth * 0.72)
+                  .clamp(52.0, 180.0)
+                  .toDouble();
+              final travelDistance = textWidth + shimmerWidth;
+              final shimmerLeft =
+                  bounds.left -
+                  shimmerWidth +
+                  travelDistance * _controller.value;
+              return LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [baseColor, highlightColor, baseColor],
+                stops: const [0.08, 0.5, 0.92],
+              ).createShader(
+                Rect.fromLTWH(
+                  shimmerLeft,
+                  bounds.top,
+                  shimmerWidth,
+                  bounds.height,
+                ),
+              );
+            },
+            child: child,
+          );
+        },
+      ),
     );
   }
 }
@@ -2120,9 +2132,11 @@ class _StatusIcon extends StatelessWidget {
               ? SizedBox(
                   width: 14,
                   height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 1.7,
-                    valueColor: AlwaysStoppedAnimation<Color>(iconColor),
+                  child: RepaintBoundary(
+                    child: CircularProgressIndicator(
+                      strokeWidth: 1.7,
+                      valueColor: AlwaysStoppedAnimation<Color>(iconColor),
+                    ),
                   ),
                 )
               : Icon(

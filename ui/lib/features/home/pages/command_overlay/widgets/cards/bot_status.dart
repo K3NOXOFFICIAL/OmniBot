@@ -206,35 +206,40 @@ class _ShimmeringStatusTextState extends State<ShimmeringStatusText>
     final highlightColor = context.isDarkTheme
         ? Colors.white.withValues(alpha: 0.92)
         : Colors.white.withValues(alpha: 0.96);
-    return AnimatedBuilder(
-      animation: _controller,
-      child: widget.child,
-      builder: (context, child) {
-        return ShaderMask(
-          blendMode: BlendMode.srcIn,
-          shaderCallback: (bounds) {
-            final textWidth = bounds.width <= 0 ? 1.0 : bounds.width;
-            final shimmerWidth = (textWidth * 0.72).clamp(52.0, 180.0);
-            final travelDistance = textWidth + shimmerWidth;
-            final shimmerLeft =
-                bounds.left - shimmerWidth + travelDistance * _controller.value;
-            return LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [widget.baseColor, highlightColor, widget.baseColor],
-              stops: const [0.08, 0.5, 0.92],
-            ).createShader(
-              Rect.fromLTWH(
-                shimmerLeft,
-                bounds.top,
-                shimmerWidth,
-                bounds.height,
-              ),
-            );
-          },
-          child: child,
-        );
-      },
+    // Repaint only the animated part on each tick, not the message around it.
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        child: widget.child,
+        builder: (context, child) {
+          return ShaderMask(
+            blendMode: BlendMode.srcIn,
+            shaderCallback: (bounds) {
+              final textWidth = bounds.width <= 0 ? 1.0 : bounds.width;
+              final shimmerWidth = (textWidth * 0.72).clamp(52.0, 180.0);
+              final travelDistance = textWidth + shimmerWidth;
+              final shimmerLeft =
+                  bounds.left -
+                  shimmerWidth +
+                  travelDistance * _controller.value;
+              return LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [widget.baseColor, highlightColor, widget.baseColor],
+                stops: const [0.08, 0.5, 0.92],
+              ).createShader(
+                Rect.fromLTWH(
+                  shimmerLeft,
+                  bounds.top,
+                  shimmerWidth,
+                  bounds.height,
+                ),
+              );
+            },
+            child: child,
+          );
+        },
+      ),
     );
   }
 }

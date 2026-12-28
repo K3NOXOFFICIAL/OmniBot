@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:ui/l10n/legacy_text_localizer.dart';
+import 'package:ui/utils/visible_periodic_timer.dart';
 import './bot_status.dart';
 
 /// 阶段提示卡片组件
@@ -42,7 +43,7 @@ class _StageHintCardState extends State<StageHintCard> {
 
   void _startTimer() {
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+    _timer = VisiblePeriodicTimer(const Duration(seconds: 1), (timer) {
       if (widget.startTime != null) {
         setState(() {
           _elapsedSeconds = DateTime.now().difference(widget.startTime!).inSeconds;

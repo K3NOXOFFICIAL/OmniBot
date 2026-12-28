@@ -5,9 +5,69 @@ extension _ChatInputVisualMotion on _ChatInputAreaStateBase {
       MediaQuery.disableAnimationsOf(context)
       ? Duration.zero
       : const Duration(milliseconds: 220);
+}
 
+/// Runs the border ticker only around activity: typing, focus, a running reply.
+mixin _ComposerFlow on _ChatInputAreaStateBase {
+  Timer? _composerFlowIdleTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _armComposerFlowIdleTimer();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncComposerFlowAnimation();
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatInputArea oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A finished reply gets the same idle window as typing.
+    if (oldWidget.isProcessing != widget.isProcessing) {
+      _armComposerFlowIdleTimer();
+    }
+    _syncComposerFlowAnimation();
+  }
+
+  @override
+  void _onTextChanged() {
+    super._onTextChanged();
+    _wakeComposerFlow();
+  }
+
+  @override
+  void _onFocusChanged() {
+    super._onFocusChanged();
+    _wakeComposerFlow();
+  }
+
+  @override
+  void dispose() {
+    _composerFlowIdleTimer?.cancel();
+    super.dispose();
+  }
+
+  void _armComposerFlowIdleTimer() {
+    _composerFlowIdleTimer?.cancel();
+    _composerFlowIdleTimer = Timer(const Duration(seconds: 4), () {
+      _composerFlowIdleTimer = null;
+      _syncComposerFlowAnimation();
+    });
+  }
+
+  void _wakeComposerFlow() {
+    _armComposerFlowIdleTimer();
+    _syncComposerFlowAnimation();
+  }
+
+  // stop() keeps the value, so repeat() resumes from the same phase.
   void _syncComposerFlowAnimation() {
     final animate =
+        (widget.isProcessing || _composerFlowIdleTimer != null) &&
         !widget.minimalComposer &&
         widget.useLargeComposerStyle &&
         !LiquidGlassScope.of(context) &&

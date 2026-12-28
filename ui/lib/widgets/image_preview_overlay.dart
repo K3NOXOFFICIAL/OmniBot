@@ -7,21 +7,45 @@ import 'package:ui/services/omnibot_resource_service.dart';
 import 'package:ui/utils/ui.dart';
 
 /// Represents the source of an image to preview.
-sealed class ImagePreviewSource {}
+sealed class ImagePreviewSource {
+  ImagePreviewSource({this.placeholder});
+
+  /// Already decoded small version, shown until the full image is ready.
+  final ImageProvider? placeholder;
+}
 
 class FileImageSource extends ImagePreviewSource {
   final String path;
-  FileImageSource(this.path);
+  FileImageSource(this.path, {super.placeholder});
 }
 
 class NetworkImageSource extends ImagePreviewSource {
   final String url;
-  NetworkImageSource(this.url);
+  NetworkImageSource(this.url, {super.placeholder});
 }
 
 class MemoryImageSource extends ImagePreviewSource {
   final Uint8List bytes;
-  MemoryImageSource(this.bytes);
+  MemoryImageSource(this.bytes, {super.placeholder});
+}
+
+/// Decodes [source] for a small cover-fitted [tile] instead of at full
+/// resolution, where a few photos fill the image cache and flash when scrolled
+/// back in. The box allows three times the other side of the tile, so that the
+/// cropped image stays sharp up to a 3:1 aspect ratio. Smaller images keep
+/// their own size.
+ImageProvider coverThumbnail(
+  BuildContext context,
+  ImageProvider source,
+  Size tile,
+) {
+  final scale = 3 * MediaQuery.devicePixelRatioOf(context);
+  return ResizeImage(
+    source,
+    width: (tile.height * scale).ceil(),
+    height: (tile.width * scale).ceil(),
+    policy: ResizeImagePolicy.fit,
+  );
 }
 
 const double _kDefaultPreviewViewportFraction = 0.8;
@@ -585,23 +609,17 @@ class _OmnibotInteractiveImageViewState
   }
 
   static Widget _buildImage(ImagePreviewSource source) {
-    return switch (source) {
-      FileImageSource(path: final p) => Image.file(
-        File(p),
-        fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => _buildError(),
-      ),
-      NetworkImageSource(url: final u) => Image.network(
-        u,
-        fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => _buildError(),
-      ),
-      MemoryImageSource(bytes: final b) => Image.memory(
-        b,
-        fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => _buildError(),
-      ),
-    };
+    final placeholder = source.placeholder;
+    return Image(
+      image: _imageProvider(source),
+      fit: BoxFit.contain,
+      frameBuilder: placeholder == null
+          ? null
+          : (_, child, frame, _) => frame == null
+                ? Image(image: placeholder, fit: BoxFit.contain)
+                : child,
+      errorBuilder: (_, _, _) => _buildError(),
+    );
   }
 
   static ImageProvider<Object> _imageProvider(ImagePreviewSource source) {

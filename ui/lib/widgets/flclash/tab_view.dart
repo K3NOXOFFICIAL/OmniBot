@@ -235,6 +235,49 @@ class _KeptTabState extends State<_KeptTab> with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
 
+  // A selection reaches every tab, but only two change, and building even
+  // those would delay the first frame of the slide. The page learns of it on
+  // landing; focus, tickers and pointers below follow at once.
+  Widget? _page;
+  bool? _pageActive;
+  FlClashPageActivityController? _activity;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final activity = context
+        .dependOnInheritedWidgetOfExactType<_TabSelection>()!
+        .activity;
+    if (activity != _activity) {
+      _activity?.removeListener(_handleActivity);
+      _activity = activity..addListener(_handleActivity);
+    }
+  }
+
+  void _handleActivity() {
+    final activity = _activity!;
+    if (mounted &&
+        !activity.transitioning &&
+        _pageActive != (activity.selectedIndex == widget.index)) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _activity?.removeListener(_handleActivity);
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(_KeptTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.builder != widget.builder ||
+        oldWidget.index != widget.index) {
+      _page = null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -243,6 +286,11 @@ class _KeptTabState extends State<_KeptTab> with AutomaticKeepAliveClientMixin {
     final selection = context
         .dependOnInheritedWidgetOfExactType<_TabSelection>()!;
     final active = selection.selectedIndex == widget.index;
+    if (_page == null ||
+        (_pageActive != active && !selection.activity.transitioning)) {
+      _page = widget.builder(context, widget.index, active);
+      _pageActive = active;
+    }
     return FlClashPageActivityScope(
       controller: selection.activity,
       index: widget.index,
@@ -258,7 +306,7 @@ class _KeptTabState extends State<_KeptTab> with AutomaticKeepAliveClientMixin {
               child: IgnorePointer(
                 ignoring: !active,
                 child: RepaintBoundary(
-                  child: widget.builder(context, widget.index, active),
+                  child: _page,
                 ),
               ),
             ),

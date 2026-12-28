@@ -239,7 +239,7 @@ class ChatInputArea extends StatefulWidget {
 }
 
 class ChatInputAreaState extends _ChatInputAreaStateBase
-    with _ChatInputAreaComposerMixin, _ChatInputAreaPopupMixin {}
+    with _ChatInputAreaComposerMixin, _ChatInputAreaPopupMixin, _ComposerFlow {}
 
 abstract class _ChatInputAreaStateBase extends State<ChatInputArea>
     with TickerProviderStateMixin, WidgetsBindingObserver {
@@ -327,7 +327,6 @@ abstract class _ChatInputAreaStateBase extends State<ChatInputArea>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _syncComposerFlowAnimation();
     _syncKeyboardPhaseFromView();
     final palette = context.omniPalette;
     _terminalSvg = SvgPicture.asset(
@@ -385,10 +384,7 @@ abstract class _ChatInputAreaStateBase extends State<ChatInputArea>
       _kLucideCommandSvg,
       width: 20,
       height: 20,
-      colorFilter: ColorFilter.mode(
-        palette.accentPrimary,
-        BlendMode.srcIn,
-      ),
+      colorFilter: ColorFilter.mode(palette.accentPrimary, BlendMode.srcIn),
     );
   }
 
@@ -499,7 +495,6 @@ abstract class _ChatInputAreaStateBase extends State<ChatInputArea>
   @override
   void didUpdateWidget(covariant ChatInputArea oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _syncComposerFlowAnimation();
     if (oldWidget.attachments != widget.attachments ||
         oldWidget.pendingPrompts != widget.pendingPrompts ||
         oldWidget.isProcessing != widget.isProcessing ||

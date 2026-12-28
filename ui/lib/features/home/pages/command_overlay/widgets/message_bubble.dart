@@ -40,6 +40,8 @@ export 'package:ui/widgets/streaming_text.dart'
 /// - AI消息：左侧浅色气泡，使用StreamingText组件渲染流式内容
 /// - 卡片消息（预留）：自定义卡片组件
 class MessageBubble extends StatelessWidget {
+  static const double _attachmentTileSize = 84;
+
   final ChatMessageModel message;
 
   /// 任务执行前的回调，用于保存聊天上下文
@@ -337,7 +339,8 @@ class MessageBubble extends StatelessWidget {
     // Collect all image sources for multi-image preview
     final previews = {
       for (final item in attachments.where(_isImageAttachment))
-        if (_resolveImageSource(item) case final source?) item: source,
+        if (_resolveImageSource(context, item) case final source?)
+          item: source,
     };
     final imageAttachments = previews.keys.toList();
     final imageSources = previews.values.toList();
@@ -425,8 +428,8 @@ class MessageBubble extends StatelessWidget {
         }
       },
       child: Container(
-        width: 84,
-        height: 84,
+        width: _attachmentTileSize,
+        height: _attachmentTileSize,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: _resolvedAttachmentSurfaceColor(context),
@@ -456,93 +459,76 @@ class MessageBubble extends StatelessWidget {
     return null;
   }
 
-  ImagePreviewSource? _resolveImageSource(Map<String, dynamic> item) {
-    final dataUrl = (item['dataUrl'] as String? ?? '').trim();
-    if (dataUrl.startsWith('data:')) {
-      final bytes = _decodeDataUrlBytes(dataUrl);
-      if (bytes != null) return MemoryImageSource(bytes);
-    }
-    final url = (item['url'] as String? ?? '').trim();
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      return NetworkImageSource(url);
-    }
-    if (url.startsWith('data:')) {
-      final bytes = _decodeDataUrlBytes(url);
-      if (bytes != null) return MemoryImageSource(bytes);
-    }
-    if (kIsWeb) {
-      final uri = OmnibotResourceService.webDownloadUri(
-        _workspaceAttachment(item) ?? '',
-      );
-      return uri == null ? null : NetworkImageSource(uri.toString());
-    }
-    final path = (item['path'] as String? ?? '').trim();
-    if (path.isNotEmpty && !path.startsWith('http')) {
-      return FileImageSource(path);
-    }
-    return null;
-  }
-
-  Widget _buildAttachmentImageWidget(
+  ImagePreviewSource? _resolveImageSource(
     BuildContext context,
     Map<String, dynamic> item,
   ) {
     final dataUrl = (item['dataUrl'] as String? ?? '').trim();
     if (dataUrl.startsWith('data:')) {
-      final bytes = _decodeDataUrlBytes(dataUrl);
+      final bytes = decodeDataUrlBytes(dataUrl);
       if (bytes != null) {
-        return Image.memory(
+        return MemoryImageSource(
           bytes,
-          fit: BoxFit.cover,
-          gaplessPlayback: true,
-          errorBuilder: (_, __, ___) => _buildImageFallback(context),
+          placeholder: _attachmentThumbnail(context, MemoryImage(bytes)),
         );
       }
     }
-
     final url = (item['url'] as String? ?? '').trim();
     if (url.startsWith('http://') || url.startsWith('https://')) {
-      return Image.network(
+      return NetworkImageSource(
         url,
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
-        errorBuilder: (_, __, ___) => _buildImageFallback(context),
+        placeholder: _attachmentThumbnail(context, NetworkImage(url)),
       );
     }
     if (url.startsWith('data:')) {
-      final bytes = _decodeDataUrlBytes(url);
+      final bytes = decodeDataUrlBytes(url);
       if (bytes != null) {
-        return Image.memory(
+        return MemoryImageSource(
           bytes,
-          fit: BoxFit.cover,
-          gaplessPlayback: true,
-          errorBuilder: (_, __, ___) => _buildImageFallback(context),
+          placeholder: _attachmentThumbnail(context, MemoryImage(bytes)),
         );
       }
     }
-
     if (kIsWeb) {
       final uri = OmnibotResourceService.webDownloadUri(
         _workspaceAttachment(item) ?? '',
       );
-      if (uri == null) return _buildImageFallback(context);
-      return Image.network(
+      if (uri == null) return null;
+      return NetworkImageSource(
         uri.toString(),
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
-        errorBuilder: (_, __, ___) => _buildImageFallback(context),
+        placeholder: _attachmentThumbnail(
+          context,
+          NetworkImage(uri.toString()),
+        ),
       );
     }
     final path = (item['path'] as String? ?? '').trim();
     if (path.isNotEmpty && !path.startsWith('http')) {
-      return Image.file(
-        File(path),
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
-        errorBuilder: (_, __, ___) => _buildImageFallback(context),
+      return FileImageSource(
+        path,
+        placeholder: _attachmentThumbnail(context, FileImage(File(path))),
       );
     }
-    return _buildImageFallback(context);
+    return null;
+  }
+
+  ImageProvider _attachmentThumbnail(
+    BuildContext context,
+    ImageProvider source,
+  ) => coverThumbnail(context, source, const Size.square(_attachmentTileSize));
+
+  Widget _buildAttachmentImageWidget(
+    BuildContext context,
+    Map<String, dynamic> item,
+  ) {
+    final thumbnail = _resolveImageSource(context, item)?.placeholder;
+    if (thumbnail == null) return _buildImageFallback(context);
+    return Image(
+      image: thumbnail,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => _buildImageFallback(context),
+    );
   }
 
   Widget _buildImageFallback(BuildContext context) {
@@ -1008,7 +994,7 @@ class MessageBubble extends StatelessWidget {
   static final Map<int, Uint8List> _dataUrlBytesCache = {};
   static const int _maxCacheEntries = 40;
 
-  static Uint8List? _decodeDataUrlBytes(String value) {
+  static Uint8List? decodeDataUrlBytes(String value) {
     final key = value.hashCode;
     final cached = _dataUrlBytesCache[key];
     if (cached != null) return cached;

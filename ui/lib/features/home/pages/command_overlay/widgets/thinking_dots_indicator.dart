@@ -72,32 +72,35 @@ class _ThinkingDotsIndicatorState extends State<ThinkingDotsIndicator>
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(3, (index) {
-        return AnimatedBuilder(
-          animation: _animations[index],
-          builder: (context, child) {
-            return Container(
-              margin: EdgeInsets.symmetric(horizontal: widget.spacing / 2),
-              child: Transform.translate(
-                offset: Offset(0, -4 * _animations[index].value),
-                child: Container(
-                  width: widget.dotSize,
-                  height: widget.dotSize,
-                  decoration: BoxDecoration(
-                    color: widget.dotColor.withValues(
-                      alpha: 0.4 + 0.6 * _animations[index].value,
+    // Repaint only the animated part on each tick, not the message around it.
+    return RepaintBoundary(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: List.generate(3, (index) {
+          return AnimatedBuilder(
+            animation: _animations[index],
+            builder: (context, child) {
+              return Container(
+                margin: EdgeInsets.symmetric(horizontal: widget.spacing / 2),
+                child: Transform.translate(
+                  offset: Offset(0, -4 * _animations[index].value),
+                  child: Container(
+                    width: widget.dotSize,
+                    height: widget.dotSize,
+                    decoration: BoxDecoration(
+                      color: widget.dotColor.withValues(
+                        alpha: 0.4 + 0.6 * _animations[index].value,
+                      ),
+                      shape: BoxShape.circle,
                     ),
-                    shape: BoxShape.circle,
                   ),
                 ),
-              ),
-            );
-          },
-        );
-      }),
+              );
+            },
+          );
+        }),
+      ),
     );
   }
 }

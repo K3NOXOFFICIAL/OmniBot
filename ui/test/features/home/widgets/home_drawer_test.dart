@@ -3083,6 +3083,160 @@ void main() {
     );
   });
 
+  group('many conversation groups', () {
+    Finder mountedRows() => find.byWidgetPredicate((widget) {
+      final key = widget.key;
+      return key is ValueKey<String> &&
+          key.value.startsWith('home-current-thread-');
+    }, skipOffstage: false);
+
+    Future<void> pumpDrawer(
+      WidgetTester tester, {
+      bool homePage = false,
+    }) async {
+      tester.view.physicalSize = const Size(360, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DefaultAssetBundle(
+            bundle: _SvgTestAssetBundle(),
+            child: _buildProviderScope(
+              child: Scaffold(body: HomeDrawer(homePage: homePage)),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> installScheduledGroups(int count) async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await StorageService.setStringList('scheduled_tasks', [
+        for (var id = 1; id <= count; id++)
+          jsonEncode({
+            'id': 'schedule-$id',
+            'title': 'Task $id',
+            'targetKind': 'subagent',
+            'parentConversationId': '$id',
+            'parentConversationMode': ConversationMode.normal.storageValue,
+            'subagentPrompt': 'Run',
+            'type': 'fixedTime',
+            'fixedTime': '18:00',
+            'repeatDaily': true,
+            'isEnabled': true,
+            'createdAt': now,
+            'nextExecutionTime': now + 3600 * 1000,
+          }),
+      ]);
+      nativeConversations = [
+        for (var id = 1; id <= count; id++) ...[
+          <String, Object?>{
+            'id': id,
+            'title': 'Parent $id',
+            'mode': ConversationMode.normal.storageValue,
+            'status': 0,
+            'messageCount': 0,
+            'createdAt': now - id * 1000,
+            'updatedAt': now - id * 1000,
+          },
+          <String, Object?>{
+            'id': 1000 + id,
+            'title': 'Child $id',
+            'mode': ConversationMode.subagent.storageValue,
+            'parentConversationId': id,
+            'parentConversationMode': ConversationMode.normal.storageValue,
+            'scheduledTaskId': 'schedule-$id',
+            'status': 0,
+            'messageCount': 0,
+            'createdAt': now - id * 1000,
+            'updatedAt': now - id * 1000,
+          },
+        ],
+      ];
+    }
+
+    testWidgets('one conversation per day mounts only rows near the viewport', (
+      tester,
+    ) async {
+      final today = DateTime.now();
+      nativeConversations = List.generate(300, (index) {
+        final updatedAt = DateTime(
+          today.year,
+          today.month,
+          today.day - index,
+        ).millisecondsSinceEpoch;
+        return <String, Object?>{
+          'id': 10000 + index,
+          'title': 'Daily conversation $index',
+          'mode': ConversationMode.agent.storageValue,
+          'status': 0,
+          'messageCount': 0,
+          'createdAt': updatedAt,
+          'updatedAt': updatedAt,
+        };
+      });
+      await pumpDrawer(tester);
+
+      expect(find.text('Daily conversation 0'), findsOneWidget);
+      expect(mountedRows().evaluate().length, lessThan(30));
+
+      await tester.scrollUntilVisible(
+        find.text('Daily conversation 299'),
+        500,
+        scrollable: find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+        maxScrolls: 100,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('Daily conversation 299')).dy,
+        greaterThan(tester.getTopLeft(find.text('Daily conversation 298')).dy),
+      );
+      expect(mountedRows().evaluate().length, lessThan(30));
+    });
+
+    testWidgets('scheduled groups mount only rows near the viewport', (
+      tester,
+    ) async {
+      await installScheduledGroups(150);
+      await pumpDrawer(tester);
+
+      expect(find.text('Parent 1'), findsOneWidget);
+      expect(find.text('Child 1'), findsOneWidget);
+      expect(mountedRows().evaluate().length, lessThan(30));
+    });
+
+    testWidgets('collapsing a scheduled group keeps the rows below it', (
+      tester,
+    ) async {
+      await installScheduledGroups(3);
+      await pumpDrawer(tester, homePage: true);
+      final toggles = find.byWidgetPredicate((widget) {
+        final key = widget.key;
+        return key is ValueKey<String> &&
+            key.value.startsWith('home-scheduled-toggle-');
+      });
+      final secondParent = tester.element(find.text('Parent 2'));
+      final secondParentTop = tester.getTopLeft(find.text('Parent 2')).dy;
+
+      await tester.tap(toggles.first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Child 1'), findsNothing);
+      expect(find.text('Child 2'), findsOneWidget);
+      expect(tester.element(find.text('Parent 2')), same(secondParent));
+      expect(
+        tester.getTopLeft(find.text('Parent 2')).dy,
+        lessThan(secondParentTop),
+      );
+    });
+  });
+
   testWidgets('shows and invokes declarative Agent Web quick actions', (
     tester,
   ) async {

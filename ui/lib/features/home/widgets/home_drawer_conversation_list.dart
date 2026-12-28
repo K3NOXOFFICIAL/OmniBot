@@ -407,19 +407,59 @@ extension _HomeDrawerConversationList on HomeDrawerState {
     required String namespace,
   }) {
     final sections = _buildConversationSections(results, namespace: namespace);
+    if (!widget.homePage) {
+      // One group per day here, so the number of groups is unbounded.
+      return [
+        _buildLazyConversationItems([
+          for (final section in sections) ...[
+            if (!identical(section, sections.first))
+              ('gap-${section.sectionKey}', () => const SizedBox(height: 14)),
+            (
+              'heading-${section.sectionKey}',
+              () => Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: _buildConversationDateHeading(section),
+              ),
+            ),
+            for (final result in section.results)
+              (
+                'row-${result.conversation.threadKey}',
+                () => _buildSwipeConversationItem(
+                  result,
+                  showDivider: !identical(result, section.results.last),
+                ),
+              ),
+          ],
+        ]),
+      ];
+    }
     final children = <Widget>[];
     for (int sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
       final section = sections[sectionIndex];
       if (children.isNotEmpty || sectionIndex > 0) {
-        children.add(
-          SliverToBoxAdapter(
-            child: SizedBox(height: widget.homePage ? 22 : 14),
-          ),
-        );
+        children.add(const SliverToBoxAdapter(child: SizedBox(height: 22)));
       }
       children.add(_buildConversationDateSection(section));
     }
     return children;
+  }
+
+  /// Builds only the items near the viewport. A sliver per date or per
+  /// scheduled group would mount at least one row for every group, even far
+  /// off screen.
+  Widget _buildLazyConversationItems(List<(String, Widget Function())> items) {
+    final indexByKey = <Key, int>{
+      for (var index = 0; index < items.length; index++)
+        ValueKey(items[index].$1): index,
+    };
+    return SliverList.builder(
+      itemCount: items.length,
+      findChildIndexCallback: (key) => indexByKey[key],
+      itemBuilder: (context, index) {
+        final (key, build) = items[index];
+        return KeyedSubtree(key: ValueKey(key), child: build());
+      },
+    );
   }
 
   List<_ConversationSection> _buildConversationSections(
@@ -562,11 +602,13 @@ extension _HomeDrawerConversationList on HomeDrawerState {
       iconAssetPath: 'assets/common/schedule_icon.svg',
       childrenLeadingInset: 0,
       children: [
-        for (int groupIndex = 0; groupIndex < groups.length; groupIndex++)
-          _buildScheduledConversationGroup(
-            groups[groupIndex],
-            showDivider: groupIndex != groups.length - 1,
-          ),
+        _buildLazyConversationItems([
+          for (int groupIndex = 0; groupIndex < groups.length; groupIndex++)
+            ..._scheduledConversationGroupItems(
+              groups[groupIndex],
+              showDivider: groupIndex != groups.length - 1,
+            ),
+        ]),
       ],
     );
   }
@@ -640,7 +682,7 @@ extension _HomeDrawerConversationList on HomeDrawerState {
     );
   }
 
-  Widget _buildScheduledConversationGroup(
+  List<(String, Widget Function())> _scheduledConversationGroupItems(
     _ScheduledConversationGroup group, {
     required bool showDivider,
   }) {
@@ -648,27 +690,27 @@ extension _HomeDrawerConversationList on HomeDrawerState {
       group.parent,
     );
     final expanded = _isConversationSectionExpanded(parentSectionKey);
-    return SliverMainAxisGroup(
-      slivers: [
-        SliverToBoxAdapter(
-          child: _buildScheduledParentConversationRow(
-            group,
-            expanded: expanded,
-            onToggle: () => _toggleConversationSection(parentSectionKey),
-          ),
+    return [
+      (
+        'row-${group.parent.threadKey}',
+        () => _buildScheduledParentConversationRow(
+          group,
+          expanded: expanded,
+          onToggle: () => _toggleConversationSection(parentSectionKey),
         ),
-        if (expanded)
-          SliverList.builder(
-            itemCount: group.children.length,
-            itemBuilder: (context, index) =>
-                _buildScheduledChildConversationItem(
-                  group.children[index],
-                  showDivider: index != group.children.length - 1,
-                ),
+      ),
+      if (expanded)
+        for (final child in group.children)
+          (
+            'row-${child.conversation.threadKey}',
+            () => _buildScheduledChildConversationItem(
+              child,
+              showDivider: !identical(child, group.children.last),
+            ),
           ),
-        if (showDivider) const SliverToBoxAdapter(child: SizedBox(height: 6)),
-      ],
-    );
+      if (showDivider)
+        ('gap-$parentSectionKey', () => const SizedBox(height: 6)),
+    ];
   }
 
   Widget _buildScheduledParentConversationRow(
@@ -879,28 +921,7 @@ extension _HomeDrawerConversationList on HomeDrawerState {
   Widget _buildConversationDateSection(_ConversationSection section) {
     return SliverMainAxisGroup(
       slivers: [
-        SliverToBoxAdapter(
-          child: Semantics(
-            header: true,
-            child: Padding(
-              key: ValueKey('home-date-heading-${section.sectionKey}'),
-              padding: EdgeInsets.fromLTRB(
-                widget.conversationSidebar ? 12 : (widget.homePage ? 0 : 4),
-                12,
-                widget.conversationSidebar ? 16 : 4,
-                8,
-              ),
-              child: Text(
-                section.label,
-                style: TextStyle(
-                  fontSize: widget.homePage ? 15 : 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: context.omniPalette.textTertiary,
-                ),
-              ),
-            ),
-          ),
-        ),
+        SliverToBoxAdapter(child: _buildConversationDateHeading(section)),
         SliverPadding(
           padding: const EdgeInsets.only(top: 4),
           sliver: SliverList.builder(
@@ -912,6 +933,29 @@ extension _HomeDrawerConversationList on HomeDrawerState {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildConversationDateHeading(_ConversationSection section) {
+    return Semantics(
+      header: true,
+      child: Padding(
+        key: ValueKey('home-date-heading-${section.sectionKey}'),
+        padding: EdgeInsets.fromLTRB(
+          widget.conversationSidebar ? 12 : (widget.homePage ? 0 : 4),
+          12,
+          widget.conversationSidebar ? 16 : 4,
+          8,
+        ),
+        child: Text(
+          section.label,
+          style: TextStyle(
+            fontSize: widget.homePage ? 15 : 11.5,
+            fontWeight: FontWeight.w600,
+            color: context.omniPalette.textTertiary,
+          ),
+        ),
+      ),
     );
   }
 

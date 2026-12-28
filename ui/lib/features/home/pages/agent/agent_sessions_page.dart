@@ -18,6 +18,7 @@ import 'package:ui/widgets/omni_menu.dart';
 import 'package:ui/utils/ui.dart';
 import 'package:ui/widgets/common_app_bar.dart';
 import 'package:ui/widgets/settings_section_title.dart';
+import 'package:ui/utils/visible_periodic_timer.dart';
 
 class AgentSessionsPage extends StatefulWidget {
   const AgentSessionsPage({super.key, required this.agentId});
@@ -47,7 +48,7 @@ class _AgentSessionsPageState extends State<AgentSessionsPage> {
     super.initState();
     // All harnesses expose the same session/list snapshot. Prompt completion
     // is a response, not a stream event; refresh without guessing from items.
-    _sessionPollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+    _sessionPollTimer = VisiblePeriodicTimer(const Duration(seconds: 3), (_) {
       if (!mounted || ModalRoute.of(context)?.isCurrent == false) {
         return;
       }

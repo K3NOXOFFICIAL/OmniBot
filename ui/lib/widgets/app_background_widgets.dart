@@ -7,6 +7,8 @@ import 'package:ui/l10n/l10n.dart';
 import 'package:ui/l10n/legacy_text_localizer.dart';
 import 'package:ui/services/app_background_service.dart';
 import 'package:ui/theme/theme_context.dart';
+import 'package:ui/widgets/baked_wallpaper.dart';
+import 'package:ui/widgets/flclash/liquid_glass.dart';
 
 enum BackgroundPreviewKind { chat, workspace }
 
@@ -34,20 +36,23 @@ class AppBackgroundLayer extends StatelessWidget {
         ? Color.lerp(fallbackColor, const Color(0xFF1B2840), 0.5)!
         : Color.lerp(fallbackColor, Colors.white, 0.35)!;
 
-    return Stack(
-      key: layerKey,
+    final base = BoxDecoration(
+      color: fallbackColor,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [fallbackColor, gradientTail],
+      ),
+    );
+    final masks = _masks();
+    // "Reduce effects" arrives here as disabled animations.
+    final blurSigma = MediaQuery.disableAnimationsOf(context)
+        ? 0.0
+        : config.blurSigma.clamp(0, 24).toDouble();
+    final live = Stack(
       fit: StackFit.expand,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: fallbackColor,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [fallbackColor, gradientTail],
-            ),
-          ),
-        ),
+        DecoratedBox(decoration: base),
         if (image != null)
           Positioned.fill(
             child: ClipRect(
@@ -58,17 +63,47 @@ class AppBackgroundLayer extends StatelessWidget {
               ),
             ),
           ),
-        if (config.isActive) _buildMaskLayer(),
+        if (config.isActive) _buildMaskLayer(masks, blurSigma),
       ],
+    );
+
+    // Glass keeps its capture only while the pictures behind it stay the same
+    // ones: what moves over the wallpaper must not record it again.
+    return RepaintBoundary(
+      child: LiquidGlassGround(
+        child: KeyedSubtree(
+          key: layerKey,
+          child: image == null || blurSigma == 0
+              ? live
+              : BakedWallpaper(
+                  image: _provider(),
+                  filterQuality: _filterQuality,
+                  alignment: alignment,
+                  imageScale: imageScale,
+                  blurSigma: blurSigma,
+                  base: base,
+                  masks: masks,
+                  live: live,
+                ),
+        ),
+      ),
     );
   }
 
-  Widget _buildMaskLayer() {
+  bool get _isLocal => config.sourceType == AppBackgroundSourceType.local;
+
+  FilterQuality get _filterQuality =>
+      _isLocal ? FilterQuality.medium : FilterQuality.low;
+
+  ImageProvider _provider() => _isLocal
+      ? FileImage(File(config.localImagePath))
+      : CachedNetworkImageProvider(config.remoteImageUrl.trim());
+
+  List<BoxDecoration> _masks() {
     final whiteMaskOpacity = resolvedWhiteMaskOpacity(config);
     final darkMaskOpacity = resolvedDarkMaskOpacity(config);
-    final blurSigma = config.blurSigma.clamp(0, 24).toDouble();
-    final whiteMask = DecoratedBox(
-      decoration: BoxDecoration(
+    return [
+      BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -77,13 +112,18 @@ class AppBackgroundLayer extends StatelessWidget {
               alpha: (whiteMaskOpacity + 0.04).clamp(0.0, 0.85),
             ),
             const Color(0xFFF6FAFF).withValues(alpha: whiteMaskOpacity),
-            const Color(
-              0xFFEDF4FF,
-            ).withValues(alpha: (whiteMaskOpacity * 0.9).clamp(0.0, 0.8)),
+            const Color(0xFFEDF4FF)
+                .withValues(alpha: (whiteMaskOpacity * 0.9).clamp(0.0, 0.8)),
           ],
         ),
       ),
-    );
+      if (darkMaskOpacity > 0)
+        BoxDecoration(color: Colors.black.withValues(alpha: darkMaskOpacity)),
+    ];
+  }
+
+  Widget _buildMaskLayer(List<BoxDecoration> masks, double blurSigma) {
+    final whiteMask = DecoratedBox(decoration: masks.first);
 
     return ClipRect(
       child: Stack(
@@ -96,12 +136,7 @@ class AppBackgroundLayer extends StatelessWidget {
             )
           else
             whiteMask,
-          if (darkMaskOpacity > 0)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: darkMaskOpacity),
-              ),
-            ),
+          for (final mask in masks.skip(1)) DecoratedBox(decoration: mask),
         ],
       ),
     );
@@ -121,6 +156,7 @@ class AppBackgroundLayer extends StatelessWidget {
           file,
           fit: BoxFit.cover,
           alignment: alignment,
+          filterQuality: _filterQuality,
           errorBuilder: (_, __, ___) => const SizedBox.shrink(),
         );
       case AppBackgroundSourceType.remote:
@@ -132,6 +168,7 @@ class AppBackgroundLayer extends StatelessWidget {
           imageUrl: imageUrl,
           fit: BoxFit.cover,
           alignment: alignment,
+          filterQuality: _filterQuality,
           placeholder: (_, __) => const SizedBox.expand(),
           errorWidget: (_, __, ___) => showLoadFailureOverlay
               ? const _BackgroundLoadFailurePlaceholder()
@@ -217,7 +254,9 @@ class _AppBackgroundPreviewState extends State<AppBackgroundPreview> {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          LegacyTextLocalizer.isEnglish ? 'Drag or pinch to zoom' : '拖动与双指缩放图片',
+                          LegacyTextLocalizer.isEnglish
+                              ? 'Drag or pinch to zoom'
+                              : '拖动与双指缩放图片',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 11,
